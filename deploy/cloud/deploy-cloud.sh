@@ -159,10 +159,16 @@ CLASSIFY_LLM_URL classify-llm-url
 CLASSIFY_LLM_MODEL classify-llm-model
 CLASSIFY_LLM_API_KEY openrouter-api-key
 LECTOR_FREE_TIER free-tier-enabled
+LECTOR_FREE_TIER_CUTOFF free-tier-cutoff
+PADDLE_PRICE_MONTHLY_TRIAL paddle-price-monthly-trial
+PADDLE_PRICE_PLUS_MONTHLY_TRIAL paddle-price-plus-monthly-trial
+LECTOR_TRIAL_OFFER trial-offer
 YOUTUBE_RELAY_BASE youtube-relay-base
 YOUTUBE_RELAY_BASIC_AUTH youtube-relay-basic-auth
 SENTRY_DSN sentry-dsn
 SENTRY_TRACES_SAMPLE_RATE sentry-traces-sample-rate
+ANALYTICS_FORWARDING_URL analytics-forwarding-url
+ANALYTICS_WEBSITE_ID analytics-website-id
 MAPPINGS
 if ! set_image "$DESIRED_IMAGE"; then
   echo "could not pin $DESIRED_IMAGE in $COMPOSE" >&2
