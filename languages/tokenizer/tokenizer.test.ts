@@ -78,6 +78,11 @@ const CORPUS: Record<
     '„Sind Sie sicher?“, fragte er. Über größere Straßen fußt man nicht.',
     'Das Mädchen aß süße Äpfel — und zwar viele!',
   ],
+  en: [
+    'Hello, how are you?',
+    'The well-known book was written in 1999 — chapter 3 is the best.',
+    'She read two short stories and drank hot tea.',
+  ],
   eo: [
     'Saluton, kiel vi fartas?',
     // All six supersignoj (U+0108–U+016D) sit inside the legacy ø–ž range,
@@ -2000,5 +2005,55 @@ describe('snapToWordBoundaries with a word list', () => {
     const tapAt = text.indexOf('读');
     expect(snapToWordBoundaries(text, tapAt, tapAt + 1, zh, seg)).toEqual({ start: 1, end: 5 });
     expect(snapToWordBoundaries(text, tapAt, tapAt + 1, zh)).toEqual({ start: 3, end: 5 });
+  });
+});
+
+describe('English pack (real manifest)', () => {
+  const en = LANGUAGES.en;
+
+  it('reassembles English text byte-for-byte with correct offsets', () => {
+    const samples = [
+      "Don't worry — it's five o'clock already!",
+      'She said, ‘It’s a well-known fact that we don’t stop.’',
+      "The cat's toy wasn't under the sofa.",
+    ];
+    for (const text of samples) {
+      const tokens = tokenize(text, en);
+      expect(tokens.map((t) => t.text).join('')).toBe(text);
+      for (const token of tokens) {
+        expect(text.slice(token.start, token.end)).toBe(token.text);
+      }
+    }
+  });
+
+  it("keeps don't, it's, and o'clock each as a single token across apostrophe variants", () => {
+    for (const apostrophe of ["'", '’', 'ʼ']) {
+      const text = `I don${apostrophe}t think it${apostrophe}s five o${apostrophe}clock yet.`;
+      expect(tokenizeWords(text, en).map((t) => t.text)).toEqual([
+        'I',
+        `don${apostrophe}t`,
+        'think',
+        `it${apostrophe}s`,
+        'five',
+        `o${apostrophe}clock`,
+        'yet',
+      ]);
+    }
+  });
+
+  it('keeps single quotes at word edges outside the word token', () => {
+    expect(tokenizeWords("He said 'hello' and ‘world’.", en).map((t) => t.text)).toEqual([
+      'He',
+      'said',
+      'hello',
+      'and',
+      'world',
+    ]);
+  });
+
+  it('folds apostrophe variants and case onto one key', () => {
+    expect(foldWord('Don’t', en)).toBe("don't");
+    expect(foldWord("IT'S", en)).toBe("it's");
+    expect(foldWord('OʼClock', en)).toBe("o'clock");
   });
 });
