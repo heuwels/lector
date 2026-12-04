@@ -599,7 +599,7 @@ export const schemas: Record<string, JsonSchema> = {
       settings: {
         type: 'array',
         description:
-          'Only the portable preferences: `enabledLanguages`, `targetLanguage` and `timezone`.',
+          'Only the portable preferences: `enabledLanguages`, `glossLanguage`, `targetLanguage` and `timezone`.',
         items: {
           type: 'object',
           properties: { key: { type: 'string' }, value: { type: 'string' } },
@@ -2306,6 +2306,7 @@ const ankiOps: Record<string, OperationDoc> = {
 const SETTING_KEYS = [
   'targetLanguage',
   'enabledLanguages',
+  'glossLanguage',
   'timezone',
   'llmProvider',
   'openaiPreset',
