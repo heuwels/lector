@@ -578,6 +578,7 @@ describe('restore is transactional (#237)', () => {
       {
         word: 'zzportable',
         language: 'af',
+        glossLanguage: 'en',
         senses: [{ partOfSpeech: 'noun', gloss: 'portable meaning' }],
         sourceSentence: 'private learner sentence',
         relatedForms: [{ form: 'zzportability', relation: 'derived from' }],
