@@ -10,6 +10,7 @@ import {
 } from '../lib/llm';
 import { getSpelreelsContext } from '../lib/spelreels';
 import { resolveLanguage } from '../lib/active-language';
+import { getActiveGlossLanguageInfo } from '../lib/gloss-language';
 import { getCurrentUserId } from '../lib/user';
 import { getLanguageConfig } from '../lib/languages';
 import {
@@ -209,6 +210,7 @@ async function buildWordEntryResponse(
   langName: string,
   word: string,
   sentence: string,
+  glossLangName: string,
 ) {
   const entry = await completeJson<{
     word?: string;
@@ -217,7 +219,9 @@ async function buildWordEntryResponse(
     etymology?: string;
     relatedForms?: Array<{ form: string; relation: string }>;
   }>(provider, {
-    messages: [{ role: 'user', content: buildWordEntryPrompt(langName, word, sentence) }],
+    messages: [
+      { role: 'user', content: buildWordEntryPrompt(langName, word, sentence, glossLangName) },
+    ],
     maxTokens: 1500,
     task,
   });
@@ -253,7 +257,13 @@ export function makeTranslateRoutes({
 
     const lang = resolveLanguage(parsed.value.language, userId);
     const langName = getLanguageConfig(lang).name;
-    const prompt = buildGlossPrompt(langName, parsed.value.word, parsed.value.sentence);
+    const glossLangName = getActiveGlossLanguageInfo(userId).name;
+    const prompt = buildGlossPrompt(
+      langName,
+      parsed.value.word,
+      parsed.value.sentence,
+      glossLangName,
+    );
     recordStudySessionPing(userId, lang);
 
     const reservation = reserve(c, engine, userId, metricForGloss(resolved));
@@ -298,6 +308,7 @@ export function makeTranslateRoutes({
     const userId = getCurrentUserId(c);
     const lang = resolveLanguage(parsed.value.language, userId);
     const langName = getLanguageConfig(lang).name;
+    const glossLangName = getActiveGlossLanguageInfo(userId).name;
     const reservation = reserve(c, engine, userId, 'llmRequestsPerMonth');
     if (reservation instanceof Response) return reservation;
 
@@ -308,6 +319,7 @@ export function makeTranslateRoutes({
         langName,
         parsed.value.word,
         parsed.value.sentence,
+        glossLangName,
       );
       return c.json(entry);
     } catch (error) {
@@ -340,6 +352,7 @@ export function makeTranslateRoutes({
     const lang = resolveLanguage(language, userId);
     const langConfig = getLanguageConfig(lang);
     const langName = langConfig.name;
+    const glossLangName = getActiveGlossLanguageInfo(userId).name;
     recordStudySessionPing(userId, lang);
 
     const metric: MeteredMetric = managedFree
@@ -358,7 +371,7 @@ export function makeTranslateRoutes({
             messages: [
               {
                 role: 'user',
-                content: buildSimplePhrasePrompt(langName, word, sentence),
+                content: buildSimplePhrasePrompt(langName, word, sentence, glossLangName),
               },
             ],
             maxTokens: 48,
@@ -374,7 +387,7 @@ export function makeTranslateRoutes({
             messages: [
               {
                 role: 'user',
-                content: buildSimpleContextPrompt(langName, word, sentence),
+                content: buildSimpleContextPrompt(langName, word, sentence, glossLangName),
               },
             ],
             maxTokens: 48,
@@ -393,7 +406,7 @@ export function makeTranslateRoutes({
           messages: [
             {
               role: 'user',
-              content: buildPhrasePrompt(langName, spelreelsSection, word, sentence),
+              content: buildPhrasePrompt(langName, spelreelsSection, word, sentence, glossLangName),
             },
           ],
           maxTokens: 1500,
@@ -408,6 +421,7 @@ export function makeTranslateRoutes({
         langName,
         word,
         sentence,
+        glossLangName,
       );
       return c.json(entry);
     } catch (error) {

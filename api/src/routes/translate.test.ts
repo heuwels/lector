@@ -509,3 +509,31 @@ describe('refunds and burst protection', () => {
     expect(engine.getUsage('local', 'contextTranslationsPerDay')).toBe(0);
   });
 });
+
+describe('gloss language setting', () => {
+  afterEach(() => {
+    db.prepare("DELETE FROM settings WHERE key = 'glossLanguage'").run();
+  });
+
+  test('passes the account glossLanguage to gloss, enrich, and translate prompts', async () => {
+    db.prepare('INSERT OR REPLACE INTO settings (userId, key, value) VALUES (?, ?, ?)').run(
+      'local',
+      'glossLanguage',
+      JSON.stringify('es'),
+    );
+    const engine = makeEngine({ now: () => new Date('2026-07-15T12:00:00Z'), compedPlan: 'cloud' });
+    const { app, provider } = makeApp({ engine });
+
+    expect((await post(app, '/gloss', { word: 'Hund', language: 'de' })).status).toBe(200);
+    expect((await post(app, '/enrich', { word: 'Hund', language: 'de' })).status).toBe(200);
+    expect(
+      (await post(app, '/', { word: 'guten Tag', type: 'phrase', language: 'de' })).status,
+    ).toBe(200);
+
+    expect(provider.calls).toHaveLength(3);
+    for (const call of provider.calls) {
+      expect(call.messages[0].content).toContain('Spanish');
+      expect(call.messages[0].content).not.toContain('English');
+    }
+  });
+});

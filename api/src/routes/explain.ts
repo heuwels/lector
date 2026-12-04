@@ -1,11 +1,26 @@
 import { Hono } from 'hono';
 import { getProvider } from '../lib/llm';
 import { resolveLanguage } from '../lib/active-language';
+import { getActiveGlossLanguageInfo } from '../lib/gloss-language';
 import { getCurrentUserId } from '../lib/user';
 import { getLanguageConfig } from '../lib/languages';
 import { entitlements, planLimitResponse, type UsageReservation } from '../lib/entitlements';
 
 const app = new Hono();
+
+export function buildExplainPrompt(
+  langName: string,
+  sentence: string,
+  translation: string,
+  clozeWord: string,
+  glossLangName = 'English',
+): string {
+  return `Break down this ${langName} sentence for a language learner. Explain each word, its role in the sentence, and any grammar points. Keep it concise but educational. Focus especially on the word "${clozeWord}" since that's the word being studied. Write your explanation in ${glossLangName}.
+
+Sentence: "${sentence}"
+Translation: "${translation}"
+Study word: "${clozeWord}"`;
+}
 
 // POST /api/explain
 app.post('/', async (c) => {
@@ -26,17 +41,14 @@ app.post('/', async (c) => {
 
     const lang = resolveLanguage(language, userId);
     const langName = getLanguageConfig(lang).name;
+    const glossLangName = getActiveGlossLanguageInfo(userId).name;
 
     const provider = getProvider(userId, { byok: reservation.byok });
     const text = await provider.complete({
       messages: [
         {
           role: 'user',
-          content: `Break down this ${langName} sentence for a language learner. Explain each word, its role in the sentence, and any grammar points. Keep it concise but educational. Focus especially on the word "${clozeWord}" since that's the word being studied.
-
-Sentence: "${sentence}"
-Translation: "${translation}"
-Study word: "${clozeWord}"`,
+          content: buildExplainPrompt(langName, sentence, translation, clozeWord, glossLangName),
         },
       ],
       maxTokens: 1024,

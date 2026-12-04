@@ -15,6 +15,7 @@ const TEST_KEYS = [
   'ankiTransport',
   'targetLanguage',
   'enabledLanguages',
+  'glossLanguage',
 ];
 
 function clear() {
@@ -40,9 +41,9 @@ function putKey(key: string, value: unknown) {
 }
 
 function storedValue(key: string): string | undefined {
-  const row = db.prepare("SELECT value FROM settings WHERE userId = 'local' AND key = ?").get(key) as
-    | { value: string }
-    | undefined;
+  const row = db
+    .prepare("SELECT value FROM settings WHERE userId = 'local' AND key = ?")
+    .get(key) as { value: string } | undefined;
   return row?.value;
 }
 
@@ -97,6 +98,18 @@ describe('settings write validation (#233)', () => {
     expect((await putKey('openaiUrl', 'https://api.example.com/v1')).status).toBe(200);
     expect((await putKey('openaiUrl', '')).status).toBe(200);
     expect(storedValue('openaiUrl')).toBe(JSON.stringify(''));
+  });
+
+  test('glossLanguage accepts en and supported languages, rejects unknown values', async () => {
+    expect((await putKey('glossLanguage', 'en')).status).toBe(200);
+    expect(storedValue('glossLanguage')).toBe(JSON.stringify('en'));
+
+    expect((await putKey('glossLanguage', 'es')).status).toBe(200);
+    expect(storedValue('glossLanguage')).toBe(JSON.stringify('es'));
+
+    expect((await putKey('glossLanguage', 'xx')).status).toBe(400);
+    expect((await putKey('glossLanguage', 42)).status).toBe(400);
+    expect(storedValue('glossLanguage')).toBe(JSON.stringify('es'));
   });
 
   test('sensitive keys stay writable and are masked on read', async () => {

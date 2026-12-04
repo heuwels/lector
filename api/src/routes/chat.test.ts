@@ -92,7 +92,7 @@ function reset() {
   restoreEngine?.();
   restoreEngine = null;
   db.prepare('DELETE FROM chat_messages').run();
-  db.prepare("DELETE FROM settings WHERE key = 'targetLanguage'").run();
+  db.prepare("DELETE FROM settings WHERE key IN ('targetLanguage', 'glossLanguage')").run();
   captured.messages = undefined;
 }
 
@@ -259,5 +259,25 @@ describe('chat route — per-language scoping', () => {
     expect((db.prepare('SELECT COUNT(*) AS n FROM chat_messages').get() as { n: number }).n).toBe(
       0,
     );
+  });
+
+  test('POST threads account glossLanguage into the system prompt', async () => {
+    db.prepare('INSERT OR REPLACE INTO settings (userId, key, value) VALUES (?, ?, ?)').run(
+      'local',
+      'glossLanguage',
+      JSON.stringify('es'),
+    );
+
+    const res = await app.request('/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Explain der vs die', language: 'de' }),
+    });
+
+    expect(res.status).toBe(200);
+    const systemPrompt = captured.messages?.[0]?.content ?? '';
+    expect(systemPrompt).toContain('a Spanish speaker learn German');
+    expect(systemPrompt).toContain('Reply in Spanish');
+    expect(systemPrompt).not.toContain('English');
   });
 });

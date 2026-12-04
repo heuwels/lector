@@ -2,16 +2,17 @@ import { Hono } from 'hono';
 import https from 'node:https';
 import { LANGUAGES } from '../lib/languages';
 import { resolveLanguage } from '../lib/active-language';
+import { getActiveGlossLanguageInfo } from '../lib/gloss-language';
 import { getCurrentUserId } from '../lib/user';
 
-interface TatoebaApiSentence {
+export interface TatoebaApiSentence {
   id: number;
   text: string;
   lang: string;
   translations: { id: number; text: string; lang: string }[][];
 }
 
-interface TatoebaSearchResult {
+export interface TatoebaSearchResult {
   paging: {
     Sentences: {
       count: number;
@@ -56,58 +57,66 @@ function fetchTatoeba(path: string): Promise<TatoebaSearchResult> {
   });
 }
 
-const app = new Hono();
+export function makeTatoebaRoutes(
+  fetcher: (path: string) => Promise<TatoebaSearchResult> = fetchTatoeba,
+): Hono {
+  const app = new Hono();
 
-// GET /api/tatoeba
-app.get('/', async (c) => {
-  const limit = c.req.query('limit') || '20';
-  const query = c.req.query('query');
-  const lang = resolveLanguage(c.req.query('language'), getCurrentUserId(c));
+  // GET /api/tatoeba
+  app.get('/', async (c) => {
+    const limit = c.req.query('limit') || '20';
+    const query = c.req.query('query');
+    const userId = getCurrentUserId(c);
+    const lang = resolveLanguage(c.req.query('language'), userId);
+    const glossTatoeba = getActiveGlossLanguageInfo(userId).tatoebaCode;
 
-  const params = new URLSearchParams({
-    from: LANGUAGES[lang].tatoebaCode,
-    to: 'eng',
-    sort: query ? 'relevance' : 'random',
-    limit: Math.min(parseInt(limit), 100).toString(),
-  });
-
-  if (query) {
-    params.set('query', query);
-  }
-
-  try {
-    const data = await fetchTatoeba(`/search?${params.toString()}`);
-
-    const sentences = data.results.map((sentence) => {
-      const englishTranslation = sentence.translations.flat().find((t) => t.lang === 'eng');
-
-      return {
-        id: sentence.id,
-        text: sentence.text,
-        lang: sentence.lang,
-        translation: englishTranslation
-          ? {
-              id: englishTranslation.id,
-              text: englishTranslation.text,
-              lang: englishTranslation.lang,
-            }
-          : undefined,
-      };
+    const params = new URLSearchParams({
+      from: LANGUAGES[lang].tatoebaCode,
+      to: glossTatoeba,
+      sort: query ? 'relevance' : 'random',
+      limit: Math.min(parseInt(limit), 100).toString(),
     });
 
-    return c.json({ sentences });
-  } catch (error) {
-    console.error('Tatoeba API error:', error);
-
-    if (error instanceof Error) {
-      if (error.message === 'Request timeout') {
-        return c.json({ error: 'Request to Tatoeba timed out. Please try again.' }, 504);
-      }
-      return c.json({ error: `Tatoeba error: ${error.message}` }, 500);
+    if (query) {
+      params.set('query', query);
     }
 
-    return c.json({ error: 'Failed to fetch from Tatoeba' }, 500);
-  }
-});
+    try {
+      const data = await fetcher(`/search?${params.toString()}`);
 
-export default app;
+      const sentences = data.results.map((sentence) => {
+        const glossTranslation = sentence.translations.flat().find((t) => t.lang === glossTatoeba);
+
+        return {
+          id: sentence.id,
+          text: sentence.text,
+          lang: sentence.lang,
+          translation: glossTranslation
+            ? {
+                id: glossTranslation.id,
+                text: glossTranslation.text,
+                lang: glossTranslation.lang,
+              }
+            : undefined,
+        };
+      });
+
+      return c.json({ sentences });
+    } catch (error) {
+      console.error('Tatoeba API error:', error);
+
+      if (error instanceof Error) {
+        if (error.message === 'Request timeout') {
+          return c.json({ error: 'Request to Tatoeba timed out. Please try again.' }, 504);
+        }
+        return c.json({ error: `Tatoeba error: ${error.message}` }, 500);
+      }
+
+      return c.json({ error: 'Failed to fetch from Tatoeba' }, 500);
+    }
+  });
+
+  return app;
+}
+
+export default makeTatoebaRoutes();

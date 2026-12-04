@@ -32,6 +32,7 @@ import {
   type ClassifyItem,
   type ClassifyResult,
 } from './word-classifier';
+import { getActiveGlossLanguageInfo } from './gloss-language';
 import { getClassificationProvider, type LLMProvider } from './llm';
 import type { BatchRequest } from './llm';
 import { Sentry } from './sentry';
@@ -84,13 +85,33 @@ export function selectPending(database: Database, limit: number): PendingRow[] {
  * to `knownWords`, keyed by the compound PK (word, language). Returns how many
  * rows were written. `classify` is injectable so tests can stub the LLM.
  */
+function hasSettingsTable(database: Database): boolean {
+  const row = database
+    .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'settings'")
+    .get();
+  return row !== null && row !== undefined;
+}
+
 /** The prompt context for a pending row — one mapping for sync AND batch mode. */
-function itemsFromRows(rows: PendingRow[]): ClassifyItem[] {
-  return rows.map((r) => ({
-    word: r.word,
-    translation: r.translation || undefined,
-    sentence: r.sentence || undefined,
-  }));
+function itemsFromRows(rows: PendingRow[], database?: Database): ClassifyItem[] {
+  const glossByUser = new Map<string, string | undefined>();
+  const canReadSettings = database ? hasSettingsTable(database) : false;
+  return rows.map((r) => {
+    let glossLanguage: string | undefined;
+    if (canReadSettings && database) {
+      if (!glossByUser.has(r.userId)) {
+        const info = getActiveGlossLanguageInfo(r.userId, database);
+        glossByUser.set(r.userId, info.code === 'en' ? undefined : info.name);
+      }
+      glossLanguage = glossByUser.get(r.userId);
+    }
+    return {
+      word: r.word,
+      translation: r.translation || undefined,
+      ...(glossLanguage ? { glossLanguage } : {}),
+      sentence: r.sentence || undefined,
+    };
+  });
 }
 
 /**
@@ -125,7 +146,7 @@ export async function classifyPendingBatch(
   const rows = selectPending(database, limit);
   if (rows.length === 0) return 0;
 
-  const results = await classify(itemsFromRows(rows));
+  const results = await classify(itemsFromRows(rows, database));
   return applyResults(database, rows, results);
 }
 
@@ -194,7 +215,9 @@ export async function submitClassifyBatch(
   const requests: BatchRequest[] = stored.map((request) => ({
     customId: request.customId,
     options: {
-      messages: [{ role: 'user', content: buildClassifyPrompt(itemsFromRows(request.rows)) }],
+      messages: [
+        { role: 'user', content: buildClassifyPrompt(itemsFromRows(request.rows, database)) },
+      ],
       maxTokens: classifyMaxTokens(request.rows.length),
       task: 'word-classification',
       responseFormat: 'json-array',
@@ -317,32 +340,29 @@ export function startClassifyWorker(): boolean {
       // span means a failed LLM classification surfaces in Sentry with a full
       // worker stack trace + timing, instead of being swallowed as a console
       // line — this background loop has no request handler to bubble errors to.
-      await Sentry.startSpan(
-        { name: 'classify-worker.tick', op: 'queue.process' },
-        async () => {
-          // Resolved per tick, not at boot: settings changes (resetProvider)
-          // can swap the provider — and with it batch support — under a
-          // long-lived loop.
-          const provider = getClassificationProvider();
-          if (batchClassificationEnabled(provider)) {
-            const poll = await pollClassifyBatch(db, provider);
-            if (poll.state === 'ended') {
-              console.log(`[classify-worker] batch classified ${poll.updated} word(s)`);
-            } else if (poll.state === 'failed') {
-              console.warn(`[classify-worker] batch failed (${poll.error}) — will resubmit`);
-            } else if (poll.state === 'none') {
-              const submitted = await submitClassifyBatch(db, provider, batchSize, maxBatchRequests);
-              if (submitted > 0) {
-                console.log(`[classify-worker] submitted batch of ${submitted} word(s)`);
-              }
+      await Sentry.startSpan({ name: 'classify-worker.tick', op: 'queue.process' }, async () => {
+        // Resolved per tick, not at boot: settings changes (resetProvider)
+        // can swap the provider — and with it batch support — under a
+        // long-lived loop.
+        const provider = getClassificationProvider();
+        if (batchClassificationEnabled(provider)) {
+          const poll = await pollClassifyBatch(db, provider);
+          if (poll.state === 'ended') {
+            console.log(`[classify-worker] batch classified ${poll.updated} word(s)`);
+          } else if (poll.state === 'failed') {
+            console.warn(`[classify-worker] batch failed (${poll.error}) — will resubmit`);
+          } else if (poll.state === 'none') {
+            const submitted = await submitClassifyBatch(db, provider, batchSize, maxBatchRequests);
+            if (submitted > 0) {
+              console.log(`[classify-worker] submitted batch of ${submitted} word(s)`);
             }
-          } else {
-            purgeOrphanedBatches(db);
-            const n = await classifyPendingBatch(db, batchSize);
-            if (n > 0) console.log(`[classify-worker] classified ${n} word(s)`);
           }
-        },
-      );
+        } else {
+          purgeOrphanedBatches(db);
+          const n = await classifyPendingBatch(db, batchSize);
+          if (n > 0) console.log(`[classify-worker] classified ${n} word(s)`);
+        }
+      });
     } catch (err) {
       Sentry.captureException(err);
       console.error('[classify-worker] tick failed:', err);

@@ -25,8 +25,9 @@ import {
 
 export interface ClassifyItem {
   word: string;
-  /** English gloss — the cross-language anchor; lets a local model place a word it doesn't know. */
+  /** Gloss in the account's gloss language — the cross-language anchor; lets a local model place a word it doesn't know. */
   translation?: string;
+  glossLanguage?: string;
   /** An example sentence, used only to disambiguate the intended sense. */
   sentence?: string;
 }
@@ -44,12 +45,17 @@ export interface ClassifyResult {
  * through the provider's Batch API — sync and batch classification must never
  * drift apart.
  */
-export function buildClassifyPrompt(items: ClassifyItem[]): string {
+export function buildClassifyPrompt(items: ClassifyItem[], glossLangName?: string): string {
   const domainLines = DOMAINS.map((d) => `- ${d.key}: ${d.scope}`).join('\n');
   const wordLines = items
     .map((it, i) => {
       const parts = [`${i + 1}. "${it.word}"`];
-      if (it.translation) parts.push(`translation: "${it.translation}"`);
+      if (it.translation) {
+        const glossLang = it.glossLanguage ?? glossLangName;
+        const label =
+          glossLang && glossLang !== 'English' ? `translation (${glossLang})` : 'translation';
+        parts.push(`${label}: "${it.translation}"`);
+      }
       if (it.sentence) parts.push(`example: "${it.sentence}"`);
       return parts.join(' — ');
     })
