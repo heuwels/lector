@@ -152,4 +152,50 @@ describe('dictionary accepted cache routes', () => {
       db.prepare("SELECT COUNT(*) AS n FROM cached_entries WHERE userId = 'alice'").get(),
     ).toEqual({ n: 0 });
   });
+
+  test('isolates cached glosses by glossLanguage without collision', async () => {
+    const enWrite = await request('alice', '/cache', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        word: 'zzhund',
+        language: 'de',
+        glossLanguage: 'en',
+        senses: [{ partOfSpeech: 'noun', gloss: 'dog' }],
+      }),
+    });
+    expect(enWrite.status).toBe(200);
+
+    const esWrite = await request('alice', '/cache', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        word: 'zzhund',
+        language: 'de',
+        glossLanguage: 'es',
+        senses: [{ partOfSpeech: 'noun', gloss: 'perro' }],
+      }),
+    });
+    expect(esWrite.status).toBe(200);
+
+    const enRead = await request('alice', '/lookup?word=zzhund&language=de&glossLanguage=en');
+    expect(enRead.status).toBe(200);
+    expect((await enRead.json()) as Record<string, unknown>).toMatchObject({
+      entry: { word: 'zzhund', senses: [{ partOfSpeech: 'noun', gloss: 'dog' }], source: 'cache' },
+    });
+
+    const esRead = await request('alice', '/lookup?word=zzhund&language=de&glossLanguage=es');
+    expect(esRead.status).toBe(200);
+    expect((await esRead.json()) as Record<string, unknown>).toMatchObject({
+      entry: {
+        word: 'zzhund',
+        senses: [{ partOfSpeech: 'noun', gloss: 'perro' }],
+        source: 'cache',
+      },
+    });
+
+    const frMiss = await request('alice', '/lookup?word=zzhund&language=de&glossLanguage=fr');
+    expect(frMiss.status).toBe(200);
+    expect(await frMiss.json()).toEqual({ entry: null });
+  });
 });

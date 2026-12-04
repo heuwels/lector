@@ -4190,6 +4190,9 @@
                   "language": {
                     "type": "string"
                   },
+                  "glossLanguage": {
+                    "type": "string"
+                  },
                   "senses": {
                     "type": "array",
                     "items": {
@@ -4320,6 +4323,15 @@
             "in": "query",
             "required": true,
             "description": "The word to look up.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "glossLanguage",
+            "in": "query",
+            "required": false,
+            "description": "Gloss language code. Defaults to the account glossLanguage setting.",
             "schema": {
               "type": "string"
             }

@@ -1499,6 +1499,11 @@ const dictionaryOps: Record<string, OperationDoc> = {
         schema: { type: 'string' },
         required: true,
       },
+      {
+        name: 'glossLanguage',
+        description: 'Gloss language code. Defaults to the account glossLanguage setting.',
+        schema: { type: 'string' },
+      },
     ],
     responses: {
       '200': {
@@ -1523,6 +1528,7 @@ const dictionaryOps: Record<string, OperationDoc> = {
         properties: {
           word: { type: 'string' },
           language: { type: 'string' },
+          glossLanguage: { type: 'string' },
           senses: {
             type: 'array',
             items: {

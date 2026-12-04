@@ -15,6 +15,11 @@ import {
 import { esperantoIpa } from '../../../languages/eo/ipa';
 import { stemCandidates } from '../../../languages/morphology';
 import { analyseJapanese } from './ja-morphology';
+import {
+  DEFAULT_GLOSS_LANGUAGE,
+  isValidGlossLanguageCode,
+  type GlossLanguageCode,
+} from './gloss-language';
 import { acceptedDictionaryContentBytes } from './storage-limits';
 
 // x-system fold (#307 §3.4): learners without an Esperanto keyboard type
@@ -509,26 +514,33 @@ function lookupCached(
   userId: string,
   word: string,
   language: string,
+  glossLanguage: GlossLanguageCode = DEFAULT_GLOSS_LANGUAGE,
 ): ExpandedDictionaryEntry | undefined {
   const row = userDb
     .prepare(
-      'SELECT word, ipa, etymology FROM cached_entries WHERE userId = ? AND word = ? AND language = ?',
+      'SELECT word, ipa, etymology FROM cached_entries WHERE userId = ? AND word = ? AND language = ? AND glossLanguage = ?',
     )
-    .get(userId, word, language) as CachedEntryRow | undefined;
+    .get(userId, word, language, glossLanguage) as CachedEntryRow | undefined;
   if (!row) return undefined;
 
   const senses = userDb
     .prepare(
-      'SELECT pos, gloss FROM cached_senses WHERE userId = ? AND word = ? AND language = ? ORDER BY sort_order',
+      'SELECT pos, gloss FROM cached_senses WHERE userId = ? AND word = ? AND language = ? AND glossLanguage = ? ORDER BY sort_order',
     )
-    .all(userId, row.word, language) as Array<{ pos: string | null; gloss: string }>;
+    .all(userId, row.word, language, glossLanguage) as Array<{
+    pos: string | null;
+    gloss: string;
+  }>;
   if (senses.length === 0) return undefined;
 
   const related = userDb
     .prepare(
-      'SELECT related_word, relation FROM cached_related_forms WHERE userId = ? AND word = ? AND language = ?',
+      'SELECT related_word, relation FROM cached_related_forms WHERE userId = ? AND word = ? AND language = ? AND glossLanguage = ?',
     )
-    .all(userId, row.word, language) as Array<{ related_word: string; relation: string }>;
+    .all(userId, row.word, language, glossLanguage) as Array<{
+    related_word: string;
+    relation: string;
+  }>;
 
   const entry: ExpandedDictionaryEntry = {
     word: row.word,
@@ -551,6 +563,7 @@ export interface CacheAcceptedInput {
   relatedForms?: Array<{ form: string; relation: string }>;
   sourceSentence?: string;
   language: string;
+  glossLanguage?: GlossLanguageCode;
 }
 
 export type CacheAcceptedValidation =
@@ -599,6 +612,13 @@ export function validateCacheAcceptedInput(value: unknown): CacheAcceptedValidat
   }
   if (typeof input.language !== 'string' || !isValidLanguageCode(input.language)) {
     return { ok: false, error: 'Language is required' };
+  }
+  let glossLanguage: GlossLanguageCode = DEFAULT_GLOSS_LANGUAGE;
+  if (input.glossLanguage !== undefined) {
+    if (typeof input.glossLanguage !== 'string' || !isValidGlossLanguageCode(input.glossLanguage)) {
+      return { ok: false, error: 'Gloss language is invalid' };
+    }
+    glossLanguage = input.glossLanguage;
   }
   if (
     !Array.isArray(input.senses) ||
@@ -687,6 +707,7 @@ export function validateCacheAcceptedInput(value: unknown): CacheAcceptedValidat
     value: {
       word: input.word.trim(),
       language: input.language,
+      glossLanguage,
       senses,
       ...(ipa.value === undefined ? {} : { ipa: ipa.value }),
       ...(etymology.value === undefined ? {} : { etymology: etymology.value }),
@@ -771,9 +792,15 @@ export function sanitizeLegacyCacheAcceptedInput(value: unknown): CacheAcceptedI
         })
     : [];
 
+  const glossLanguage: GlossLanguageCode =
+    typeof input.glossLanguage === 'string' && isValidGlossLanguageCode(input.glossLanguage)
+      ? input.glossLanguage
+      : DEFAULT_GLOSS_LANGUAGE;
+
   const candidate: CacheAcceptedInput = {
     word: input.word.trim(),
     language: input.language,
+    glossLanguage,
     senses,
     ...(ipa === undefined ? {} : { ipa }),
     ...(etymology === undefined ? {} : { etymology }),
@@ -791,30 +818,31 @@ export function cacheAcceptedEntry(userId: string, input: CacheAcceptedInput): s
   if (!validated.ok) return null;
   input = validated.value;
   const language = input.language;
+  const glossLanguage = input.glossLanguage ?? DEFAULT_GLOSS_LANGUAGE;
   const word = foldKey(input.word, language);
   const now = new Date().toISOString();
 
   const upsertEntry = userDb.prepare(`
     INSERT INTO cached_entries
-      (userId, word, language, ipa, etymology, sourceSentence, createdAt, updatedAt)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(userId, word, language) DO UPDATE SET
+      (userId, word, language, glossLanguage, ipa, etymology, sourceSentence, createdAt, updatedAt)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(userId, word, language, glossLanguage) DO UPDATE SET
       ipa = excluded.ipa,
       etymology = excluded.etymology,
       sourceSentence = excluded.sourceSentence,
       updatedAt = excluded.updatedAt
   `);
   const deleteSenses = userDb.prepare(
-    'DELETE FROM cached_senses WHERE userId = ? AND word = ? AND language = ?',
+    'DELETE FROM cached_senses WHERE userId = ? AND word = ? AND language = ? AND glossLanguage = ?',
   );
   const insertSense = userDb.prepare(
-    'INSERT INTO cached_senses (userId, word, language, pos, gloss, sort_order) VALUES (?, ?, ?, ?, ?, ?)',
+    'INSERT INTO cached_senses (userId, word, language, glossLanguage, pos, gloss, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)',
   );
   const deleteRelated = userDb.prepare(
-    'DELETE FROM cached_related_forms WHERE userId = ? AND word = ? AND language = ?',
+    'DELETE FROM cached_related_forms WHERE userId = ? AND word = ? AND language = ? AND glossLanguage = ?',
   );
   const insertRelated = userDb.prepare(
-    'INSERT INTO cached_related_forms (userId, word, language, related_word, relation) VALUES (?, ?, ?, ?, ?)',
+    'INSERT INTO cached_related_forms (userId, word, language, glossLanguage, related_word, relation) VALUES (?, ?, ?, ?, ?, ?)',
   );
 
   userDb.transaction(() => {
@@ -822,21 +850,22 @@ export function cacheAcceptedEntry(userId: string, input: CacheAcceptedInput): s
       userId,
       word,
       language,
+      glossLanguage,
       input.ipa ?? null,
       input.etymology ?? null,
       input.sourceSentence ?? null,
       now,
       now,
     );
-    deleteSenses.run(userId, word, language);
+    deleteSenses.run(userId, word, language, glossLanguage);
     input.senses.forEach((s, i) => {
       if (!s.gloss) return;
-      insertSense.run(userId, word, language, s.partOfSpeech || null, s.gloss, i);
+      insertSense.run(userId, word, language, glossLanguage, s.partOfSpeech || null, s.gloss, i);
     });
-    deleteRelated.run(userId, word, language);
+    deleteRelated.run(userId, word, language, glossLanguage);
     (input.relatedForms || []).forEach((r) => {
       if (!r.form || !r.relation) return;
-      insertRelated.run(userId, word, language, r.form, r.relation);
+      insertRelated.run(userId, word, language, glossLanguage, r.form, r.relation);
     });
   })();
   return word;
@@ -845,8 +874,13 @@ export function cacheAcceptedEntry(userId: string, input: CacheAcceptedInput): s
 export function acceptedCacheIdentity(input: CacheAcceptedInput): {
   word: string;
   language: string;
+  glossLanguage: GlossLanguageCode;
 } {
-  return { word: foldKey(input.word, input.language), language: input.language };
+  return {
+    word: foldKey(input.word, input.language),
+    language: input.language,
+    glossLanguage: input.glossLanguage ?? DEFAULT_GLOSS_LANGUAGE,
+  };
 }
 
 /** Exact UTF-8 TEXT bytes this accepted entry contributes across its parent,
@@ -860,6 +894,7 @@ export function storedAcceptedCacheContentBytes(
   userId: string,
   word: string,
   language: string,
+  glossLanguage: GlossLanguageCode = DEFAULT_GLOSS_LANGUAGE,
 ): number {
   const parent = userDb
     .prepare(
@@ -867,26 +902,26 @@ export function storedAcceptedCacheContentBytes(
          length(CAST(word AS BLOB)) + length(CAST(COALESCE(ipa, '') AS BLOB)) +
          length(CAST(COALESCE(etymology, '') AS BLOB)) +
          length(CAST(COALESCE(sourceSentence, '') AS BLOB)) AS bytes
-       FROM cached_entries WHERE userId = ? AND word = ? AND language = ?`,
+       FROM cached_entries WHERE userId = ? AND word = ? AND language = ? AND glossLanguage = ?`,
     )
-    .get(userId, word, language) as { bytes: number } | undefined;
+    .get(userId, word, language, glossLanguage) as { bytes: number } | undefined;
   if (!parent) return 0;
   const senses = userDb
     .prepare(
       `SELECT COALESCE(SUM(
          length(CAST(COALESCE(pos, '') AS BLOB)) + length(CAST(gloss AS BLOB))
        ), 0) AS bytes FROM cached_senses
-       WHERE userId = ? AND word = ? AND language = ?`,
+       WHERE userId = ? AND word = ? AND language = ? AND glossLanguage = ?`,
     )
-    .get(userId, word, language) as { bytes: number };
+    .get(userId, word, language, glossLanguage) as { bytes: number };
   const related = userDb
     .prepare(
       `SELECT COALESCE(SUM(
          length(CAST(related_word AS BLOB)) + length(CAST(relation AS BLOB))
        ), 0) AS bytes FROM cached_related_forms
-       WHERE userId = ? AND word = ? AND language = ?`,
+       WHERE userId = ? AND word = ? AND language = ? AND glossLanguage = ?`,
     )
-    .get(userId, word, language) as { bytes: number };
+    .get(userId, word, language, glossLanguage) as { bytes: number };
   return parent.bytes + senses.bytes + related.bytes;
 }
 
@@ -898,8 +933,9 @@ export function lookupWord(
   userId: string,
   word: string,
   language: string,
+  glossLanguage: GlossLanguageCode = DEFAULT_GLOSS_LANGUAGE,
 ): ExpandedDictionaryEntry | undefined {
-  const entry = resolveWord(userId, word, language);
+  const entry = resolveWord(userId, word, language, glossLanguage);
 
   // Esperanto pronunciation is a pure function of the spelling (the pack's
   // `gloss: 'ipa'` capability, #307 §3.2b), so every hit carries the rule IPA
@@ -1004,9 +1040,12 @@ function resolveWord(
   userId: string,
   word: string,
   language: string,
+  glossLanguage: GlossLanguageCode = DEFAULT_GLOSS_LANGUAGE,
 ): ExpandedDictionaryEntry | undefined {
   const lower = foldKey(word, language);
-  const stmts = getStmts(language);
+  // Curated on-device dictionaries carry English glosses only; skip them when
+  // the caller asks for another gloss language until per-pair packs land.
+  const stmts = glossLanguage === DEFAULT_GLOSS_LANGUAGE ? getStmts(language) : null;
 
   if (stmts) {
     // 1. Exact match
@@ -1272,7 +1311,7 @@ function resolveWord(
   }
 
   // 5. AI cache fallthrough — user-accepted translations persisted in lector.db.
-  const cached = lookupCached(userId, lower, language);
+  const cached = lookupCached(userId, lower, language, glossLanguage);
   if (cached) return cached;
 
   return undefined;
