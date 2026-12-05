@@ -8381,6 +8381,7 @@
                   "enum": [
                     "targetLanguage",
                     "enabledLanguages",
+                    "glossLanguage",
                     "timezone",
                     "llmProvider",
                     "openaiPreset",
@@ -12388,7 +12389,7 @@
           },
           "settings": {
             "type": "array",
-            "description": "Only the portable preferences: `enabledLanguages`, `targetLanguage` and `timezone`.",
+            "description": "Only the portable preferences: `enabledLanguages`, `glossLanguage`, `targetLanguage` and `timezone`.",
             "items": {
               "type": "object",
               "properties": {
