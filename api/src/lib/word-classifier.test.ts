@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'bun:test';
-import { classifyWords, type ClassifyItem } from './word-classifier';
+import { buildClassifyPrompt, classifyWords, type ClassifyItem } from './word-classifier';
 import type { LLMProvider, CompletionOptions } from './llm/types';
 import { LLMTruncatedError } from './llm/errors';
 
@@ -183,5 +183,15 @@ describe('classifyWords', () => {
     const result = await classifyWords(items, mockProvider(response));
     expect(result).toHaveLength(items.filter((_, i) => i % 4 !== 0).length);
     expect(result.every((r) => r.domain === 'work')).toBe(true);
+  });
+
+  test('tags non-English gloss language in the classifier prompt', () => {
+    const defaultPrompt = buildClassifyPrompt([{ word: 'Hund', translation: 'dog' }]);
+    expect(defaultPrompt).toContain('translation: "dog"');
+
+    const spanishPrompt = buildClassifyPrompt([
+      { word: 'Hund', translation: 'perro', glossLanguage: 'Spanish' },
+    ]);
+    expect(spanishPrompt).toContain('translation (Spanish): "perro"');
   });
 });

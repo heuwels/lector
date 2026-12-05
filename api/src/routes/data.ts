@@ -349,7 +349,7 @@ function byteGrowthStats<T>(
 function existingAcceptedBytes(userId: string): Map<string, number> {
   const rows = db
     .prepare(
-      `SELECT e.word, e.language,
+      `SELECT e.word, e.language, e.glossLanguage,
         length(CAST(e.word AS BLOB)) +
         length(CAST(COALESCE(e.ipa, '') AS BLOB)) +
         length(CAST(COALESCE(e.etymology, '') AS BLOB)) +
@@ -357,21 +357,23 @@ function existingAcceptedBytes(userId: string): Map<string, number> {
         COALESCE(s.bytes, 0) + COALESCE(r.bytes, 0) AS bytes
        FROM cached_entries e
        LEFT JOIN (
-         SELECT userId, word, language, SUM(
+         SELECT userId, word, language, glossLanguage, SUM(
            length(CAST(COALESCE(pos, '') AS BLOB)) + length(CAST(gloss AS BLOB))
          ) AS bytes
-         FROM cached_senses GROUP BY userId, word, language
-       ) s ON s.userId = e.userId AND s.word = e.word AND s.language = e.language
+         FROM cached_senses GROUP BY userId, word, language, glossLanguage
+       ) s ON s.userId = e.userId AND s.word = e.word AND s.language = e.language AND s.glossLanguage = e.glossLanguage
        LEFT JOIN (
-         SELECT userId, word, language, SUM(
+         SELECT userId, word, language, glossLanguage, SUM(
            length(CAST(related_word AS BLOB)) + length(CAST(relation AS BLOB))
          ) AS bytes
-         FROM cached_related_forms GROUP BY userId, word, language
-       ) r ON r.userId = e.userId AND r.word = e.word AND r.language = e.language
+         FROM cached_related_forms GROUP BY userId, word, language, glossLanguage
+       ) r ON r.userId = e.userId AND r.word = e.word AND r.language = e.language AND r.glossLanguage = e.glossLanguage
        WHERE e.userId = ?`,
     )
-    .all(userId) as Array<{ word: string; language: string; bytes: number }>;
-  return new Map(rows.map((row) => [`${row.language}\0${row.word}`, row.bytes]));
+    .all(userId) as Array<{ word: string; language: string; glossLanguage: string; bytes: number }>;
+  return new Map(
+    rows.map((row) => [`${row.language}\0${row.glossLanguage}\0${row.word}`, row.bytes]),
+  );
 }
 
 // Restores must uphold the folded-key invariant (#289): a backup made before
@@ -982,7 +984,7 @@ app.post(
     const finalAccepted = new Map<string, CacheAcceptedInput>();
     for (const entry of acceptedDictionaryEntries) {
       const identity = acceptedCacheIdentity(entry);
-      finalAccepted.set(`${identity.language}\0${identity.word}`, entry);
+      finalAccepted.set(`${identity.language}\0${identity.glossLanguage}\0${identity.word}`, entry);
     }
 
     const referenceChecks = [

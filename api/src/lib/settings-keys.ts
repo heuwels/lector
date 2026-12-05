@@ -17,6 +17,7 @@
  * the key on the next LLM call.
  */
 import { isValidLanguageCode, LANGUAGES } from './languages';
+import { isValidGlossLanguageCode } from './gloss-language';
 
 export const SENSITIVE_KEYS = new Set([
   'anthropicApiKey',
@@ -38,6 +39,7 @@ const SETTING_VALUE_BYTE_LIMITS: Record<string, number> = {
   // A list of registry codes with no repeats, so the whole registry is the most
   // it can hold.
   enabledLanguages: Buffer.byteLength(JSON.stringify(Object.keys(LANGUAGES)), 'utf8'),
+  glossLanguage: 16,
 };
 
 export function settingValueByteLimit(key: string): number {
@@ -50,6 +52,7 @@ export const KNOWN_SETTING_KEYS = new Set([
   // Core
   'targetLanguage',
   'enabledLanguages',
+  'glossLanguage',
   'timezone',
   // LLM provider config (Settings → AI, setup)
   'llmProvider',
@@ -98,6 +101,9 @@ export function validateSettingWrite(key: string, value: unknown): string | null
   }
   if (key === 'targetLanguage' && (typeof value !== 'string' || !isValidLanguageCode(value))) {
     return 'targetLanguage must be a supported language';
+  }
+  if (key === 'glossLanguage' && (typeof value !== 'string' || !isValidGlossLanguageCode(value))) {
+    return 'glossLanguage must be a supported language';
   }
   if (key === 'enabledLanguages') {
     if (!Array.isArray(value)) return 'enabledLanguages must be an array of language codes';

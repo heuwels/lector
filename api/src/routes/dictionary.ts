@@ -3,6 +3,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { getCurrentUserId } from '../lib/user';
 import { db } from '../db';
 import { resolveLanguage } from '../lib/active-language';
+import { resolveGlossLanguage } from '../lib/gloss-language';
 import { getTodayDate } from '../lib/dates';
 import { recordStudySessionPing } from '../lib/study-session';
 import {
@@ -51,7 +52,8 @@ export function makeDictionaryRoutes(
 
       const userId = resolveUser(c);
       const lang = resolveLanguage(c.req.query('language'), userId);
-      const entry = lookupWord(userId, word.trim(), lang);
+      const glossLanguage = resolveGlossLanguage(c.req.query('glossLanguage'), userId);
+      const entry = lookupWord(userId, word.trim(), lang, glossLanguage);
       if (entry) recordDictionaryLookup(userId, lang);
 
       return c.json({ entry: entry ?? null });
@@ -84,8 +86,15 @@ export function makeDictionaryRoutes(
         if (record.language !== undefined && typeof record.language !== 'string') {
           return c.json({ error: 'Language must be a string' }, 400);
         }
+        if (record.glossLanguage !== undefined && typeof record.glossLanguage !== 'string') {
+          return c.json({ error: 'Gloss language must be a string' }, 400);
+        }
         const language = resolveLanguage(record.language as string | undefined, userId);
-        const validated = validateCacheAcceptedInput({ ...record, language });
+        const glossLanguage = resolveGlossLanguage(
+          record.glossLanguage as string | undefined,
+          userId,
+        );
+        const validated = validateCacheAcceptedInput({ ...record, language, glossLanguage });
         if (!validated.ok) return c.json({ error: validated.error }, 400);
 
         const identity = acceptedCacheIdentity(validated.value);
@@ -93,6 +102,7 @@ export function makeDictionaryRoutes(
           userId,
           identity.word,
           identity.language,
+          identity.glossLanguage,
         );
         const nextBytes = acceptedCacheContentBytes(validated.value);
         const checks: AtomicLimitCheck[] = [

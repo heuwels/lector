@@ -23,21 +23,42 @@ export interface ExpandedDictionaryEntry {
 }
 
 /**
- * In-memory session cache. Map of `${language}:${lowercase word}` → entry (or
- * null for misses) — keyed by language so the same word in different target
- * languages doesn't collide. Cleared on page reload, so memory is bounded by
- * how many distinct words the user looks up in one session (typically <500).
+ * In-memory session cache. Map of `${language}:${glossLanguage}:${folded word}`
+ * → entry (or null for misses) — keyed by both target and gloss language so
+ * lookups across languages or gloss settings never collide. Cleared on page
+ * reload, so memory is bounded by how many distinct words the user looks up in
+ * one session (typically <500).
  */
 const sessionCache = new Map<string, ExpandedDictionaryEntry | null>();
+let activeGlossLanguage = '';
 
-export async function lookupWordRemote(word: string): Promise<ExpandedDictionaryEntry | null> {
+/**
+ * Update the client's known active gloss language and drop cached lookups from
+ * the previous gloss language so the reader picks up translations in the new
+ * language without a full reload.
+ */
+export function setLookupGlossLanguage(glossLanguage: string): void {
+  const normalized = glossLanguage.trim();
+  if (normalized === activeGlossLanguage) return;
+  activeGlossLanguage = normalized;
+  sessionCache.clear();
+}
+
+export async function lookupWordRemote(
+  word: string,
+  glossLanguage?: string,
+): Promise<ExpandedDictionaryEntry | null> {
   const language = getActiveLanguage();
-  const key = `${language}:${foldWord(word, getActivePack())}`;
+  const glossKey = glossLanguage?.trim() || activeGlossLanguage;
+  const key = `${language}:${glossKey}:${foldWord(word, getActivePack())}`;
   if (sessionCache.has(key)) {
     return sessionCache.get(key) ?? null;
   }
 
-  const url = `/api/dictionary/lookup?word=${encodeURIComponent(word)}&language=${language}`;
+  const glossParam = glossLanguage?.trim()
+    ? `&glossLanguage=${encodeURIComponent(glossLanguage.trim())}`
+    : '';
+  const url = `/api/dictionary/lookup?word=${encodeURIComponent(word)}&language=${language}${glossParam}`;
   const res = await apiFetch(url);
   if (!res.ok) {
     // Don't cache transport errors — let the next click retry.
@@ -50,7 +71,8 @@ export async function lookupWordRemote(word: string): Promise<ExpandedDictionary
 }
 
 /** Drop a single cached entry (call after editing the dict to force a re-fetch).
- *  Keys are `${language}:${word}`, so invalidate the word across every language. */
+ *  Keys are `${language}:${glossLanguage}:${word}`, so invalidate the word
+ *  across every target and gloss language. */
 export function invalidateLookupCache(word?: string): void {
   if (word === undefined) {
     sessionCache.clear();
@@ -81,7 +103,9 @@ export interface CacheAcceptedTranslationInput {
  * The session lookup cache is invalidated for the word so the next click
  * re-fetches and picks up the freshly-cached entry (now with `source: 'cache'`).
  */
-export async function cacheAcceptedTranslation(input: CacheAcceptedTranslationInput): Promise<void> {
+export async function cacheAcceptedTranslation(
+  input: CacheAcceptedTranslationInput,
+): Promise<void> {
   if (!input.word || !input.senses?.length) return;
   invalidateLookupCache(input.word);
   try {

@@ -5,6 +5,11 @@
  * byte-identical payloads and can never drift.
  */
 import { db, SettingRow } from '../db';
+import {
+  DEFAULT_GLOSS_LANGUAGE,
+  isValidGlossLanguageCode,
+  type GlossLanguageCode,
+} from './gloss-language';
 import { sanitizeLegacyCacheAcceptedInput, type CacheAcceptedInput } from './dictionary-db';
 
 export const USER_EXPORT_FORMAT = 'lector-learning-data';
@@ -35,7 +40,12 @@ export interface UserExport {
 // the restore envelope. Ownership is also transport metadata, not learner data.
 const NON_PORTABLE_TEXT_CONTROLS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g;
 
-const PORTABLE_SETTING_KEYS = ['enabledLanguages', 'targetLanguage', 'timezone'] as const;
+const PORTABLE_SETTING_KEYS = [
+  'enabledLanguages',
+  'glossLanguage',
+  'targetLanguage',
+  'timezone',
+] as const;
 
 function portableValue(value: unknown): unknown {
   if (typeof value === 'string') return value.replace(NON_PORTABLE_TEXT_CONTROLS, '');
@@ -70,12 +80,13 @@ export function buildUserExport(userId: string): UserExport {
   const acceptedDictionaryEntries = (
     db
       .prepare(
-        `SELECT word, language, ipa, etymology, sourceSentence
-         FROM cached_entries WHERE userId = ? ORDER BY language, word`,
+        `SELECT word, language, glossLanguage, ipa, etymology, sourceSentence
+         FROM cached_entries WHERE userId = ? ORDER BY language, glossLanguage, word`,
       )
       .all(userId) as Array<{
       word: string;
       language: string;
+      glossLanguage: string;
       ipa: string | null;
       etymology: string | null;
       sourceSentence: string | null;
@@ -84,24 +95,28 @@ export function buildUserExport(userId: string): UserExport {
     const senses = db
       .prepare(
         `SELECT pos, gloss FROM cached_senses
-         WHERE userId = ? AND word = ? AND language = ? ORDER BY sort_order`,
+         WHERE userId = ? AND word = ? AND language = ? AND glossLanguage = ? ORDER BY sort_order`,
       )
-      .all(userId, entry.word, entry.language) as Array<{
+      .all(userId, entry.word, entry.language, entry.glossLanguage) as Array<{
       pos: string | null;
       gloss: string;
     }>;
     const relatedForms = db
       .prepare(
         `SELECT related_word, relation FROM cached_related_forms
-         WHERE userId = ? AND word = ? AND language = ? ORDER BY id`,
+         WHERE userId = ? AND word = ? AND language = ? AND glossLanguage = ? ORDER BY id`,
       )
-      .all(userId, entry.word, entry.language) as Array<{
+      .all(userId, entry.word, entry.language, entry.glossLanguage) as Array<{
       related_word: string;
       relation: string;
     }>;
+    const glossLanguage: GlossLanguageCode = isValidGlossLanguageCode(entry.glossLanguage)
+      ? entry.glossLanguage
+      : DEFAULT_GLOSS_LANGUAGE;
     const restoreSafe = sanitizeLegacyCacheAcceptedInput({
       word: entry.word,
       language: entry.language,
+      glossLanguage,
       senses: senses.map((sense) => ({
         partOfSpeech: sense.pos ?? '',
         gloss: sense.gloss,

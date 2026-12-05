@@ -599,7 +599,7 @@ export const schemas: Record<string, JsonSchema> = {
       settings: {
         type: 'array',
         description:
-          'Only the portable preferences: `enabledLanguages`, `targetLanguage` and `timezone`.',
+          'Only the portable preferences: `enabledLanguages`, `glossLanguage`, `targetLanguage` and `timezone`.',
         items: {
           type: 'object',
           properties: { key: { type: 'string' }, value: { type: 'string' } },
@@ -1499,6 +1499,11 @@ const dictionaryOps: Record<string, OperationDoc> = {
         schema: { type: 'string' },
         required: true,
       },
+      {
+        name: 'glossLanguage',
+        description: 'Gloss language code. Defaults to the account glossLanguage setting.',
+        schema: { type: 'string' },
+      },
     ],
     responses: {
       '200': {
@@ -1523,6 +1528,7 @@ const dictionaryOps: Record<string, OperationDoc> = {
         properties: {
           word: { type: 'string' },
           language: { type: 'string' },
+          glossLanguage: { type: 'string' },
           senses: {
             type: 'array',
             items: {
@@ -2306,6 +2312,7 @@ const ankiOps: Record<string, OperationDoc> = {
 const SETTING_KEYS = [
   'targetLanguage',
   'enabledLanguages',
+  'glossLanguage',
   'timezone',
   'llmProvider',
   'openaiPreset',

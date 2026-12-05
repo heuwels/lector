@@ -212,12 +212,13 @@ function getDb(): Database {
       userId TEXT NOT NULL DEFAULT 'local',
       word TEXT NOT NULL,
       language TEXT NOT NULL DEFAULT 'af',
+      glossLanguage TEXT NOT NULL DEFAULT 'en',
       ipa TEXT,
       etymology TEXT,
       sourceSentence TEXT,
       createdAt TEXT NOT NULL,
       updatedAt TEXT NOT NULL,
-      PRIMARY KEY (userId, word, language)
+      PRIMARY KEY (userId, word, language, glossLanguage)
     );
 
     CREATE TABLE IF NOT EXISTS cached_senses (
@@ -225,11 +226,12 @@ function getDb(): Database {
       userId TEXT NOT NULL DEFAULT 'local',
       word TEXT NOT NULL,
       language TEXT NOT NULL DEFAULT 'af',
+      glossLanguage TEXT NOT NULL DEFAULT 'en',
       pos TEXT,
       gloss TEXT NOT NULL,
       sort_order INTEGER NOT NULL DEFAULT 0,
-      FOREIGN KEY (userId, word, language)
-        REFERENCES cached_entries(userId, word, language) ON DELETE CASCADE
+      FOREIGN KEY (userId, word, language, glossLanguage)
+        REFERENCES cached_entries(userId, word, language, glossLanguage) ON DELETE CASCADE
     );
 
     CREATE TABLE IF NOT EXISTS cached_related_forms (
@@ -237,10 +239,11 @@ function getDb(): Database {
       userId TEXT NOT NULL DEFAULT 'local',
       word TEXT NOT NULL,
       language TEXT NOT NULL DEFAULT 'af',
+      glossLanguage TEXT NOT NULL DEFAULT 'en',
       related_word TEXT NOT NULL,
       relation TEXT NOT NULL,
-      FOREIGN KEY (userId, word, language)
-        REFERENCES cached_entries(userId, word, language) ON DELETE CASCADE
+      FOREIGN KEY (userId, word, language, glossLanguage)
+        REFERENCES cached_entries(userId, word, language, glossLanguage) ON DELETE CASCADE
     );
 
     -- Paddle billing mirror (#224). Written ONLY by the signature-verified
@@ -580,6 +583,7 @@ function getDb(): Database {
   migrateAddLanguageColumn(_db);
   migrateCachedEntriesCompoundKey(_db);
   migrateAcceptedCacheUserKey(_db);
+  migrateAcceptedCacheGlossKey(_db);
 
   // dailyStats.ankiReviews — Anki reviews/day synced from AnkiConnect, counted
   // toward the activity heatmap + streak. Added after the language migration
@@ -1496,7 +1500,10 @@ export function migrateAcceptedCacheUserKey(database: Database) {
     .filter((column) => column.pk > 0)
     .sort((a, b) => a.pk - b.pk)
     .map((column) => column.name);
-  if (primaryKey.join(',') === 'userId,word,language') {
+  if (
+    primaryKey.join(',') === 'userId,word,language' ||
+    primaryKey.join(',') === 'userId,word,language,glossLanguage'
+  ) {
     ensureAcceptedCacheUserIndexes(database);
     return;
   }
@@ -1558,6 +1565,98 @@ export function migrateAcceptedCacheUserKey(database: Database) {
   })();
 
   ensureAcceptedCacheUserIndexes(database);
+}
+
+function ensureAcceptedCacheGlossIndexes(database: Database) {
+  database.exec(`
+    DROP INDEX IF EXISTS idx_cached_entries_user_language;
+    DROP INDEX IF EXISTS idx_cached_senses_user_word;
+    DROP INDEX IF EXISTS idx_cached_related_user_word;
+    CREATE INDEX IF NOT EXISTS idx_cached_entries_user_language
+      ON cached_entries(userId, language, glossLanguage);
+    CREATE INDEX IF NOT EXISTS idx_cached_senses_user_word
+      ON cached_senses(userId, word, language, glossLanguage);
+    CREATE INDEX IF NOT EXISTS idx_cached_related_user_word
+      ON cached_related_forms(userId, word, language, glossLanguage);
+  `);
+}
+
+export function migrateAcceptedCacheGlossKey(database: Database) {
+  const columns = database.prepare('PRAGMA table_info(cached_entries)').all() as Array<{
+    name: string;
+    pk: number;
+  }>;
+  if (columns.length === 0) return;
+
+  const primaryKey = columns
+    .filter((column) => column.pk > 0)
+    .sort((a, b) => a.pk - b.pk)
+    .map((column) => column.name);
+  if (primaryKey.join(',') === 'userId,word,language,glossLanguage') {
+    ensureAcceptedCacheGlossIndexes(database);
+    return;
+  }
+
+  database.transaction(() => {
+    database.exec(`
+      CREATE TABLE cached_entries_gloss_new (
+        userId TEXT NOT NULL DEFAULT 'local',
+        word TEXT NOT NULL,
+        language TEXT NOT NULL DEFAULT 'af',
+        glossLanguage TEXT NOT NULL DEFAULT 'en',
+        ipa TEXT,
+        etymology TEXT,
+        sourceSentence TEXT,
+        createdAt TEXT NOT NULL,
+        updatedAt TEXT NOT NULL,
+        PRIMARY KEY (userId, word, language, glossLanguage)
+      );
+      INSERT INTO cached_entries_gloss_new
+        (userId, word, language, glossLanguage, ipa, etymology, sourceSentence, createdAt, updatedAt)
+        SELECT userId, word, language, 'en', ipa, etymology, sourceSentence, createdAt, updatedAt
+        FROM cached_entries;
+
+      CREATE TABLE cached_senses_gloss_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId TEXT NOT NULL DEFAULT 'local',
+        word TEXT NOT NULL,
+        language TEXT NOT NULL DEFAULT 'af',
+        glossLanguage TEXT NOT NULL DEFAULT 'en',
+        pos TEXT,
+        gloss TEXT NOT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        FOREIGN KEY (userId, word, language, glossLanguage)
+          REFERENCES cached_entries_gloss_new(userId, word, language, glossLanguage) ON DELETE CASCADE
+      );
+      INSERT INTO cached_senses_gloss_new
+        (id, userId, word, language, glossLanguage, pos, gloss, sort_order)
+        SELECT id, userId, word, language, 'en', pos, gloss, sort_order FROM cached_senses;
+
+      CREATE TABLE cached_related_forms_gloss_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId TEXT NOT NULL DEFAULT 'local',
+        word TEXT NOT NULL,
+        language TEXT NOT NULL DEFAULT 'af',
+        glossLanguage TEXT NOT NULL DEFAULT 'en',
+        related_word TEXT NOT NULL,
+        relation TEXT NOT NULL,
+        FOREIGN KEY (userId, word, language, glossLanguage)
+          REFERENCES cached_entries_gloss_new(userId, word, language, glossLanguage) ON DELETE CASCADE
+      );
+      INSERT INTO cached_related_forms_gloss_new
+        (id, userId, word, language, glossLanguage, related_word, relation)
+        SELECT id, userId, word, language, 'en', related_word, relation FROM cached_related_forms;
+
+      DROP TABLE cached_senses;
+      DROP TABLE cached_related_forms;
+      DROP TABLE cached_entries;
+      ALTER TABLE cached_entries_gloss_new RENAME TO cached_entries;
+      ALTER TABLE cached_senses_gloss_new RENAME TO cached_senses;
+      ALTER TABLE cached_related_forms_gloss_new RENAME TO cached_related_forms;
+    `);
+  })();
+
+  ensureAcceptedCacheGlossIndexes(database);
 }
 
 function migrateVocabForeignKey(database: Database) {
