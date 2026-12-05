@@ -32,6 +32,11 @@ export const EXAMPLE_PROMPTS: Record<LanguageCode, string[]> = {
     'What is the difference between δεν and μην for negation?',
     'How does the article change across cases, as in ο / τον / του?',
   ],
+  en: [
+    'What is the difference between "make" and "do"?',
+    'When should I use the present perfect ("I have gone") vs the simple past ("I went")?',
+    'How do separable phrasal verbs like "turn off" and "bring up" work?',
+  ],
   fi: [
     'How do the fifteen Finnish cases work, and when do I use the partitive?',
     'What is consonant gradation, as in katu → kadun?',

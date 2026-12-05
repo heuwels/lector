@@ -68,13 +68,13 @@ describe('registry pronunciation conformance', () => {
   // (elision) and af (plural, #430) declare it; fr/nl still split. Every
   // variant the fold maps must also join, or a curly-apostrophe word would
   // tokenize as two words and then key as one.
-  it('Afrikaans, Italian and Ukrainian join and fold the apostrophe; French and Dutch do not', () => {
+  it('Afrikaans, English, Italian and Ukrainian join and fold the apostrophe; French and Dutch do not', () => {
     const withJoiners = getAllLanguages().filter((lang) => lang.script.extraJoiners);
-    expect(withJoiners.map((lang) => lang.code)).toEqual(['af', 'hbo', 'he', 'it', 'uk']);
+    expect(withJoiners.map((lang) => lang.code)).toEqual(['af', 'en', 'hbo', 'he', 'it', 'uk']);
     const withFold = getAllLanguages().filter((lang) => lang.script.foldApostrophes);
-    expect(withFold.map((lang) => lang.code)).toEqual(['af', 'it', 'uk']);
+    expect(withFold.map((lang) => lang.code)).toEqual(['af', 'en', 'it', 'uk']);
 
-    for (const code of ['af', 'it', 'uk'] as const) {
+    for (const code of ['af', 'en', 'it', 'uk'] as const) {
       const joiners = LANGUAGES[code].script.extraJoiners;
       expect(joiners).toContain("'");
       for (const variant of ['‘', '’', 'ʼ', 'ʹ', '`', '´']) {
@@ -210,5 +210,22 @@ describe('registry pronunciation conformance', () => {
     // nothing accidentally routes it at a Google or browser voice.
     expect(eo.ttsCode).toBeUndefined();
     expect(eo.ttsVoice).toBeUndefined();
+  });
+
+  it('English declares Google en-US voice, eng Tatoeba code, and apostrophe joining', () => {
+    const en = LANGUAGES.en;
+    expect(en.name).toBe('English');
+    expect(en.native).toBe('English');
+    expect(en.code).toBe('en');
+    expect(en.tatoebaCode).toBe('eng');
+    expect(en.ttsCode).toBe('en-US');
+    expect(en.ttsVoice).toBe('en-US-Standard-C');
+    expect(en.pronunciation.audio).toEqual(['google']);
+    expect(en.script.bcp47).toBe('en');
+    expect(en.script.direction).toBe('ltr');
+    expect(en.script.kind).toBe('alpha-spaced');
+    expect(en.script.hasCase).toBe(true);
+    expect(en.script.foldApostrophes).toBe(true);
+    expect(en.morphology?.clitics).toEqual(["'s"]);
   });
 });
