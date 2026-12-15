@@ -244,7 +244,7 @@
   N("flow:mark-remaining-known", "flow", "Mark remaining as known", {
     domain: "vocabulary",
     md: "vocabulary.md#mark-remaining-known",
-    summary: "Reader or listen-along control. Marks every new lesson word known. Writes knownWords only, with onlyNew.",
+    summary: "Reader or listen-along control. Marks every new lesson word known, with Undo. Writes knownWords only, with onlyNew.",
     steps: [
       "file:mark-remaining-known",
       "fn:remainingNewWords",

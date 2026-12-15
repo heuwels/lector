@@ -774,26 +774,26 @@ export async function getAllKnownWords(): Promise<KnownWord[]> {
 }
 
 /**
- * Resolves to the number of words written. With `onlyNew`, the API skips
- * every word that already has a state other than `new`.
+ * Resolves to the folded keys that the API wrote. With `onlyNew`, the API
+ * skips every word that already has a state other than `new`.
  */
 export async function bulkUpdateWordStates(
   updates: Array<{ word: string; state: WordState }>,
-  options: { onlyNew?: boolean } = {},
-): Promise<number> {
+  options: { onlyNew?: boolean; language?: string } = {},
+): Promise<string[]> {
   const res = await apiFetch('/api/known-words', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       updates,
-      language: getActiveLanguage(),
+      language: options.language ?? getActiveLanguage(),
       ...(options.onlyNew ? { onlyNew: true } : {}),
     }),
   });
   await requireOk(res, 'Could not update known words');
   invalidateFluencyStats();
-  const data = (await res.json().catch(() => null)) as { count?: unknown } | null;
-  return typeof data?.count === 'number' ? data.count : updates.length;
+  const data = (await res.json().catch(() => null)) as { words?: unknown } | null;
+  return Array.isArray(data?.words) ? (data.words as string[]) : updates.map((u) => u.word);
 }
 
 // ============================================================================

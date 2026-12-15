@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { CheckCheck } from 'lucide-react';
+import { CheckCheck, LoaderCircle } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Dialog,
@@ -14,18 +14,40 @@ import {
 export interface MarkRemainingKnownProps {
   /** Folded keys of the lesson words that still render as new. */
   words: string[];
-  onConfirm: (words: string[]) => void;
+  /** Resolves when the save ends. The control stays disabled until then. */
+  onConfirm: (words: string[]) => Promise<void>;
+  /** When set, the control is disabled and shows this text as its title. */
+  blockedReason?: string | null;
 }
 
 export function newWordLabel(count: number): string {
   return count === 1 ? '1 new word' : `${count} new words`;
 }
 
-export default function MarkRemainingKnown({ words, onConfirm }: MarkRemainingKnownProps) {
+export default function MarkRemainingKnown({
+  words,
+  onConfirm,
+  blockedReason,
+}: MarkRemainingKnownProps) {
   const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   // The dialog keeps the list it opened with, so the count and the write agree.
   const [pending, setPending] = useState<string[]>([]);
   const count = words.length;
+  const disabled = saving || count === 0 || !!blockedReason;
+  const title = saving
+    ? 'Saving the known words'
+    : blockedReason || (count === 0 ? 'No new words remain' : 'Mark remaining as known');
+
+  const confirm = async () => {
+    setOpen(false);
+    setSaving(true);
+    try {
+      await onConfirm(pending);
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
     <>
@@ -35,13 +57,18 @@ export default function MarkRemainingKnown({ words, onConfirm }: MarkRemainingKn
           setPending(words);
           setOpen(true);
         }}
-        disabled={count === 0}
-        title={count === 0 ? 'No new words remain' : 'Mark remaining as known'}
+        disabled={disabled}
+        aria-busy={saving || undefined}
+        title={title}
         aria-label="Mark remaining as known"
         data-testid="mark-remaining-known"
         className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
       >
-        <CheckCheck className="h-5 w-5" />
+        {saving ? (
+          <LoaderCircle className="h-5 w-5 animate-spin" />
+        ) : (
+          <CheckCheck className="h-5 w-5" />
+        )}
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-md p-6" data-testid="mark-remaining-known-dialog">
@@ -62,13 +89,7 @@ export default function MarkRemainingKnown({ words, onConfirm }: MarkRemainingKn
             >
               Cancel
             </DialogClose>
-            <Button
-              onClick={() => {
-                setOpen(false);
-                onConfirm(pending);
-              }}
-              data-testid="mark-remaining-known-confirm"
-            >
+            <Button onClick={() => void confirm()} data-testid="mark-remaining-known-confirm">
               Mark as known
             </Button>
           </div>

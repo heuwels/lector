@@ -25,7 +25,12 @@ import { ANNOTATION_MODES, ANNOTATION_MODE_LABELS, type AnnotationMode } from '.
 import { SETTINGS_KEYS } from '@/app/settings/constants';
 import TranscriptReader from './TranscriptReader';
 import MarkRemainingKnown from '@/components/MarkRemainingKnown';
-import { markdownWordTokens, plainWordTokens, remainingNewWords } from './remaining-words';
+import {
+  markRemainingBlockedReason,
+  markdownWordTokens,
+  plainWordTokens,
+  remainingNewWords,
+} from './remaining-words';
 import YouTubePlayer, { type SeekTarget } from '@/components/YouTubePlayer';
 import type { TranscriptSegment, YouTubeSourceMeta } from '@/types';
 
@@ -412,7 +417,11 @@ export default function MarkdownReader({
               </button>
             )}
             {onMarkRemainingKnown && (
-              <MarkRemainingKnown words={remainingWords} onConfirm={onMarkRemainingKnown} />
+              <MarkRemainingKnown
+                words={remainingWords}
+                onConfirm={onMarkRemainingKnown}
+                blockedReason={markRemainingBlockedReason(pack, activeLang.code)}
+              />
             )}
             {headerAction}
             {canEdit && (

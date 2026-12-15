@@ -96,7 +96,7 @@ describe('known-words route', () => {
     });
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ success: true, count: 2 });
+    expect(await response.json()).toEqual({ success: true, count: 2, words: ['een', 'ses'] });
     expect(
       db.prepare("SELECT word, state FROM knownWords WHERE userId = 'local' ORDER BY word").all(),
     ).toEqual([
@@ -107,6 +107,23 @@ describe('known-words route', () => {
       { word: 'vier', state: 'known' },
       { word: 'vyf', state: 'ignored' },
     ]);
+  });
+
+  test('POST with onlyNew accepts a lesson-sized list of 5,000 words in one request', async () => {
+    const updates = Array.from({ length: 5_000 }, (_, i) => ({
+      word: `woord${i}`,
+      state: 'known',
+    }));
+
+    const response = await post({ language: 'af', onlyNew: true, updates });
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).count).toBe(5_000);
+    expect(
+      db
+        .prepare("SELECT COUNT(*) AS n FROM knownWords WHERE userId = 'local' AND state = 'known'")
+        .get(),
+    ).toEqual({ n: 5_000 });
   });
 
   test('POST without onlyNew still overwrites an existing state', async () => {

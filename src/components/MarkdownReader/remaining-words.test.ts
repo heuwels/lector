@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { foldWord, LANGUAGES, makeWordSegmentation } from '@/lib/languages';
 import type { WordState } from '@/types';
-import { markdownWordTokens, plainWordTokens, remainingNewWords } from './remaining-words';
+import {
+  markRemainingBlockedReason,
+  markdownWordTokens,
+  plainWordTokens,
+  remainingNewWords,
+} from './remaining-words';
 
 const af = LANGUAGES.af;
 const it_ = LANGUAGES.it;
@@ -92,5 +97,15 @@ describe('remainingNewWords', () => {
     const known = map([['acqua', 'level2']]);
     const folded = (m: Map<string, WordState>, word: string) => m.get(foldWord(word, it_));
     expect(remainingNewWords(["l'acqua"], it_, known, folded)).toEqual(["l'acqua"]);
+  });
+});
+
+describe('markRemainingBlockedReason', () => {
+  it('allows a lesson in the active language', () => {
+    expect(markRemainingBlockedReason(af, 'af')).toBeNull();
+  });
+
+  it('blocks a lesson in another language and names that language', () => {
+    expect(markRemainingBlockedReason(LANGUAGES.de, 'af')).toContain('German');
   });
 });

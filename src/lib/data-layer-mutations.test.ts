@@ -69,8 +69,8 @@ describe('best-effort background mutations', () => {
 });
 
 describe('bulkUpdateWordStates', () => {
-  it('sends onlyNew and resolves to the count the API wrote', async () => {
-    apiFetch.mockResolvedValueOnce(jsonResponse({ success: true, count: 1 }));
+  it('sends onlyNew and resolves to the words the API wrote', async () => {
+    apiFetch.mockResolvedValueOnce(jsonResponse({ success: true, count: 1, words: ['kat'] }));
 
     const written = await bulkUpdateWordStates(
       [
@@ -80,7 +80,7 @@ describe('bulkUpdateWordStates', () => {
       { onlyNew: true },
     );
 
-    expect(written).toBe(1);
+    expect(written).toEqual(['kat']);
     const body = JSON.parse(apiFetch.mock.calls[0][1].body);
     expect(body).toEqual({
       updates: [
@@ -90,6 +90,14 @@ describe('bulkUpdateWordStates', () => {
       language: 'af',
       onlyNew: true,
     });
+  });
+
+  it('writes to the language the caller names', async () => {
+    apiFetch.mockResolvedValueOnce(jsonResponse({ success: true, count: 1 }));
+
+    await bulkUpdateWordStates([{ word: 'haus', state: 'known' }], { language: 'de' });
+
+    expect(JSON.parse(apiFetch.mock.calls[0][1].body).language).toBe('de');
   });
 
   it('omits onlyNew for an ordinary import', async () => {

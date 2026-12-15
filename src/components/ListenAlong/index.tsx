@@ -33,6 +33,7 @@ import { splitWords } from '@/components/MarkdownReader/utils';
 import WordCell from '@/components/WordCell';
 import MarkRemainingKnown from '@/components/MarkRemainingKnown';
 import {
+  markRemainingBlockedReason,
   plainWordTokens,
   remainingNewWords,
   type WordStateLookup,
@@ -55,7 +56,7 @@ export interface ListenAlongProps {
   /** Back to reading mode. */
   onExit: () => void;
   /** Receives the folded keys of the words that still render as new. */
-  onMarkRemainingKnown?: (words: string[]) => void;
+  onMarkRemainingKnown?: (words: string[]) => Promise<void>;
 }
 
 type PlayerMode = 'continuous' | 'shadow';
@@ -251,7 +252,11 @@ export default function ListenAlong({
           {lesson.title}
         </h1>
         {onMarkRemainingKnown && (
-          <MarkRemainingKnown words={remainingWords} onConfirm={onMarkRemainingKnown} />
+          <MarkRemainingKnown
+            words={remainingWords}
+            onConfirm={onMarkRemainingKnown}
+            blockedReason={markRemainingBlockedReason(pack, activeLang.code)}
+          />
         )}
         <button
           onClick={onExit}

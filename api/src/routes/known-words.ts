@@ -111,7 +111,9 @@ app.post('/', async (c) => {
   });
   if (!verdict.allowed) return planLimitResponse(c, verdict);
 
-  if (onlyNew) return c.json({ success: true, count: normalized.size });
+  if (onlyNew) {
+    return c.json({ success: true, count: normalized.size, words: [...normalized.keys()] });
+  }
   return c.json({ success: true, count: body.updates.length });
 });
 

@@ -27,5 +27,5 @@ export interface MarkdownReaderProps {
   /** Extra header button(s), e.g. the listen-along toggle on audio lessons (#185). */
   headerAction?: ReactNode;
   /** Receives the folded keys of the words that still render as new. */
-  onMarkRemainingKnown?: (words: string[]) => void;
+  onMarkRemainingKnown?: (words: string[]) => Promise<void>;
 }

@@ -1171,7 +1171,7 @@ const vocabOps: Record<string, OperationDoc> = {
   'POST /api/known-words': {
     summary: 'Update word knowledge states in bulk',
     description:
-      'Set `onlyNew` to true to write only the words that have no state or the state `new`. The route then keeps every other state, and `count` gives the number of words it wrote.',
+      'Set `onlyNew` to true to write only the words that have no state or the state `new`. The route then keeps every other state. `count` gives the number of words it wrote, and `words` lists their folded keys.',
     tag: 'Vocabulary',
     requestBody: {
       required: true,
@@ -1197,7 +1197,11 @@ const vocabOps: Record<string, OperationDoc> = {
         description: 'The states are stored.',
         schema: {
           type: 'object',
-          properties: { success: { type: 'boolean' }, count: { type: 'integer' } },
+          properties: {
+            success: { type: 'boolean' },
+            count: { type: 'integer' },
+            words: { type: 'array', items: { type: 'string' } },
+          },
         },
       },
     },

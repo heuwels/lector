@@ -73,3 +73,15 @@ export function remainingNewWords(
   }
   return [...keys];
 }
+
+/**
+ * Why the control is unusable, or null. The reader loads and writes the map
+ * of the active language, so a lesson in another language must not write it.
+ */
+export function markRemainingBlockedReason(
+  lessonPack: LanguageConfig,
+  activeLanguage: string,
+): string | null {
+  if (lessonPack.code === activeLanguage) return null;
+  return `This lesson is in ${lessonPack.name}. Make ${lessonPack.name} your active language to use this control.`;
+}

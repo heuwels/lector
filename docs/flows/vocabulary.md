@@ -86,9 +86,13 @@ New rows have `domain IS NULL` until the classifier runs. See [stats.md](stats.m
 
 The reader header and the listen-along header have a `Mark remaining as known` control. The control collects the word tokens that the view shows. It folds each token with the lesson language pack. It keeps a word only if the word has no state or has the state `new`. If no word remains, the control is disabled.
 
+If the lesson language is not the active language, the control is also disabled. The control stays disabled while the save runs.
+
 A confirm dialog shows the count of unique words. After the learner confirms, the page paints the words as known at once. Then it sends `POST /api/known-words` with `onlyNew: true`. The route skips each word that has a level, `known`, or `ignored`.
 
-The action writes `knownWords` only. It does not create `vocab` rows. If the save fails, the page restores the previous colours. A plan-limit 429 shows the upsell toast through `apiFetch`. The page adds the written count to `wordsMarkedKnown`.
+The action writes `knownWords` only. It does not create `vocab` rows. If the save fails, the page restores the previous colours. A plan-limit 429 shows the upsell toast through `apiFetch`.
+
+A success toast shows the count and an `Undo` action. `Undo` sets the written words back to `new`. The response lists those words. When the toast closes without `Undo`, the page adds the count to `wordsMarkedKnown`.
 
 | Role | Path | Function |
 | --- | --- | --- |
