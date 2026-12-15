@@ -11,6 +11,7 @@ import {
   makeEntitlements,
   NO_STORAGE_LIMITS,
   setEntitlementsEngineForTests,
+  type PlanLimits,
 } from '../lib/entitlements';
 import { makeMcpRoutes } from './mcp';
 
@@ -18,6 +19,21 @@ const USER_A = 'mcp-user-a';
 const USER_B = 'mcp-user-b';
 const TS = '2026-01-01T00:00:00Z';
 const MODERN = '2026-07-28';
+
+/** No limit on anything. Each plan-limit test sets the one cap it checks. */
+const STRICT_BASE: PlanLimits = {
+  ...NO_STORAGE_LIMITS,
+  phraseSelectionWords: null,
+  journalWordsPerMonth: null,
+  maxCollections: null,
+  maxLessons: null,
+  llmRequestsPerMonth: null,
+  ttsCharsPerMonth: null,
+  wordGlossesPerMonth: null,
+  phraseTranslationsPerDay: null,
+  contextTranslationsPerDay: null,
+  audioTranscriptionMinutesPerMonth: null,
+};
 
 /** Cloud shape: each token resolves to its own tenant. */
 function buildApp(authRequired = true): Hono {
@@ -726,15 +742,15 @@ describe('MCP tools: user scoping', () => {
 describe('MCP tools: plan limits', () => {
   let restore: (() => void) | null = null;
 
-  function installStrictEngine(limits: Partial<typeof NO_STORAGE_LIMITS> & Record<string, number>) {
-    const planLimits = { ...NO_STORAGE_LIMITS, maxCollections: 100, maxLessons: 100, ...limits };
+  function installStrictEngine(limits: Partial<PlanLimits>) {
+    const planLimits: PlanLimits = { ...STRICT_BASE, ...limits };
     restore = setEntitlementsEngineForTests(
       makeEntitlements({
         enforced: true,
         freeTierEnabled: false,
         exemptEmails: new Set(),
         prices: [],
-        planLimits: { free: planLimits, cloud: planLimits, plus: planLimits } as never,
+        planLimits: { free: planLimits, cloud: planLimits, plus: planLimits },
         resolveEmail: () => null,
         isByok: () => false,
         compedPlan: () => null,
