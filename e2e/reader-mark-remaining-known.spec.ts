@@ -101,7 +101,10 @@ function word(page: Page, text: string) {
 
 /** Named screenshot for the PR proof. CI keeps it in the HTML report. */
 async function shot(page: Page, testInfo: TestInfo, name: string) {
-  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' });
+  await testInfo.attach(name, {
+    body: await page.screenshot({ animations: 'disabled' }),
+    contentType: 'image/png',
+  });
 }
 
 /** The test-word rows of `knownWords`, for the PR proof. */
@@ -160,6 +163,8 @@ test.describe('Mark remaining as known (#495)', () => {
     await expect(word(page, 'sterretjie')).toHaveAttribute('data-word-state', 'known');
     await expect(word(page, 'kwaggapad')).toHaveAttribute('data-word-state', 'ignored');
     await expect(page.getByText('Lector marked 6 new words as known.')).toBeVisible();
+    await expect(page.getByTestId('mark-remaining-known-dialog')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
     await shot(page, testInfo, 'reader-3-after');
 
     const states = await knownWords(page);
@@ -286,6 +291,8 @@ test.describe('Mark remaining as known (#495)', () => {
     await expect(listenWord('kwaggapad')).toHaveAttribute('data-word-state', 'ignored');
     await expect(listen.getByTestId('mark-remaining-known')).toBeDisabled();
     expect((await knownWords(page)).bobbejaanspinnekop).toBe('known');
+    await expect(page.getByTestId('mark-remaining-known-dialog')).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
     await shot(page, testInfo, 'listen-3-after');
 
     saved = postKnownWords(page);
