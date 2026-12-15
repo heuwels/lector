@@ -45,6 +45,8 @@ The reader passes `queueOffline`. If the API is out of reach, `saveVocab` and `u
 
 `startOfflineSync` sends the queue on start, on reconnect, and after each new change. `sendQueuedOp` looks up a new word by text first. If the server has a row, it sends `PUT /api/vocab/:id`. Else it sends `POST /api/vocab`.
 
+- After a write, later items of the same word point at the server row. A `vocab.state` item with the client id then goes to the row that the server had.
+- An item older than `stateUpdatedAt` of the server row is stale. The replay drops it, so a newer change from another device stays. The check skips rows that this replay wrote.
 - A network error, a 5xx, a 401, a 402, or a rate limit stops the replay. The loop tries again after 5 seconds, and doubles the wait up to 5 minutes.
 - Any other 4xx, and a plan limit, moves the item aside. The banner shows the word until the learner dismisses it.
 - The loop sends only the queue of the account that the server confirmed in this page.

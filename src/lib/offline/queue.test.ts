@@ -65,13 +65,13 @@ describe('offline queue', () => {
     });
 
     const sent: string[] = [];
-    const result = await flushQueue('local', async (op) => {
+    const result = await flushQueue('local', async ({ op }) => {
       sent.push(textOf(op));
       return done;
     });
 
     expect(sent).toEqual(['een', 'twee', 'drie']);
-    expect(result).toEqual({ sent: 3, rejected: 0 });
+    expect(result).toEqual({ sent: 3, rejected: 0, stale: 0 });
     expect(await listQueue('local')).toEqual([]);
   });
 
@@ -93,7 +93,7 @@ describe('offline queue', () => {
     const result = await flushQueue('local', send);
 
     expect(send).toHaveBeenCalledTimes(1);
-    expect(result).toEqual({ sent: 0, rejected: 0, retryReason: 'network' });
+    expect(result).toEqual({ sent: 0, rejected: 0, stale: 0, retryReason: 'network' });
     const items = await pendingItems('local');
     expect(items.map((i) => textOf(i.op))).toEqual(['een', 'twee']);
     expect(items[0]).toMatchObject({ attempts: 1, lastError: 'network' });
@@ -106,7 +106,7 @@ describe('offline queue', () => {
     await flushQueue('local', async () => ({ kind: 'retry', reason: 'network' }));
 
     const sent: string[] = [];
-    const result = await flushQueue('local', async (op) => {
+    const result = await flushQueue('local', async ({ op }) => {
       sent.push(textOf(op));
       return done;
     });
@@ -130,13 +130,13 @@ describe('offline queue', () => {
     await enqueue('local', upsert('goeie'));
 
     const sent: string[] = [];
-    const result = await flushQueue('local', async (op) => {
+    const result = await flushQueue('local', async ({ op }) => {
       sent.push(textOf(op));
       return textOf(op) === 'slegte' ? { kind: 'reject', reason: 'HTTP 400' } : done;
     });
 
     expect(sent).toEqual(['slegte', 'goeie']);
-    expect(result).toEqual({ sent: 1, rejected: 1 });
+    expect(result).toEqual({ sent: 1, rejected: 1, stale: 0 });
     expect(await pendingItems('local')).toEqual([]);
     const rejected = await rejectedItems('local');
     expect(rejected).toHaveLength(1);
@@ -155,7 +155,7 @@ describe('offline queue', () => {
     await enqueue('user-b', upsert('bravo'));
 
     const sent: string[] = [];
-    await flushQueue('user-b', async (op) => {
+    await flushQueue('user-b', async ({ op }) => {
       sent.push(textOf(op));
       return done;
     });

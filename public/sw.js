@@ -14,10 +14,15 @@
  *   fails keeps its old copy, and its old chunks are still in the shared cache.
  */
 
+importScripts('/sw-helpers.js');
+const { assetUrls, pickEvictions } = self.LectorSw;
+
 const VERSION = new URL(self.location.href).searchParams.get('v') || 'unversioned';
 const PAGE_CACHE_PREFIX = 'lector-pages-';
 const PAGE_CACHE = `${PAGE_CACHE_PREFIX}${VERSION}`;
 const STATIC_CACHE = 'lector-static';
+// Per saved page: the /_next/static/ files that the page loaded, as JSON.
+const PAGE_ASSETS_CACHE = 'lector-page-assets';
 const MAX_PAGES = 150;
 const MAX_STATIC_ENTRIES = 600;
 const NAVIGATION_TIMEOUT_MS = 4000;
@@ -42,16 +47,36 @@ function isHtml(response) {
   return (response.headers.get('content-type') || '').includes('text/html');
 }
 
-function assetUrls(html) {
-  const urls = new Set();
-  for (const match of html.matchAll(/\/_next\/static\/[^"'\s\\)<>]+/g)) urls.add(match[0]);
-  return [...urls];
-}
-
 async function trimCache(cache, maxEntries) {
   const keys = await cache.keys();
   const excess = keys.length - maxEntries;
   for (let i = 0; i < excess; i += 1) await cache.delete(keys[i]);
+}
+
+/** The static files that a saved page names in its HTML or loaded while it was open. */
+async function protectedAssets() {
+  const keep = new Set();
+  const lists = await caches.open(PAGE_ASSETS_CACHE);
+  for (const name of await caches.keys()) {
+    if (!name.startsWith(PAGE_CACHE_PREFIX)) continue;
+    const pages = await caches.open(name);
+    for (const request of await pages.keys()) {
+      const page = await pages.match(request);
+      if (page && isHtml(page)) {
+        for (const url of assetUrls(await page.text())) keep.add(absolute(url).href);
+      }
+      const list = await lists.match(request.url);
+      if (list) for (const url of await list.json()) keep.add(absolute(url).href);
+    }
+  }
+  return keep;
+}
+
+async function trimStatic(cache) {
+  const keys = (await cache.keys()).map((request) => request.url);
+  if (keys.length <= MAX_STATIC_ENTRIES) return;
+  const evict = pickEvictions(keys, await protectedAssets(), MAX_STATIC_ENTRIES);
+  for (const key of evict) await cache.delete(key);
 }
 
 async function cacheAssets(urls) {
@@ -65,7 +90,7 @@ async function cacheAssets(urls) {
       if (response.ok) await cache.put(target.href, response);
     }),
   );
-  await trimCache(cache, MAX_STATIC_ENTRIES);
+  await trimStatic(cache);
 }
 
 async function storePage(cache, href, response) {
@@ -137,6 +162,12 @@ self.addEventListener('message', (event) => {
   event.waitUntil(
     (async () => {
       const cache = await caches.open(PAGE_CACHE);
+      const href = absolute(data.url).href;
+      const lists = await caches.open(PAGE_ASSETS_CACHE);
+      await lists.put(
+        href,
+        new Response(JSON.stringify(assets), { headers: { 'Content-Type': 'application/json' } }),
+      );
       await Promise.allSettled([cachePage(data.url, cache), cacheAssets(assets)]);
     })(),
   );

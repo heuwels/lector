@@ -1,11 +1,9 @@
-import { flushQueue, subscribeQueue, type QueuedOp, type SendOutcome } from './queue';
+import { flushQueue, subscribeQueue, type QueueSender } from './queue';
 import { isBrowserOffline, isOffline, subscribeConnection } from './status';
 import { getVerifiedTenant } from './session';
 
 export const FIRST_RETRY_DELAY_MS = 5_000;
 export const MAX_RETRY_DELAY_MS = 5 * 60_000;
-
-type Sender = (op: QueuedOp) => Promise<SendOutcome>;
 
 let trigger: (() => void) | null = null;
 
@@ -19,7 +17,7 @@ export function requestOfflineSync(): void {
  * becomes visible, and after each new change. A replay that stops on a
  * retryable item tries again after 5 s, doubling up to 5 min.
  */
-export function startOfflineSync(send: Sender): () => void {
+export function startOfflineSync(send: QueueSender): () => void {
   let stopped = false;
   let running = false;
   let again = false;

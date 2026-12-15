@@ -82,8 +82,21 @@ If you do not want to run a server, use the hosted app at [app.lector.dev](https
 - **Anki.** The [Lector Sync add-on](https://ankiweb.net/shared/info/1098736891) on AnkiWeb is the recommended integration. The add-on code is `1098736891`. Cloud mode and a remote HTTPS self-host always use it. A local self-host can instead push cards to AnkiConnect on the computer that runs Anki. Reviews in Anki can update mastery in Lector.
 - **Tutor and journal.** Ask grammar questions in plain language. Write in the target language. The tutor returns corrections. Use the Claude API or a local model.
 - **Listen.** Optional text-to-speech (TTS). YouTube captions stay timestamped. A podcast upload can become a transcript and a listen-along lesson.
-- **Offline reading.** Install Lector on a phone or a computer from the browser menu. Lector keeps each lesson that you open on the device, with the word states of the active language. With no connection, the lesson opens again with the correct word colours. Word changes that you make offline go into a queue on the device. Lector sends them in order when the connection returns. The browser must reach Lector over HTTPS, or over `localhost`, for the offline mode to work.
+- **Offline reading.** Install Lector on a phone or a computer from the browser menu. Lector keeps each lesson that you open on the device, with the word states of the active language. With no connection, the lesson opens again with the correct word colours. Word changes that you make offline go into a queue on the device. Lector sends them in order when the connection returns. See [Offline use](#offline-use).
 - **Data.** SQLite on your server. Export and restore from Settings. The self-host does not need a cloud account.
+
+## Offline use
+
+Lector keeps a lesson on the device when you open it while you have a connection. To prepare for a trip with no connection, do these steps:
+
+1. Open Lector over HTTPS, or on `localhost`. A self-host on plain HTTP, such as `http://192.168.1.10:3456`, cannot reload a page with no connection.
+2. Install Lector from the browser menu. On an iPhone or an iPad, use Share, then Add to Home Screen.
+3. Open each lesson that you want to read. Open the library and each collection too.
+4. Turn off the connection and open a lesson again to check it.
+
+The device keeps word changes that you make offline. Lector sends them when the connection returns. Sign-out deletes the saved data and any changes that did not sync.
+
+Some browsers delete the data of a website after some days with no visit. Safari on iOS, iPadOS, and macOS deletes it after 7 days with no visit. An app that you add to the Home Screen does not lose its data in this way. Other browsers can delete the data when the device has little free space. An installed app is less likely to lose its data.
 
 ## Languages
 

@@ -21,6 +21,7 @@ import {
   enqueue,
   pendingItems,
   pendingWordStates,
+  type QueueItem,
   type QueuedOp,
   type SendOutcome,
 } from './offline/queue';
@@ -138,8 +139,8 @@ async function savedSnapshot<T>(key: SnapshotKey | null): Promise<T | undefined>
 
 /**
  * GET `path` and keep a copy on the device. When the API is out of reach or
- * fails with a 5xx, return the saved copy instead. `whenMissing` supplies the
- * result when there is no copy. A 4xx other than 404 returns `whenMissing()`.
+ * answers 5xx, return the saved copy. `whenMissing` gives the result for a 4xx,
+ * or when there is no copy.
  */
 async function getWithSnapshot<T>(
   key: SnapshotKey | null,
@@ -667,7 +668,7 @@ async function hasQueuedChanges(tenant: string): Promise<boolean> {
   return (await pendingItems(tenant).catch(() => [])).length > 0;
 }
 
-/** Null when the device cannot store the change either. */
+/** False when the device cannot store the change either. */
 async function queueWordChange(tenant: string, op: QueuedOp): Promise<boolean> {
   try {
     await enqueue(tenant, op);
@@ -755,13 +756,32 @@ async function sendResponseOutcome(res: Response): Promise<SendOutcome> {
   });
 }
 
+function changedAfter(row: { stateUpdatedAt?: unknown } | undefined, item: QueueItem): boolean {
+  if (!row || item.afterOwnWrite || typeof row.stateUpdatedAt !== 'string') return false;
+  const serverTime = Date.parse(row.stateUpdatedAt);
+  return Number.isFinite(serverTime) && serverTime > item.createdAt;
+}
+
+function putState(id: string, state: WordState): Promise<Response> {
+  return apiFetch(`/api/vocab/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ state }),
+  });
+}
+
 /**
- * Replay one queued change. A new word looks up the server row by text first:
- * the offline device could not see a row that already existed, and a second
- * row for one word is a duplicate.
+ * Replay one queued change.
+ *
+ * A new word looks up the server row by text first: the offline device could
+ * not see a row that already existed, and a second row for one word is a
+ * duplicate. A change older than the last state change of the server row is
+ * stale. `stateUpdatedAt` is server time and `createdAt` is device time.
  */
-export async function sendQueuedOp(op: QueuedOp): Promise<SendOutcome> {
+export async function sendQueuedOp(item: QueueItem): Promise<SendOutcome> {
+  const op = item.op;
   let res: Response;
+  let rowId: string;
   if (op.type === 'vocab.upsert') {
     const lookup = await apiFetch(
       `/api/vocab?language=${op.language}&text=${encodeURIComponent(op.entry.text)}`,
@@ -769,25 +789,32 @@ export async function sendQueuedOp(op: QueuedOp): Promise<SendOutcome> {
     const lookupOutcome = await sendResponseOutcome(lookup);
     if (lookupOutcome.kind !== 'done') return lookupOutcome;
     const rows = (await lookup.json()) as unknown;
-    const existing = Array.isArray(rows) ? (rows[0] as { id?: string } | undefined) : undefined;
-    res =
-      existing?.id && existing.id !== op.entry.id
-        ? await apiFetch(`/api/vocab/${existing.id}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ state: op.entry.state }),
-          })
-        : await apiFetch('/api/vocab', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...op.entry, language: op.language }),
-          });
+    const existing = Array.isArray(rows)
+      ? (rows[0] as { id?: string; stateUpdatedAt?: unknown } | undefined)
+      : undefined;
+    if (changedAfter(existing, item)) return { kind: 'stale' };
+    if (existing?.id && existing.id !== op.entry.id) {
+      rowId = existing.id;
+      res = await putState(rowId, op.entry.state);
+    } else {
+      rowId = op.entry.id;
+      res = await apiFetch('/api/vocab', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...op.entry, language: op.language }),
+      });
+    }
   } else {
-    res = await apiFetch(`/api/vocab/${op.id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ state: op.state }),
-    });
+    rowId = op.id;
+    if (!item.afterOwnWrite) {
+      const current = await apiFetch(`/api/vocab/${op.id}`);
+      const currentOutcome = await sendResponseOutcome(current);
+      if (currentOutcome.kind !== 'done') return currentOutcome;
+      if (changedAfter((await current.json()) as { stateUpdatedAt?: unknown }, item)) {
+        return { kind: 'stale' };
+      }
+    }
+    res = await putState(op.id, op.state);
   }
 
   const outcome = await sendResponseOutcome(res);
@@ -797,6 +824,7 @@ export async function sendQueuedOp(op: QueuedOp): Promise<SendOutcome> {
     const text = op.type === 'vocab.upsert' ? op.entry.text : op.text;
     const state = op.type === 'vocab.upsert' ? op.entry.state : op.state;
     rememberWordState(op.language, text, state);
+    return { kind: 'done', rowId };
   }
   return outcome;
 }

@@ -6,6 +6,9 @@
  * reaches the server before an earlier one. An item that the server refuses
  * for good (4xx) moves to `rejected` and stays on the device until the learner
  * dismisses it.
+ *
+ * An item that is older than the last change of the server row is `stale`.
+ * The replay drops it, so a change from another device is not lost.
  */
 
 import type { VocabEntry, WordState } from '@/types';
@@ -36,16 +39,26 @@ export interface QueueItem {
   attempts: number;
   status: QueueItemStatus;
   lastError?: string;
+  /**
+   * An earlier item of this queue wrote the same word. The server time of the
+   * row is then the time of that replay, not of a change on another device.
+   */
+  afterOwnWrite?: boolean;
 }
 
+/** `rowId` is the server row that the change went to, when it differs from the client id. */
 export type SendOutcome =
-  | { kind: 'done' }
+  | { kind: 'done'; rowId?: string }
+  | { kind: 'stale' }
   | { kind: 'retry'; reason: string }
   | { kind: 'reject'; reason: string };
+
+export type QueueSender = (item: QueueItem) => Promise<SendOutcome>;
 
 export interface FlushResult {
   sent: number;
   rejected: number;
+  stale: number;
   /** Set when the replay stopped on an item that can succeed later. */
   retryReason?: string;
 }
@@ -132,22 +145,64 @@ async function deleteItem(seq: number): Promise<void> {
   await transactionDone(tx);
 }
 
-async function runFlush(
-  tenant: string,
-  send: (op: QueuedOp) => Promise<SendOutcome>,
-): Promise<FlushResult> {
-  const result: FlushResult = { sent: 0, rejected: 0 };
-  for (const item of await pendingItems(tenant)) {
+function wordOf(op: QueuedOp): string {
+  return op.type === 'vocab.upsert' ? op.entry.text : op.text;
+}
+
+function rowIdOf(op: QueuedOp): string {
+  return op.type === 'vocab.upsert' ? op.entry.id : op.id;
+}
+
+function withRowId(op: QueuedOp, rowId: string): QueuedOp {
+  return op.type === 'vocab.upsert'
+    ? { ...op, entry: { ...op.entry, id: rowId } }
+    : { ...op, id: rowId };
+}
+
+/**
+ * After a write, point later items of the same word at the server row, and
+ * mark them so that the time of this write does not make them stale.
+ */
+async function updateFollowers(tenant: string, sent: QueueItem, rowId: string): Promise<void> {
+  const clientId = rowIdOf(sent.op);
+  const followers = (await pendingItems(tenant)).filter(
+    (item) =>
+      item.seq > sent.seq &&
+      item.op.language === sent.op.language &&
+      wordOf(item.op) === wordOf(sent.op),
+  );
+  for (const item of followers) {
+    const op = rowIdOf(item.op) === clientId ? withRowId(item.op, rowId) : item.op;
+    await updateItem({ ...item, op, afterOwnWrite: true });
+  }
+}
+
+async function runFlush(tenant: string, send: QueueSender): Promise<FlushResult> {
+  const result: FlushResult = { sent: 0, rejected: 0, stale: 0 };
+  let lastSeq = 0;
+  for (;;) {
+    // Read again on each step: a write can change the later items.
+    const item = (await pendingItems(tenant)).find((candidate) => candidate.seq > lastSeq);
+    if (!item) break;
+    lastSeq = item.seq;
+
     let outcome: SendOutcome;
     try {
-      outcome = await send(item.op);
+      outcome = await send(item);
     } catch (error) {
       outcome = { kind: 'retry', reason: error instanceof Error ? error.message : String(error) };
     }
 
     if (outcome.kind === 'done') {
+      await updateFollowers(tenant, item, outcome.rowId ?? rowIdOf(item.op));
       await deleteItem(item.seq);
       result.sent += 1;
+      notify();
+      continue;
+    }
+    if (outcome.kind === 'stale') {
+      await deleteItem(item.seq);
+      result.stale += 1;
       notify();
       continue;
     }
@@ -171,10 +226,7 @@ async function runFlush(
 
 const inFlight = new Map<string, Promise<FlushResult>>();
 
-async function runLocked(
-  tenant: string,
-  send: (op: QueuedOp) => Promise<SendOutcome>,
-): Promise<FlushResult> {
+async function runLocked(tenant: string, send: QueueSender): Promise<FlushResult> {
   const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
   if (!locks) return runFlush(tenant, send);
   return locks.request(`lector-offline-queue:${tenant}`, () => runFlush(tenant, send));
@@ -184,10 +236,7 @@ async function runLocked(
  * Send the tenant's pending items in order. Calls that overlap share one run
  * in this tab, and a Web Lock keeps two tabs from sending the same item.
  */
-export function flushQueue(
-  tenant: string,
-  send: (op: QueuedOp) => Promise<SendOutcome>,
-): Promise<FlushResult> {
+export function flushQueue(tenant: string, send: QueueSender): Promise<FlushResult> {
   const running = inFlight.get(tenant);
   if (running) return running;
 

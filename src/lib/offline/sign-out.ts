@@ -4,7 +4,8 @@ import { clearTenantOfflineData } from './snapshots';
 import { forgetSessionUser, setVerifiedTenant } from './session';
 import { isBrowserOffline } from './status';
 
-export const PAGE_CACHE_PREFIX = 'lector-pages-';
+const PAGE_CACHE_PREFIX = 'lector-pages-';
+const PAGE_ASSETS_CACHE = 'lector-page-assets';
 
 /**
  * Try to send the account's queued changes before sign-out. Returns false when
@@ -32,7 +33,9 @@ export async function clearDeviceDataForSignOut(tenant: string | null): Promise<
   if (typeof caches !== 'undefined') {
     const names = await caches.keys().catch(() => [] as string[]);
     await Promise.all(
-      names.filter((name) => name.startsWith(PAGE_CACHE_PREFIX)).map((name) => caches.delete(name)),
+      names
+        .filter((name) => name.startsWith(PAGE_CACHE_PREFIX) || name === PAGE_ASSETS_CACHE)
+        .map((name) => caches.delete(name)),
     ).catch(() => undefined);
   }
 }
