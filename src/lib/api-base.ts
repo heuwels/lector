@@ -20,6 +20,11 @@
 
 import { interceptPlanLimit } from './plan-limits';
 import { authHref, sanitizeAuthReturnPath } from './auth-return';
+import {
+  NETWORK_FAILURE_HEADER,
+  reportNetworkFailure,
+  reportNetworkSuccess,
+} from './offline/status';
 
 declare global {
   interface Window {
@@ -173,6 +178,7 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
     // is credential-less by design.
     const credentials = init?.credentials ?? (cloud ? 'include' : undefined);
     const res = await fetch(apiUrl(path), { ...init, credentials });
+    reportNetworkSuccess();
     if (cloud && res.status === 401) {
       bounceToLogin();
     }
@@ -190,9 +196,13 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
     }
     return res;
   } catch {
+    if (!init?.signal?.aborted) reportNetworkFailure();
     return new Response(
       JSON.stringify({ error: 'The API is currently unavailable. Please try again in a moment.' }),
-      { status: 502, headers: { 'Content-Type': 'application/json' } },
+      {
+        status: 502,
+        headers: { 'Content-Type': 'application/json', [NETWORK_FAILURE_HEADER]: '1' },
+      },
     );
   }
 }

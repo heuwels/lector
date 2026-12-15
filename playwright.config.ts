@@ -46,6 +46,10 @@ export default defineConfig({
   use: {
     baseURL: uiOrigin,
     trace: 'on-first-retry',
+    // The production image registers a service worker (#682). Its fetches skip
+    // page.route, which many specs use to stub /__env.js and the API.
+    // offline.spec.ts opts back in.
+    serviceWorkers: 'block',
     // Set language in localStorage so SetupGuard doesn't redirect tests to
     // /setup. Selfhost only: the app migrates this legacy key onto the
     // tenant-keyed cache (#281); cloud-mode specs ignore it by design — their
