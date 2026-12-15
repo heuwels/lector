@@ -14,6 +14,26 @@ Lector has a Model Context Protocol (MCP) endpoint. An AI assistant, for example
 
 The path starts with `/api/` because a deploy sends `/api/*` to the API. A path at the root goes to the UI.
 
+## Specification
+
+The endpoint follows these versions of the MCP specification:
+
+| Version | Specification | Transport |
+| --- | --- | --- |
+| `2026-07-28` | [Specification](https://modelcontextprotocol.io/specification/2026-07-28) | [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) |
+| `2025-11-25` | [Specification](https://modelcontextprotocol.io/specification/2025-11-25) | [Transports](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) |
+| `2025-06-18` | [Specification](https://modelcontextprotocol.io/specification/2025-06-18) | [Transports](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports) |
+| `2025-03-26` | [Specification](https://modelcontextprotocol.io/specification/2025-03-26) | [Transports](https://modelcontextprotocol.io/specification/2025-03-26/basic/transports) |
+
+For version `2026-07-28`, these pages give the rules that the endpoint applies:
+
+- [Versioning](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning) gives the error `-32022` and the rules for older clients.
+- [Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http) gives the header checks, the error `-32020`, the `202` for a notification, and the `405` for `GET`.
+- [Discovery](https://modelcontextprotocol.io/specification/2026-07-28/server/discover) gives `server/discover`.
+- [Tools](https://modelcontextprotocol.io/specification/2026-07-28/server/tools) gives `tools/list`, `tools/call`, and the tool errors.
+
+## Two kinds of client
+
 The endpoint serves two kinds of client:
 
 - A client that uses version `2026-07-28` puts the version in `_meta` on each call. It also sends the `MCP-Protocol-Version`, `Mcp-Method`, and `Mcp-Name` headers. The server checks that each header agrees with the body. The server also answers `server/discover`.
@@ -45,7 +65,7 @@ If the token does not have the scope of a tool, the tool result has `isError: tr
 
 ## Tools
 
-Each tool reads and writes only the data of the token owner. Each tool works on one language. Give a `language` code, for example `af` or `de`. If you do not give a language, the tool uses the active language of the learner. No tool deletes data.
+Each tool reads and writes only the data of the token owner. Each tool except `get_lesson` works on one language. Give a `language` code, for example `af` or `de`. If you do not give a language, the tool uses the active language of the learner. No tool deletes data.
 
 Each result has the data as JSON text in `content` and as an object in `structuredContent`.
 
@@ -81,12 +101,11 @@ Gives the most recent lessons, newest first. The result does not include the les
 
 ### get_lesson
 
-Gives the title and the text of one lesson. The tool cuts a text that is longer than 100,000 characters, and then `truncated` is `true`.
+Gives the title, the language, and the text of one lesson. The tool finds the lesson by its id in all languages of the learner. The tool cuts a text that is longer than 100,000 characters, and then `truncated` is `true`.
 
 | Argument | Type | Note |
 | --- | --- | --- |
 | `lesson_id` | string | Required. Get it from `list_lessons`. |
-| `language` | string | Optional |
 
 ### create_lesson
 
@@ -126,7 +145,9 @@ The server sends instructions to the assistant. The instructions tell the assist
 
 ## Connect a client
 
-Settings, then API Tokens, shows the endpoint for your server and a config example. The example below is for Claude Code and Claude Desktop:
+Settings, then API Tokens, shows the endpoint for your server. It also shows a Claude Code config and a Claude Code command. Both use the same server entry.
+
+For Claude Code, put this entry in `.mcp.json` in your project, or give the file to `claude --mcp-config`:
 
 ```json
 {
@@ -140,11 +161,28 @@ Settings, then API Tokens, shows the endpoint for your server and a config examp
 }
 ```
 
-For Claude Code, you can also use this command:
+The command below writes the same entry:
 
 ```bash
 claude mcp add --transport http lector http://localhost:3457/api/mcp --header "Authorization: Bearer <your token>"
 ```
+
+A different client needs the URL and the `Authorization` header. Each client has its own config format.
+
+### Tested clients
+
+| Client | Version | Protocol | Result |
+| --- | --- | --- | --- |
+| MCP TypeScript SDK, `Client` with `StreamableHTTPClientTransport` | 1.29.0 | `2025-11-25` | Listed the six tools and called each tool |
+| Claude Code, with `--mcp-config` and the config above | 2.1.347 | Set by the client | Connected and called `get_progress` |
+| Claude Code, `claude mcp add` with the command above | 2.1.347 | None | Wrote the config above. This test did not connect. |
+| `curl` | None | `2026-07-28` | Called `server/discover`, `tools/list`, and `tools/call` |
+
+These clients are not tested:
+
+- Claude Desktop and claude.ai. Their connector setup may not accept a custom `Authorization` header. This endpoint does not support OAuth.
+- A client library that speaks version `2026-07-28`. Only `curl` and the API tests check that version.
+- Other clients, for example Cursor or VS Code.
 
 ## Limits of this release
 

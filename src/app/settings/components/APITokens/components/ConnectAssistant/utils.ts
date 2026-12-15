@@ -5,7 +5,7 @@ export function mcpEndpointUrl(apiBase: string, pageOrigin: string): string {
   return new URL(`${apiBase.replace(/\/+$/, '')}/api/mcp`, `${pageOrigin}/`).toString();
 }
 
-/** An `mcpServers` entry in the shape Claude Code and Claude Desktop read. */
+/** A Claude Code `.mcp.json` file. `claudeCodeCommand` writes the same entry. */
 export function mcpConfigExample(endpoint: string, token: string | null): string {
   return JSON.stringify(
     {

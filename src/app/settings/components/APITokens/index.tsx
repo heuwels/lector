@@ -51,19 +51,19 @@ export default function APITokens() {
       </p>
 
       {tokenError && (
-        <div className="mb-4 rounded-md bg-[color-mix(in_srgb,var(--destructive)_12%,var(--card))] p-3 text-sm text-destructive">
+        <div className="mb-4 rounded-md bg-[color-mix(in_srgb,var(--destructive)_12%,var(--card))] p-3 text-sm text-destructive ">
           {tokenError}
         </div>
       )}
 
       {/* One-time token display */}
       {createdToken && (
-        <div className="mb-4 rounded-md border border-[var(--gold-lip)] bg-[var(--gold-soft)] p-4">
-          <p className="mb-2 text-sm font-medium text-[var(--gold-strong)]">
+        <div className="mb-4 rounded-md border border-[var(--gold-lip)] bg-[var(--gold-soft)] p-4 ">
+          <p className="mb-2 text-sm font-medium text-[var(--gold-strong)] ">
             Copy this token now &mdash; it won&apos;t be shown again.
           </p>
           <div className="mb-2 flex items-center gap-2">
-            <code className="flex-1 rounded border border-[var(--gold-lip)] bg-muted px-3 py-2 font-mono text-sm break-all text-foreground select-all">
+            <code className="flex-1 rounded border border-[var(--gold-lip)] bg-muted px-3 py-2 font-mono text-sm break-all text-foreground select-all   ">
               {createdToken}
             </code>
             <Button onClick={handleCopyTokenButtonPressed}>Copy</Button>
@@ -78,18 +78,22 @@ export default function APITokens() {
       {showTokenForm && (
         <div className="mb-4 rounded-md border border-border bg-muted p-4">
           <div className="mb-3">
-            <label className="mb-1 block text-sm font-medium text-foreground">Token Name</label>
+            <label className="mb-1 block text-sm font-medium text-foreground">
+              Token Name
+            </label>
             <input
               type="text"
               value={newTokenName}
               onChange={(e) => setNewTokenName(e.target.value)}
               placeholder="e.g. CLI, Automation, Backup script"
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none"
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none  "
             />
           </div>
 
           <div className="mb-3">
-            <label className="mb-2 block text-sm font-medium text-foreground">Scopes</label>
+            <label className="mb-2 block text-sm font-medium text-foreground">
+              Scopes
+            </label>
             <div className="grid grid-cols-2 gap-2">
               {[
                 { value: '*', label: 'Full Access' },
@@ -114,7 +118,7 @@ export default function APITokens() {
                   className={`flex items-center gap-2 rounded-md border px-3 py-2 text-sm transition-colors ${
                     newTokenScopes.includes(value)
                       ? 'border-primary bg-[var(--primary-soft)] text-primary'
-                      : 'border-input bg-background text-foreground'
+                      : 'border-input bg-background text-foreground   '
                   } ${
                     newTokenScopes.includes('*') && value !== '*'
                       ? 'cursor-not-allowed opacity-50'
@@ -197,11 +201,13 @@ export default function APITokens() {
           {apiTokens.map((token) => (
             <div
               key={token.id}
-              className="flex items-center justify-between rounded-md border border-border bg-muted px-4 py-3"
+              className="flex items-center justify-between rounded-md border border-border bg-muted px-4 py-3  "
             >
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-medium text-foreground">{token.name}</span>
+                  <span className="text-sm font-medium text-foreground">
+                    {token.name}
+                  </span>
                   <div className="flex flex-wrap gap-1">
                     {(token.scopes.includes('*') ? ['Full Access'] : token.scopes).map((scope) => (
                       <span

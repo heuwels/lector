@@ -138,23 +138,39 @@ function languageSummary(code: LanguageCode) {
   return { code, name: LANGUAGES[code].name };
 }
 
-/** Folded word -> vocab translation, for the words given. */
+/** The stored forms a vocab row can have for a folded word: as is, capitalised, upper case. */
+function storedFormCandidates(word: string): string[] {
+  const capitalised = word.charAt(0).toUpperCase() + word.slice(1);
+  return [...new Set([word, capitalised, word.toUpperCase()])];
+}
+
+const MEANING_QUERY_CHUNK = 300;
+
+/**
+ * Folded word -> vocab translation, for the words given. Reads only the vocab
+ * rows whose text is one of the candidate forms, then confirms each by fold.
+ */
 function meaningsFor(userId: string, lang: LanguageCode, words: readonly string[]) {
   const meanings = new Map<string, string>();
   if (words.length === 0) return meanings;
   const wanted = new Set(words);
   const pack = getLanguageConfig(lang);
-  const rows = db
-    .prepare(
-      `SELECT text, translation FROM vocab
-        WHERE userId = ? AND language = ? AND type = 'word'
-        ORDER BY createdAt DESC`,
-    )
-    .all(userId, lang) as Array<{ text: string; translation: string }>;
-  for (const row of rows) {
-    const key = foldWord(row.text, pack);
-    if (wanted.has(key) && !meanings.has(key) && row.translation) {
-      meanings.set(key, row.translation);
+  const candidates = [...new Set(words.flatMap(storedFormCandidates))];
+  for (let i = 0; i < candidates.length; i += MEANING_QUERY_CHUNK) {
+    const chunk = candidates.slice(i, i + MEANING_QUERY_CHUNK);
+    const rows = db
+      .prepare(
+        `SELECT text, translation FROM vocab
+          WHERE userId = ? AND language = ? AND type = 'word'
+            AND text IN (${chunk.map(() => '?').join(', ')})
+          ORDER BY createdAt DESC`,
+      )
+      .all(userId, lang, ...chunk) as Array<{ text: string; translation: string }>;
+    for (const row of rows) {
+      const key = foldWord(row.text, pack);
+      if (wanted.has(key) && !meanings.has(key) && row.translation) {
+        meanings.set(key, row.translation);
+      }
     }
   }
   return meanings;
@@ -377,12 +393,11 @@ const getLesson: ToolDefinition = {
   name: 'get_lesson',
   title: 'Get a lesson',
   description:
-    'Gives the title and the text of one lesson. Get the lesson id from list_lessons. The tool cuts a very long text and sets truncated to true.',
+    'Gives the title, the language, and the text of one lesson. Get the lesson id from list_lessons. The tool cuts a very long text and sets truncated to true.',
   inputSchema: {
     type: 'object',
     properties: {
       lesson_id: { type: 'string', description: 'The id of the lesson.' },
-      language: languageProperty,
     },
     required: ['lesson_id'],
     additionalProperties: false,
@@ -395,15 +410,14 @@ const getLesson: ToolDefinition = {
   },
   scope: 'collections:read',
   run(args, ctx) {
-    rejectUnknownKeys(args, ['lesson_id', 'language']);
+    rejectUnknownKeys(args, ['lesson_id']);
     const id = requiredString(args, 'lesson_id');
-    const lang = languageArg(args, ctx);
     const lesson = db
       .prepare(
         `SELECT id, collectionId, title, textContent, wordCount, language, createdAt, lastReadAt
-           FROM lessons WHERE id = ? AND userId = ? AND language = ?`,
+           FROM lessons WHERE id = ? AND userId = ?`,
       )
-      .get(id, ctx.userId, lang) as
+      .get(id, ctx.userId) as
       | {
           id: string;
           collectionId: string | null;
@@ -416,7 +430,7 @@ const getLesson: ToolDefinition = {
         }
       | undefined;
     if (!lesson) {
-      return toolError(`No lesson with id "${id}" in language "${lang}".`);
+      return toolError(`No lesson with id "${id}".`);
     }
     const truncated = lesson.textContent.length > LESSON_TEXT_MAX_CHARS;
     const { textContent, ...rest } = lesson;

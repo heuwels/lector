@@ -522,6 +522,29 @@ describe('MCP tools', () => {
     expect(noId.isError).toBe(true);
   });
 
+  test('get_lesson finds a lesson that is not in the active language', async () => {
+    const token = createToken(USER_A);
+    seedLesson(USER_A, 'lesson-de', 'Die Katze', 'Die Katze schläft.');
+    db.prepare("UPDATE lessons SET language = 'de' WHERE id = 'lesson-de'").run();
+    const result = await callTool(buildApp(), token, 'get_lesson', { lesson_id: 'lesson-de' });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent.language).toBe('de');
+    expect(result.structuredContent.text).toBe('Die Katze schläft.');
+  });
+
+  test('list_words finds a meaning saved under a capitalised or upper-case form', async () => {
+    const token = createToken(USER_A);
+    seedWord(USER_A, 'appel', 'known');
+    seedWord(USER_A, 'kat', 'known');
+    seedVocab(USER_A, 'APPEL', 'apple');
+    seedVocab(USER_A, 'kat', 'cat');
+    const result = await callTool(buildApp(), token, 'list_words', {});
+    expect(result.structuredContent.words).toEqual([
+      { word: 'appel', state: 'known', meaning: 'apple' },
+      { word: 'kat', state: 'known', meaning: 'cat' },
+    ]);
+  });
+
   test('create_lesson saves a collection and a lesson and reports the known words', async () => {
     const token = createToken(USER_A);
     seedWord(USER_A, 'die', 'known');

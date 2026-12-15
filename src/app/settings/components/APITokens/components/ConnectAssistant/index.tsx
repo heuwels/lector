@@ -56,7 +56,7 @@ export default function ConnectAssistant({ token }: { token: string | null }) {
         <li>Ask the assistant for a short text at your level.</li>
       </ol>
       <CopyBlock label="Endpoint" value={endpoint} />
-      <CopyBlock label="Config example" value={mcpConfigExample(endpoint, token)} />
+      <CopyBlock label="Claude Code config (.mcp.json)" value={mcpConfigExample(endpoint, token)} />
       <CopyBlock label="Claude Code command" value={claudeCodeCommand(endpoint, token)} />
     </div>
   );
