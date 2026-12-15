@@ -76,7 +76,54 @@ describe('known-words route', () => {
     ).toEqual({ word: 'haus', language: 'de', state: 'known' });
   });
 
+  test('POST with onlyNew writes absent and new words and keeps every other state', async () => {
+    const insert = db.prepare(
+      "INSERT INTO knownWords (userId, word, language, state) VALUES ('local', ?, 'af', ?)",
+    );
+    insert.run('een', 'new');
+    insert.run('twee', 'level1');
+    insert.run('drie', 'level4');
+    insert.run('vier', 'known');
+    insert.run('vyf', 'ignored');
+
+    const response = await post({
+      language: 'af',
+      onlyNew: true,
+      updates: ['een', 'Twee', 'drie', 'vier', 'VYF', 'ses'].map((word) => ({
+        word,
+        state: 'known',
+      })),
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ success: true, count: 2 });
+    expect(
+      db.prepare("SELECT word, state FROM knownWords WHERE userId = 'local' ORDER BY word").all(),
+    ).toEqual([
+      { word: 'drie', state: 'level4' },
+      { word: 'een', state: 'known' },
+      { word: 'ses', state: 'known' },
+      { word: 'twee', state: 'level1' },
+      { word: 'vier', state: 'known' },
+      { word: 'vyf', state: 'ignored' },
+    ]);
+  });
+
+  test('POST without onlyNew still overwrites an existing state', async () => {
+    db.prepare(
+      "INSERT INTO knownWords (userId, word, language, state) VALUES ('local', 'huis', 'af', 'level2')",
+    ).run();
+
+    const response = await post({ language: 'af', updates: [{ word: 'huis', state: 'known' }] });
+
+    expect(response.status).toBe(200);
+    expect(
+      db.prepare("SELECT state FROM knownWords WHERE userId = 'local' AND word = 'huis'").get(),
+    ).toEqual({ state: 'known' });
+  });
+
   test.each([
+    ['a non-boolean onlyNew', { onlyNew: 'yes', updates: [{ word: 'huis', state: 'known' }] }],
     ['a missing updates array', {}],
     ['a non-array updates value', { updates: 'all' }],
     ['a non-string word', { updates: [{ word: 42, state: 'known' }] }],

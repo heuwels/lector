@@ -241,6 +241,19 @@
     summary: "Plain list writes knownWords only. A LingQ CSV also writes vocab.",
     steps: ["file:known-words-import", "route:known-words-post", "table:knownWords"],
   });
+  N("flow:mark-remaining-known", "flow", "Mark remaining as known", {
+    domain: "vocabulary",
+    md: "vocabulary.md#mark-remaining-known",
+    summary: "Reader or listen-along control. Marks every new lesson word known. Writes knownWords only, with onlyNew.",
+    steps: [
+      "file:mark-remaining-known",
+      "fn:remainingNewWords",
+      "fn:read-markRemainingKnown",
+      "fn:bulkUpdateWordStates",
+      "route:known-words-post",
+      "table:knownWords",
+    ],
+  });
   N("flow:practice-word", "flow", "Practice word", {
     domain: "practice",
     md: "practice.md#practice-word",
@@ -491,6 +504,8 @@
   N("file:vocab-page", "file", "Vocab page", { path: "src/app/vocab/page.tsx", domain: "vocabulary" });
   N("file:known-words-import", "file", "KnownWordsImport", { path: "src/app/settings/components/KnownWordsImport/index.tsx", domain: "vocabulary" });
   N("file:listen-along", "file", "ListenAlong", { path: "src/components/ListenAlong/index.tsx", domain: "listen" });
+  N("file:mark-remaining-known", "file", "MarkRemainingKnown", { path: "src/components/MarkRemainingKnown/index.tsx", domain: "vocabulary" });
+  N("file:remaining-words", "file", "remaining-words.ts", { path: "src/components/MarkdownReader/remaining-words.ts", domain: "vocabulary" });
   N("file:youtube-player", "file", "YouTubePlayer", { path: "src/components/YouTubePlayer/index.tsx", domain: "listen" });
   N("file:anki-client", "file", "anki.ts", { path: "src/lib/anki.ts", domain: "anki" });
   N("file:anki-queue", "file", "anki-queue.ts", { path: "src/lib/anki-queue.ts", domain: "anki" });
@@ -609,6 +624,9 @@
   N("fn:findNestedWordRef", "fn", "findNestedWordRef", { path: "src/lib/definition-links.ts" });
   N("fn:applyReaderWordState", "fn", "applyReaderWordState", { path: "src/app/read/[bookId]/page.tsx" });
   N("fn:patchWordState", "fn", "patchWordState", { path: "src/components/MarkdownReader/optimistic-word-state.ts" });
+  N("fn:read-markRemainingKnown", "fn", "ReadPage.markRemainingKnown", { path: "src/app/read/[bookId]/page.tsx" });
+  N("fn:remainingNewWords", "fn", "remainingNewWords", { path: "src/components/MarkdownReader/remaining-words.ts" });
+  N("fn:bulkUpdateWordStates", "fn", "bulkUpdateWordStates", { path: "src/lib/data-layer.ts" });
   N("fn:saveVocab", "fn", "saveVocab", { path: "src/lib/data-layer.ts" });
   N("fn:updateVocabState", "fn", "updateVocabState", { path: "src/lib/data-layer.ts" });
   N("fn:updateLessonProgress", "fn", "updateLessonProgress", { path: "src/lib/data-layer.ts" });
@@ -830,7 +848,12 @@
     "flow:enrich-nested",
     "flow:cache-translation",
   ]);
-  domainFlows("vocabulary", ["flow:save-vocab", "flow:vocab-list", "flow:known-word-import"]);
+  domainFlows("vocabulary", [
+    "flow:save-vocab",
+    "flow:vocab-list",
+    "flow:known-word-import",
+    "flow:mark-remaining-known",
+  ]);
   domainFlows("practice", ["flow:practice-word", "flow:dictation", "flow:blacklist"]);
   domainFlows("journal", ["flow:journal-submit", "flow:journal-draft"]);
   domainFlows("tutor", ["flow:tutor-chat", "flow:cloze-explain"]);
@@ -1060,6 +1083,19 @@
   edge("flow:known-word-import", "file:known-words-import", "starts");
   edge("file:known-words-import", "route:known-words-post", "http");
   edge("route:known-words-post", "table:knownWords", "writes");
+
+  edge("flow:mark-remaining-known", "file:mark-remaining-known", "starts");
+  edge("file:markdown-reader", "file:mark-remaining-known", "uses");
+  edge("file:listen-along", "file:mark-remaining-known", "uses");
+  edge("file:markdown-reader", "fn:remainingNewWords", "calls");
+  edge("file:listen-along", "fn:remainingNewWords", "calls");
+  edge("fn:remainingNewWords", "file:remaining-words", "in");
+  edge("file:mark-remaining-known", "fn:read-markRemainingKnown", "calls");
+  edge("fn:read-markRemainingKnown", "file:read-page", "in");
+  edge("fn:read-markRemainingKnown", "fn:bulkUpdateWordStates", "calls");
+  edge("fn:read-markRemainingKnown", "fn:incrementDailyStat", "calls");
+  edge("fn:bulkUpdateWordStates", "file:data-layer", "in");
+  edge("fn:bulkUpdateWordStates", "route:known-words-post", "http");
 
   // ── Practice ──────────────────────────────────────────────────────────────
 

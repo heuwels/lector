@@ -22,6 +22,7 @@ import {
   lessonAudioUrl,
   retryTranscription,
   getKnownWordsMap,
+  bulkUpdateWordStates,
   saveVocab,
   getVocabByText,
   updateVocabState,
@@ -224,6 +225,52 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     },
     [activeLang],
   );
+
+  // `words` are keys folded with the lesson pack. The write creates no vocab
+  // rows, because these words have no translation.
+  const markRemainingKnown = useCallback(async (words: string[]) => {
+    if (words.length === 0) return;
+    const previous = readerWordStatesRef.current;
+    const optimistic = new Map(previous);
+    for (const word of words) optimistic.set(word, 'known');
+    readerWordStatesRef.current = optimistic;
+    setReaderWordStates(optimistic);
+
+    let written: number;
+    try {
+      written = await bulkUpdateWordStates(
+        words.map((word) => ({ word, state: 'known' as const })),
+        { onlyNew: true },
+      );
+    } catch (err) {
+      const restored = new Map(readerWordStatesRef.current);
+      for (const word of words) {
+        if (restored.get(word) !== 'known') continue;
+        const before = previous.get(word);
+        if (before === undefined) restored.delete(word);
+        else restored.set(word, before);
+      }
+      readerWordStatesRef.current = restored;
+      setReaderWordStates(restored);
+      // apiFetch already shows the plan-limit upsell for a 429.
+      if ((err as { status?: unknown }).status !== 429) {
+        toast.error('Lector cannot save the known words. Check your connection and try again.');
+      }
+      return;
+    }
+
+    if (written > 0) void incrementDailyStat('wordsMarkedKnown', written);
+    // The API kept a state that this map did not have yet, so load the true map.
+    if (written < words.length) {
+      try {
+        const fresh = await getKnownWordsMap();
+        readerWordStatesRef.current = fresh;
+        setReaderWordStates(fresh);
+      } catch {
+        /* the next lesson load corrects the colours */
+      }
+    }
+  }, []);
 
   // Explicitly record a real reader open (not the background GET /lessons)
   // and remember tomorrow's next lesson. Both writes are idempotent so a
@@ -1285,6 +1332,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
             wordPanelOpen={wordPanel.isOpen}
             onWordClick={handleWordClick}
             onExit={() => setListenMode(false)}
+            onMarkRemainingKnown={markRemainingKnown}
           />
         ) : (
           <MarkdownReader
@@ -1297,6 +1345,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
             knownWordsMap={readerWordStates}
             prevLesson={prevLesson}
             nextLesson={nextLesson}
+            onMarkRemainingKnown={markRemainingKnown}
             headerAction={
               segments.length > 0 ? (
                 <button

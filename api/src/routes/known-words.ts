@@ -48,6 +48,10 @@ app.post('/', async (c) => {
   }
   const languageError = validateOptionalLanguage(body.language);
   if (languageError) return c.json({ error: languageError }, 400);
+  if (body.onlyNew !== undefined && typeof body.onlyNew !== 'boolean') {
+    return c.json({ error: 'onlyNew must be a boolean' }, 400);
+  }
+  const onlyNew = body.onlyNew === true;
 
   const lang = resolveLanguage(body.language, userId);
   const pack = getLanguageConfig(lang);
@@ -66,13 +70,19 @@ app.post('/', async (c) => {
     normalized.set(word, update.state);
   }
 
-  const existing = new Set(
+  const existing = new Map(
     (
       db
-        .prepare('SELECT word FROM knownWords WHERE userId = ? AND language = ?')
-        .all(userId, lang) as Array<{ word: string }>
-    ).map((row) => row.word),
+        .prepare('SELECT word, state FROM knownWords WHERE userId = ? AND language = ?')
+        .all(userId, lang) as Array<{ word: string; state: string }>
+    ).map((row) => [row.word, row.state]),
   );
+  if (onlyNew) {
+    for (const word of [...normalized.keys()]) {
+      const state = existing.get(word);
+      if (state !== undefined && state !== 'new') normalized.delete(word);
+    }
+  }
   const newWords = [...normalized.keys()].filter((word) => !existing.has(word));
   const growthBytes = newWords.reduce((total, word) => total + utf8Bytes(word), 0);
   const largestWordBytes = newWords.reduce(
@@ -101,6 +111,7 @@ app.post('/', async (c) => {
   });
   if (!verdict.allowed) return planLimitResponse(c, verdict);
 
+  if (onlyNew) return c.json({ success: true, count: normalized.size });
   return c.json({ success: true, count: body.updates.length });
 });
 

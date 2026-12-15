@@ -24,6 +24,8 @@ import ReaderArticle, { type ActiveReaderWord } from './ReaderArticle';
 import { ANNOTATION_MODES, ANNOTATION_MODE_LABELS, type AnnotationMode } from './annotation';
 import { SETTINGS_KEYS } from '@/app/settings/constants';
 import TranscriptReader from './TranscriptReader';
+import MarkRemainingKnown from '@/components/MarkRemainingKnown';
+import { markdownWordTokens, plainWordTokens, remainingNewWords } from './remaining-words';
 import YouTubePlayer, { type SeekTarget } from '@/components/YouTubePlayer';
 import type { TranscriptSegment, YouTubeSourceMeta } from '@/types';
 
@@ -38,6 +40,7 @@ export default function MarkdownReader({
   prevLesson,
   nextLesson,
   headerAction,
+  onMarkRemainingKnown,
 }: MarkdownReaderProps) {
   const router = useRouter();
   const activeLang = useActiveLanguage();
@@ -96,6 +99,22 @@ export default function MarkdownReader({
       return null;
     }
   }, [lesson.sourceType, lesson.segments, lesson.sourceMeta]);
+
+  const wordTokens = useMemo(
+    () =>
+      transcript
+        ? plainWordTokens(
+            transcript.segments.map((segment) => segment.text),
+            pack,
+            segmentation,
+          )
+        : markdownWordTokens(lesson.textContent, pack, segmentation),
+    [transcript, lesson.textContent, pack, segmentation],
+  );
+  const remainingWords = useMemo(
+    () => remainingNewWords(wordTokens, pack, knownWordsMap),
+    [wordTokens, pack, knownWordsMap],
+  );
 
   const [seekTarget, setSeekTarget] = useState<SeekTarget | null>(null);
   const [activeSegmentIndex, setActiveSegmentIndex] = useState<number | null>(null);
@@ -391,6 +410,9 @@ export default function MarkdownReader({
                   {ANNOTATION_MODE_LABELS[annotationMode]}
                 </span>
               </button>
+            )}
+            {onMarkRemainingKnown && (
+              <MarkRemainingKnown words={remainingWords} onConfirm={onMarkRemainingKnown} />
             )}
             {headerAction}
             {canEdit && (

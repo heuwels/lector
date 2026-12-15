@@ -10,6 +10,7 @@ vi.mock('./language-cache', () => ({
 
 import {
   blacklistClozeSentence,
+  bulkUpdateWordStates,
   createGroup,
   deleteCollection,
   deleteJournalEntry,
@@ -64,5 +65,46 @@ describe('best-effort background mutations', () => {
 
     await expect(seedSentenceBank()).resolves.toEqual({ seeded: 0, total: 0 });
     await expect(syncAnkiReviews()).resolves.toEqual({ connected: false, synced: 0 });
+  });
+});
+
+describe('bulkUpdateWordStates', () => {
+  it('sends onlyNew and resolves to the count the API wrote', async () => {
+    apiFetch.mockResolvedValueOnce(jsonResponse({ success: true, count: 1 }));
+
+    const written = await bulkUpdateWordStates(
+      [
+        { word: 'hond', state: 'known' },
+        { word: 'kat', state: 'known' },
+      ],
+      { onlyNew: true },
+    );
+
+    expect(written).toBe(1);
+    const body = JSON.parse(apiFetch.mock.calls[0][1].body);
+    expect(body).toEqual({
+      updates: [
+        { word: 'hond', state: 'known' },
+        { word: 'kat', state: 'known' },
+      ],
+      language: 'af',
+      onlyNew: true,
+    });
+  });
+
+  it('omits onlyNew for an ordinary import', async () => {
+    apiFetch.mockResolvedValueOnce(jsonResponse({ success: true, count: 1 }));
+
+    await bulkUpdateWordStates([{ word: 'hond', state: 'level2' }]);
+
+    expect(JSON.parse(apiFetch.mock.calls[0][1].body)).not.toHaveProperty('onlyNew');
+  });
+
+  it('rejects when the API refuses the write', async () => {
+    apiFetch.mockResolvedValueOnce(jsonResponse({ error: 'Plan limit reached' }, 429));
+
+    await expect(
+      bulkUpdateWordStates([{ word: 'hond', state: 'known' }], { onlyNew: true }),
+    ).rejects.toMatchObject({ message: 'Plan limit reached', status: 429 });
   });
 });

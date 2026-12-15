@@ -81,12 +81,16 @@ function invalidateReadingStats(): void {
   invalidateActiveScope(READING_STATS_QUERY_SCOPE);
 }
 
-async function apiError(res: Response, fallback: string): Promise<Error> {
+/** The error a failed write throws. `status` is the HTTP status of the response. */
+export type ApiError = Error & { status: number };
+
+async function apiError(res: Response, fallback: string): Promise<ApiError> {
   const body = (await res
     .clone()
     .json()
     .catch(() => ({}))) as { error?: unknown };
-  return new Error(typeof body.error === 'string' ? body.error : fallback);
+  const message = typeof body.error === 'string' ? body.error : fallback;
+  return Object.assign(new Error(message), { status: res.status });
 }
 
 async function requireOk(res: Response, fallback: string): Promise<void> {
@@ -769,16 +773,27 @@ export async function getAllKnownWords(): Promise<KnownWord[]> {
   return Object.entries(data).map(([word, state]) => ({ word, state: state as WordState }));
 }
 
+/**
+ * Resolves to the number of words written. With `onlyNew`, the API skips
+ * every word that already has a state other than `new`.
+ */
 export async function bulkUpdateWordStates(
   updates: Array<{ word: string; state: WordState }>,
-): Promise<void> {
+  options: { onlyNew?: boolean } = {},
+): Promise<number> {
   const res = await apiFetch('/api/known-words', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ updates, language: getActiveLanguage() }),
+    body: JSON.stringify({
+      updates,
+      language: getActiveLanguage(),
+      ...(options.onlyNew ? { onlyNew: true } : {}),
+    }),
   });
   await requireOk(res, 'Could not update known words');
   invalidateFluencyStats();
+  const data = (await res.json().catch(() => null)) as { count?: unknown } | null;
+  return typeof data?.count === 'number' ? data.count : updates.length;
 }
 
 // ============================================================================
