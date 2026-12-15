@@ -413,6 +413,12 @@
     summary: "Personal access token for CLI or script use. The raw token shows once.",
     steps: ["file:api-tokens", "fn:createApiToken", "route:tokens-post", "table:api_tokens"],
   });
+  N("flow:mcp-assistant", "flow", "MCP assistant", {
+    domain: "settings",
+    md: "settings.md#mcp-assistant",
+    summary: "An AI assistant calls /api/mcp with a token. It reads known words and saves lessons.",
+    steps: ["file:connect-assistant", "route:mcp-post", "file:mcp-tools", "table:knownWords", "table:lessons"],
+  });
   N("flow:delete-account", "flow", "Delete account", {
     domain: "settings",
     md: "settings.md#delete-account",
@@ -534,6 +540,8 @@
   N("file:llm-settings", "file", "LLMSettings", { path: "src/app/settings/components/LLMSettings/index.tsx", domain: "settings" });
   N("file:byok-settings", "file", "BYOKSettings", { path: "src/app/settings/components/BYOKSettings.tsx", domain: "settings" });
   N("file:api-tokens", "file", "APITokens", { path: "src/app/settings/components/APITokens/index.tsx", domain: "settings" });
+  N("file:connect-assistant", "file", "ConnectAssistant", { path: "src/app/settings/components/APITokens/components/ConnectAssistant/index.tsx", domain: "settings" });
+  N("file:mcp-tools", "file", "mcp/tools.ts", { path: "api/src/lib/mcp/tools.ts", domain: "settings" });
   N("file:delete-account", "file", "DeleteAccount", { path: "src/app/settings/components/DeleteAccount/index.tsx", domain: "settings" });
   N("file:data-management", "file", "DataManagement", { path: "src/app/settings/components/DataManagement/index.tsx", domain: "data" });
   N("file:cloud-plan-settings", "file", "CloudPlanSettings", { path: "src/app/settings/components/CloudPlanSettings.tsx", domain: "billing" });
@@ -713,6 +721,7 @@
   N("route:lessons-progress", "route", "PUT /api/lessons/:id/progress", { path: "api/src/routes/lessons.ts" });
   N("route:lessons-segments", "route", "GET /api/lessons/:id/segments", { path: "api/src/routes/lessons.ts" });
   N("route:lessons-audio", "route", "GET /api/lessons/:id/audio", { path: "api/src/routes/lessons.ts" });
+  N("route:mcp-post", "route", "POST /api/mcp", { path: "api/src/routes/mcp.ts" });
   N("route:known-words-get", "route", "GET /api/known-words", { path: "api/src/routes/known-words.ts" });
   N("route:known-words-post", "route", "POST /api/known-words", { path: "api/src/routes/known-words.ts" });
   N("route:import-epub", "route", "POST /api/import/epub", { path: "api/src/routes/import.ts" });
@@ -878,7 +887,7 @@
   domainFlows("onboarding", ["flow:language-setup", "flow:add-language"]);
   domainFlows("stats", ["flow:daily-stats", "flow:fluency-radar"]);
   domainFlows("auth", ["flow:sign-in", "flow:sign-up", "flow:lifecycle-email", "flow:session-gate"]);
-  domainFlows("settings", ["flow:save-settings", "flow:configure-llm", "flow:api-tokens", "flow:delete-account"]);
+  domainFlows("settings", ["flow:save-settings", "flow:configure-llm", "flow:api-tokens", "flow:mcp-assistant", "flow:delete-account"]);
   domainFlows("data", ["flow:export-data", "flow:restore-data"]);
   domainFlows("billing", ["flow:subscribe", "flow:entitlements", "flow:plan-change"]);
   domainFlows("admin", ["flow:admin-list", "flow:admin-support", "flow:impersonate"]);
@@ -1356,6 +1365,13 @@
   edge("fn:createApiToken", "route:tokens-post", "http");
   edge("route:tokens-post", "file:route-tokens", "in");
   edge("route:tokens-post", "table:api_tokens", "writes");
+  edge("flow:api-tokens", "flow:mcp-assistant", "then");
+  edge("flow:mcp-assistant", "file:connect-assistant", "starts");
+  edge("file:api-tokens", "file:connect-assistant", "opens");
+  edge("file:connect-assistant", "route:mcp-post", "http");
+  edge("route:mcp-post", "file:mcp-tools", "calls");
+  edge("file:mcp-tools", "table:knownWords", "reads");
+  edge("file:mcp-tools", "table:lessons", "writes");
   edge("route:tokens-list", "file:route-tokens", "in");
   edge("route:tokens-list", "table:api_tokens", "reads");
   edge("flow:delete-account", "file:delete-account", "starts");

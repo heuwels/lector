@@ -75,6 +75,10 @@
     {
       "name": "Service",
       "description": "Health and deployment information."
+    },
+    {
+      "name": "Assistants",
+      "description": "The Model Context Protocol (MCP) endpoint for AI assistants."
     }
   ],
   "security": [
@@ -7788,6 +7792,129 @@
           }
         ],
         "x-token-scope": "chat:write"
+      }
+    },
+    "/api/mcp": {
+      "post": {
+        "operationId": "postApiMcp",
+        "summary": "Send one MCP message",
+        "description": "The Model Context Protocol endpoint, on the Streamable HTTP transport with no sessions. The body is one JSON-RPC message. The endpoint supports protocol versions `2026-07-28`, `2025-11-25`, `2025-06-18` and `2025-03-26`. A bearer token is necessary, also in selfhost mode. The token must have `vocab:read` to connect. Each tool then checks its own scope: `get_progress` and `list_words` need `vocab:read`, `mark_words` needs `vocab:write`, `list_lessons` and `get_lesson` need `collections:read`, and `create_lesson` needs `collections:write`.",
+        "tags": [
+          "Assistants"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "jsonrpc": {
+                    "type": "string",
+                    "enum": [
+                      "2.0"
+                    ]
+                  },
+                  "id": {
+                    "type": [
+                      "string",
+                      "integer"
+                    ]
+                  },
+                  "method": {
+                    "type": "string",
+                    "examples": [
+                      "tools/list",
+                      "tools/call",
+                      "initialize"
+                    ]
+                  },
+                  "params": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "jsonrpc",
+                  "method"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The JSON-RPC answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "The server accepted a notification. The body is empty."
+          },
+          "400": {
+            "description": "The body is malformed, or a field is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The credential is missing, invalid or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not carry the scope this endpoint needs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A plan limit or a rate limit stopped the call.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanLimitError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The API failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "PersonalAccessToken": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-token-scope": "vocab:read"
       }
     },
     "/api/onboarding": {
