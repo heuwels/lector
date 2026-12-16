@@ -61,6 +61,9 @@ import {
   type OnboardingSnapshot,
 } from '@/lib/onboarding';
 
+// How long the Undo action of Mark remaining as known stays open, in ms.
+const MARK_REMAINING_UNDO_MS = 8000;
+
 export default function ReadPage({ params }: { params: Promise<{ bookId: string }> }) {
   const { bookId: lessonId } = use(params);
   const router = useRouter();
@@ -285,16 +288,21 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       }
       if (written.length === 0) return;
 
-      // The daily stat counts the words only when the undo window closes.
+      // The daily stat counts the words only when the undo window closes. The
+      // page owns that timer, so the count does not depend on toast callbacks.
       let settled = false;
       const commit = () => {
         if (settled) return;
         settled = true;
+        window.clearTimeout(timer);
+        toast.dismiss(toastId);
         void incrementDailyStat('wordsMarkedKnown', written.length);
       };
+      const timer = window.setTimeout(commit, MARK_REMAINING_UNDO_MS);
       const undo = async () => {
         if (settled) return;
         settled = true;
+        window.clearTimeout(timer);
         const reverted = written.filter(
           (word) => readerWordStatesRef.current.get(word) === 'known',
         );
@@ -314,11 +322,9 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         }
       };
 
-      toast.success(`Lector marked ${newWordLabel(written.length)} as known.`, {
-        id: 'mark-remaining-known',
-        duration: 8000,
+      const toastId = toast.success(`Lector marked ${newWordLabel(written.length)} as known.`, {
+        duration: MARK_REMAINING_UNDO_MS,
         action: { label: 'Undo', onClick: () => void undo() },
-        onAutoClose: commit,
         onDismiss: commit,
       });
     },
