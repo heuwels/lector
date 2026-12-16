@@ -271,3 +271,36 @@ describe('helpers', () => {
     expect(glossLanguageArticle('French')).toBe('a');
   });
 });
+
+// The hidden English study pack (#585) is also a registry code now. English is
+// the built-in gloss language, so no gloss answer may change.
+describe('the English study pack and the gloss language (#585)', () => {
+  beforeEach(clear);
+  afterEach(() => {
+    clear();
+    if (savedEnv === undefined) delete process.env[PREVIEW_GLOSS_LANGUAGES_ENV];
+    else process.env[PREVIEW_GLOSS_LANGUAGES_ENV] = savedEnv;
+  });
+
+  test('English stays the built-in gloss language, listed once', () => {
+    delete process.env[PREVIEW_GLOSS_LANGUAGES_ENV];
+    expect(offeredGlossLanguages()).toEqual(['en']);
+    expect(offeredGlossLanguages('en,es')).toEqual(['en', 'es']);
+    expect(getGlossLanguageInfo('en')).toEqual({
+      code: 'en',
+      name: 'English',
+      native: 'English',
+      tatoebaCode: 'eng',
+    });
+    expect(glossSettingPolicyError('glossLanguage', 'en')).toBeNull();
+  });
+
+  test('a learner with no gloss setting still gets English meanings', () => {
+    delete process.env[PREVIEW_GLOSS_LANGUAGES_ENV];
+    expect(resolveGlossLanguage('local', 'af')).toMatchObject({
+      code: 'en',
+      source: 'builtin',
+      fallbackReason: null,
+    });
+  });
+});

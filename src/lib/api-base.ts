@@ -55,9 +55,9 @@ declare global {
       ANALYTICS?: string;
       /** `LECTOR_PREVIEW_GLOSS_LANGUAGES`: comma-separated gloss languages beside English. */
       PREVIEW_GLOSS_LANGUAGES?: string;
-      /** Comma-separated hidden language packs this deployment lets users
-       *  select (#585), e.g. "en". Read by languages/availability.ts. */
-      LECTOR_PREVIEW_LANGUAGES?: string;
+      /** `LECTOR_PREVIEW_LANGUAGES`: comma-separated hidden language packs
+       *  that the pickers offer (#585), e.g. "en". Read by languages/availability.ts. */
+      PREVIEW_LANGUAGES?: string;
     };
   }
 }

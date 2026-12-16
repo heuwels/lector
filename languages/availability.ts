@@ -9,13 +9,16 @@
 // pick a new language leave a hidden pack out.
 //
 // The override is browser runtime config. docker-entrypoint.sh writes it into
-// /__env.js, and the browser reads window.__ENV__. Next SSR reads the same var
+// /__env.js as PREVIEW_LANGUAGES, and the browser reads window.__ENV__. Next SSR reads the same var
 // from process.env, which the container gives both processes.
 
 import { isValidLanguageCode, LANGUAGES, type LanguageCode } from './registry';
 
 /** The env var that makes hidden packs selectable on one deployment. */
 export const PREVIEW_LANGUAGES_ENV = 'LECTOR_PREVIEW_LANGUAGES';
+
+/** The `window.__ENV__` key that carries it, named like PREVIEW_GLOSS_LANGUAGES. */
+export const PREVIEW_LANGUAGES_BROWSER_KEY = 'PREVIEW_LANGUAGES';
 
 /**
  * Parse a comma-separated list of codes. Unknown codes, blanks and repeats are
@@ -37,15 +40,16 @@ type RuntimeGlobals = {
 };
 
 /**
- * The preview list of this runtime: window.__ENV__ in the browser, process.env
- * on the server (the API, Next SSR and the unit tests). Read on every call,
+ * The preview list of this runtime: window.__ENV__.PREVIEW_LANGUAGES in the
+ * browser, process.env.LECTOR_PREVIEW_LANGUAGES on the server (Next SSR and
+ * the unit tests). Read on every call,
  * because /__env.js can load after this module evaluates.
  */
 export function previewLanguages(): LanguageCode[] {
   const globals = globalThis as RuntimeGlobals;
   const raw =
     'window' in globalThis
-      ? globals.__ENV__?.[PREVIEW_LANGUAGES_ENV]
+      ? globals.__ENV__?.[PREVIEW_LANGUAGES_BROWSER_KEY]
       : globals.process?.env?.[PREVIEW_LANGUAGES_ENV];
   return parsePreviewLanguages(raw);
 }

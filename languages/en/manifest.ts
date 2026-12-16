@@ -138,6 +138,9 @@ export const en = {
   ttsCode: 'en-US',
   ttsVoice: 'en-US-Standard-C',
   tatoebaCode: 'eng',
+  // English is the built-in gloss language (languages/gloss.ts). The gloss code
+  // checks `en` before the registry, so this pack changes nothing there.
+  canGloss: true,
   fallbackTts: ['en-US', 'en-GB', 'en'],
   avoidWords: AVOID_WORDS,
   testPhrase: 'Hello, how are you?',
