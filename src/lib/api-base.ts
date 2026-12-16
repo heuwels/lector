@@ -53,6 +53,8 @@ declare global {
       OIDC_PROVIDER_NAME?: string;
       /** '1' when cloud analytics is configured. The forwarding URL stays on the server. */
       ANALYTICS?: string;
+      /** `LECTOR_PREVIEW_GLOSS_LANGUAGES`: comma-separated gloss languages beside English. */
+      PREVIEW_GLOSS_LANGUAGES?: string;
     };
   }
 }

@@ -15,6 +15,7 @@ import {
 import type { LanguageCode } from '@/types/language';
 import { useActiveLanguage, useEnabledLanguages } from '@/utils/hooks';
 import { notifyLanguageListChanged } from '@/utils/storage';
+import GlossLanguageSettings from '../GlossLanguageSettings';
 
 export default function LanguagesSettings() {
   const activeLang = useActiveLanguage();
@@ -105,6 +106,8 @@ export default function LanguagesSettings() {
           </Button>
         </div>
       )}
+
+      <GlossLanguageSettings studyLanguages={listed} />
     </section>
   );
 }
