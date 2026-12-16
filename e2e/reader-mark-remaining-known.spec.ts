@@ -198,6 +198,10 @@ test.describe('Mark remaining as known (#495)', () => {
     // An undo adds nothing to the daily stat.
     expect(await wordsMarkedKnownToday(page)).toBe(statBefore);
 
+    // Undo closes its toast. sonner keeps a closed toast in the DOM for its exit
+    // phase, so wait until it is gone before a second toast with the same text.
+    await expect(page.getByText('Lector marked 6 new words as known.')).toHaveCount(0);
+
     // Confirm again and let the toast close. The stat counts the words then.
     await page.getByTestId('mark-remaining-known').click();
     saved = postKnownWords(page);
