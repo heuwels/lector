@@ -15,7 +15,13 @@ import {
 } from './languages';
 import { apiFetch, apiUrl } from './api-base';
 import { activeTenantId, readLanguageCache } from './language-cache';
-import { cachedQuery, clearTenantQueries, invalidateQueries, type QueryKey } from './query-cache';
+import {
+  cachedQuery,
+  clearTenantQueries,
+  invalidateQueries,
+  subscribeInvalidation,
+  type QueryKey,
+} from './query-cache';
 import {
   classifyResponse,
   enqueue,
@@ -1291,9 +1297,21 @@ export async function getFluencyStats(
     async () => {
       const params = new URLSearchParams({ language });
       const res = await apiFetch(`/api/stats/fluency?${params}`);
+      // A failed read must not be cached as stats: callers fall back instead.
+      await requireOk(res, 'Could not load the word counts');
       return res.json();
     },
   );
+}
+
+/**
+ * Calls `listener` when the cached fluency stats may be out of date: after a
+ * word-state write, a language switch, or an account change.
+ */
+export function onFluencyStatsChange(listener: () => void): () => void {
+  return subscribeInvalidation((match) => {
+    if (match.scope === undefined || match.scope === FLUENCY_STATS_QUERY_SCOPE) listener();
+  });
 }
 
 export async function getReadingStats(): Promise<import('./stats-derive').ReadingStats> {

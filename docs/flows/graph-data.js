@@ -232,8 +232,8 @@
   N("flow:vocab-list", "flow", "Vocab list", {
     domain: "vocabulary",
     md: "vocabulary.md#vocab-list",
-    summary: "Filter, search, and page in memory. GET /api/vocab has no limit.",
-    steps: ["file:vocab-page", "route:vocab-get", "table:vocab"],
+    summary: "Filter, search, and page in memory. GET /api/vocab has no limit. Learning, Known and Ignored tiles count knownWords.",
+    steps: ["file:vocab-page", "route:vocab-get", "table:vocab", "route:stats-fluency", "table:knownWords"],
   });
   N("flow:known-word-import", "flow", "Known-word import", {
     domain: "vocabulary",
@@ -1285,6 +1285,8 @@
   edge("file:classify-worker", "file:word-classifier", "uses");
   edge("file:classify-worker", "table:knownWords", "writes");
   edge("file:stats-page", "route:stats-fluency", "http");
+  edge("file:vocab-page", "route:stats-fluency", "http");
+  edge("route:stats-fluency", "table:knownWords", "reads");
   edge("route:stats-fluency", "fn:deriveDomainFluency", "calls");
   edge("fn:deriveDomainFluency", "file:domains-lib", "in");
   edge("file:entitlements", "table:usage_counters", "writes");
