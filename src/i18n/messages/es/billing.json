@@ -189,6 +189,10 @@
         "keys": "Usa tus propias claves de IA o un modelo local"
       }
     },
+    "exportCard": {
+      "title": "Descarga tus datos",
+      "body": "Puedes descargar una copia de tus datos de aprendizaje en cualquier momento. No necesitas un plan para hacerlo."
+    },
     "export": "Exportar mis datos",
     "signOut": "Cerrar sesión"
   },

@@ -8,6 +8,8 @@ Billing is the cloud plan gate. Selfhost skips this domain. The API enforces eve
 
 BillingGuard sits between AuthGuard and SetupGuard. A locked account goes to `/subscribe`.
 
+The subscribe page always has a link to the data export. For an account with a past subscription, and for a suspended account, the export is a card above the plans.
+
 ```mermaid
 sequenceDiagram
   actor User
