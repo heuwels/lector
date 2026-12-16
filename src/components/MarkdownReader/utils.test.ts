@@ -5,7 +5,9 @@ import {
   collectWords,
   computePhraseHighlightSet,
   parseSegmentWords,
+  readableRangeText,
   readableText,
+  READER_SKIP_ATTRIBUTE,
   wordSpansBetween,
 } from './utils';
 import { LANGUAGES } from '@/lib/languages';
@@ -174,6 +176,68 @@ describe('readableText (#289 4.4)', () => {
 
   it('returns empty for an annotation asked about directly', () => {
     expect(readableText(el('RT', text('wǒ')))).toBe('');
+  });
+});
+
+describe('readableText with reader chrome (#629)', () => {
+  // A transcript-shaped fragment, as `range.cloneContents()` returns it for a
+  // drag from the first cue into the second: the rest of cue 1's <p>, then the
+  // whole of cue 2's row (timestamp button + <p>). React renders no whitespace
+  // between these elements, so nothing but the button separates the cues.
+  const text = (value: string): Node => ({ nodeType: 3, textContent: value }) as unknown as Node;
+  const el = (tagName: string, attrs: string[], ...children: Node[]): Node =>
+    ({
+      nodeType: 1,
+      tagName,
+      childNodes: children,
+      hasAttribute: (name: string) => attrs.includes(name),
+    }) as unknown as Node;
+  const word = (value: string) => el('SPAN', [], text(value));
+  const space = () => el('SPAN', ['data-leaf'], text(' '));
+  const timestamp = (label: string) =>
+    el('BUTTON', ['data-testid', READER_SKIP_ATTRIBUTE], el('svg', []), text(label));
+  const fragment = (...children: Node[]): Node =>
+    ({ nodeType: 11, childNodes: children }) as unknown as Node;
+
+  const twoCues = () =>
+    fragment(
+      el('P', [], word('Eendag'), space(), word('was'), space(), word('dogtertjie')),
+      el(
+        'DIV',
+        ['data-testid'],
+        timestamp('0:03'),
+        el('P', [], word('met'), space(), word('die'), space(), word('rooi')),
+      ),
+    );
+
+  it('leaves the timestamp label out of a phrase across two cues', () => {
+    const out = readableText(twoCues());
+    expect(out).not.toContain('0:03');
+    expect(out).not.toMatch(/\d:\d\d/);
+  });
+
+  it('keeps a word break where the timestamp was, so the cues do not join', () => {
+    expect(readableText(twoCues())).toBe('Eendag was dogtertjie met die rooi');
+  });
+
+  it('reads the same through readableRangeText', () => {
+    const range = { cloneContents: () => twoCues() } as unknown as Range;
+    expect(readableRangeText(range)).toBe('Eendag was dogtertjie met die rooi');
+  });
+
+  it('reads an unmarked button as content, so only the marker opts out', () => {
+    const unmarked = fragment(word('een'), el('BUTTON', [], text('0:03')), word('twee'));
+    expect(readableText(unmarked)).toBe('een0:03twee');
+  });
+
+  it('still skips ruby annotations beside the marker', () => {
+    const ruby = (base: string, reading: string) =>
+      el('RUBY', [], text(base), el('RT', [], text(reading)));
+    const cues = fragment(
+      el('P', [], ruby('我', 'wǒ'), ruby('喜欢', 'xǐhuan')),
+      el('DIV', [], timestamp('0:03'), el('P', [], ruby('读书', 'dúshū'))),
+    );
+    expect(readableText(cues)).toBe('我喜欢 读书');
   });
 });
 

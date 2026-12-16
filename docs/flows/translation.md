@@ -160,6 +160,13 @@ A mouse drag makes a browser selection. A touch drag makes none, and it sends no
 `mouseup`, so touch input has its own gesture. Hold one word for 350 ms, then
 drag across the phrase. Both paths end in `lookUpPhrase`.
 
+The phrase text comes from `readableRangeText`, not from the browser selection.
+That function skips ruby annotations. It also skips each element that has the
+`data-reader-skip` attribute. The timestamp button of a transcript cue has this
+attribute. A skipped element gives one space, so the last word of a cue and the
+first word of the next cue stay two words. The `select-none` class keeps the
+timestamp out of the browser selection and out of a copy.
+
 ```mermaid
 flowchart TD
   drag[Mouse up on a selection of two or more words] --> snap[snapToWordBoundaries]
@@ -190,7 +197,7 @@ flowchart TD
 
 Managed Free uses a short phrase prompt and `phraseTranslationsPerDay`. For paid Afrikaans, the prompt adds spelreels from `api/src/lib/afrikaans-spelreels/`. Phrase save does not write the dictionary cache.
 
-Tests: `e2e/reader-phrase-selection.spec.ts`, `e2e/reader-phrase-touch.spec.ts`.
+Tests: `e2e/reader-phrase-selection.spec.ts`, `e2e/reader-phrase-touch.spec.ts`, `e2e/youtube-transcript.spec.ts`.
 
 ## Enrich and nested lookup
 
