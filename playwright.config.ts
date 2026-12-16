@@ -113,6 +113,9 @@ export default defineConfig({
             // YouTube transcript import (#334): serve fixtures instead of live
             // YouTube so the import path is exercised deterministically in CI.
             LECTOR_YOUTUBE_FIXTURE: '../e2e/fixtures/youtube-transcript.json',
+            // Gloss languages beside English (#583). gloss-language.spec.ts stubs
+            // /__env.js per test, so the Settings block shows only where a spec asks.
+            LECTOR_PREVIEW_GLOSS_LANGUAGES: 'es,fr',
           },
         },
         {
