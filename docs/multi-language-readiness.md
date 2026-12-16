@@ -9,6 +9,16 @@ _Scan for hardcoded Afrikaans assumptions that bypass the active-language abstra
 > of scope here): the data-partitioning items (`dailyStats` Next routes, `collection_groups`)
 > and all non-Afrikaans **content** (de/es dictionaries, per-language sentence banks).
 
+## Gloss language (#583)
+
+The gloss language is the language of meanings, translations and tutor explanations. It is a setting now, not a constant. The default is English, so current accounts see no change.
+
+- One resolver, `resolveGlossLanguage`, picks it for each study language. See [Settings: Gloss language](flows/settings.md#gloss-language).
+- The prompts, the journal tutor, the chat tutor, the sentence breakdown and the Tatoeba route all use it.
+- `LECTOR_PREVIEW_GLOSS_LANGUAGES` controls every language beside English. The gate stays off until the gloss caches have a gloss language in their key (#584).
+- The curated dictionaries and the sentence banks hold English meanings only.
+- `vocab.translation` does not record its gloss language. The classifier therefore does not label the language of that text.
+
 ## Verdict
 
 **The data/wiring path is genuinely multi-language ready; the gaps are concentrated in (a) a handful of code paths that still hardcode `af`/`afr`/`af-ZA`, and (b) the absence of content for any language other than Afrikaans.**

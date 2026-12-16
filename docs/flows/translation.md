@@ -47,6 +47,15 @@ flowchart TD
 
 If the pack file does not exist, the curated steps skip. Only the user cache can hit.
 
+### Gloss language
+
+Each prompt writes in the gloss language of the study language. `resolveGlossLanguage` decides it. See [Gloss language](settings.md#gloss-language). With English, every prompt is the same text as before #583.
+
+The curated pack and `cached_entries` hold English meanings, and their key has no gloss language. So when the gloss language of the study language is not English:
+
+- `GET /api/dictionary/lookup` returns a miss for every word. The client then asks the LLM.
+- `POST /api/dictionary/cache` stores nothing and returns `cached: false`.
+
 ### Key files
 
 | Role | Path | Function |

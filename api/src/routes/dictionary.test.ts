@@ -153,3 +153,83 @@ describe('dictionary accepted cache routes', () => {
     ).toEqual({ n: 0 });
   });
 });
+
+describe('gloss caches are bypassed for a non-English gloss language (#583)', () => {
+  const PREVIEW_ENV = 'LECTOR_PREVIEW_GLOSS_LANGUAGES';
+  const savedPreview = process.env[PREVIEW_ENV];
+
+  function clean() {
+    reset();
+    db.prepare(
+      "DELETE FROM settings WHERE key IN ('glossLanguage', 'glossLanguageOverrides') AND userId IN ('alice', 'bob')",
+    ).run();
+    if (savedPreview === undefined) delete process.env[PREVIEW_ENV];
+    else process.env[PREVIEW_ENV] = savedPreview;
+  }
+  beforeEach(clean);
+  afterEach(clean);
+
+  function setOverrides(userId: string, overrides: Record<string, string>) {
+    db.prepare('INSERT OR REPLACE INTO settings (userId, key, value) VALUES (?, ?, ?)').run(
+      userId,
+      'glossLanguageOverrides',
+      JSON.stringify(overrides),
+    );
+  }
+
+  function cache(userId: string, word: string, language: string, gloss: string) {
+    return request(userId, '/cache', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ word, language, senses: [{ partOfSpeech: 'noun', gloss }] }),
+    });
+  }
+
+  function storedRows(userId: string, word: string) {
+    return db
+      .prepare('SELECT language FROM cached_entries WHERE userId = ? AND word = ?')
+      .all(userId, word) as Array<{ language: string }>;
+  }
+
+  test('a write in a Spanish-gloss language stores nothing and says so', async () => {
+    process.env[PREVIEW_ENV] = 'es';
+    setOverrides('alice', { af: 'es' });
+
+    const response = await cache('alice', 'zzglossword', 'af', 'perro');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ word: 'zzglossword', cached: false });
+    expect(storedRows('alice', 'zzglossword')).toEqual([]);
+  });
+
+  test('an English-gloss language in the same account still writes', async () => {
+    process.env[PREVIEW_ENV] = 'es';
+    setOverrides('alice', { af: 'es' });
+
+    const response = await cache('alice', 'zzglossword', 'nl', 'dog');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ word: 'zzglossword' });
+    expect(storedRows('alice', 'zzglossword')).toEqual([{ language: 'nl' }]);
+  });
+
+  test('a read in a Spanish-gloss language never serves an English row', async () => {
+    expect((await cache('alice', 'zzglossword', 'af', 'dog')).status).toBe(200);
+    const before = await (await request('alice', '/lookup?word=zzglossword&language=af')).json();
+    expect(before.entry.senses[0].gloss).toBe('dog');
+
+    process.env[PREVIEW_ENV] = 'es';
+    setOverrides('alice', { af: 'es' });
+    const during = await (await request('alice', '/lookup?word=zzglossword&language=af')).json();
+    expect(during.entry).toBeNull();
+
+    delete process.env[PREVIEW_ENV];
+    const after = await (await request('alice', '/lookup?word=zzglossword&language=af')).json();
+    expect(after.entry.senses[0].gloss).toBe('dog');
+  });
+
+  test('a stored override the env no longer offers uses the caches again', async () => {
+    setOverrides('alice', { af: 'es' });
+    const response = await cache('alice', 'zzglossword', 'af', 'dog');
+    expect(await response.json()).toEqual({ word: 'zzglossword' });
+    expect(storedRows('alice', 'zzglossword')).toEqual([{ language: 'af' }]);
+  });
+});

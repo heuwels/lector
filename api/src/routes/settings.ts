@@ -2,8 +2,17 @@ import { Hono } from 'hono';
 import { getCurrentUserId } from '../lib/user';
 import { db, SettingRow } from '../db';
 import { SENSITIVE_KEYS, validateSettingWrite } from '../lib/settings-keys';
-import { ensureLanguageEnabled } from '../lib/enabled-languages';
+import { ensureLanguageEnabled, readEnabledLanguages } from '../lib/enabled-languages';
 import { isValidLanguageCode } from '../lib/languages';
+import { getActiveLanguageCode } from '../lib/active-language';
+import {
+  getGlossLanguageInfo,
+  isGlossLanguageCode,
+  offeredGlossLanguages,
+  readGlossLanguageDefault,
+  readGlossLanguageOverrides,
+  resolveGlossLanguage,
+} from '../lib/gloss-language';
 
 const app = new Hono();
 
@@ -53,6 +62,34 @@ app.put('/', async (c) => {
   })();
 
   return c.json({ success: true });
+});
+
+// GET /api/settings/gloss-languages. Registered before /:key, which would match it.
+app.get('/gloss-languages', (c) => {
+  const userId = getCurrentUserId(c);
+  const storedDefault = readGlossLanguageDefault(userId);
+  const overrides = readGlossLanguageOverrides(userId);
+  const studyLanguages = [...readEnabledLanguages(userId)];
+  const active = getActiveLanguageCode(userId);
+  if (!studyLanguages.includes(active)) studyLanguages.push(active);
+  return c.json({
+    offered: offeredGlossLanguages().map((code) => {
+      const { name, native } = getGlossLanguageInfo(code);
+      return { code, name, native };
+    }),
+    default: isGlossLanguageCode(storedDefault) ? storedDefault : 'en',
+    overrides,
+    languages: studyLanguages.map((language) => {
+      const resolved = resolveGlossLanguage(userId, language);
+      return {
+        language,
+        override: overrides[language] ?? null,
+        requested: resolved.requested,
+        effective: resolved.code,
+        fallbackReason: resolved.fallbackReason,
+      };
+    }),
+  });
 });
 
 // GET /api/settings/:key

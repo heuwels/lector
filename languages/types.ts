@@ -289,6 +289,11 @@ export interface LanguageConfig {
   ttsVoice?: string;
   /** Tatoeba 3-letter code, e.g. "deu". */
   tatoebaCode: string;
+  /**
+   * True when Lector can write meanings in this language for a learner of another one.
+   * False for a classical or constructed language that has no native readers to gloss for.
+   */
+  canGloss: boolean;
   /** Browser-TTS fallback locales, most-specific first. Only meaningful for 'google' languages. */
   fallbackTts?: string[];
   /** Cloze stop-words — function words never worth blanking. */

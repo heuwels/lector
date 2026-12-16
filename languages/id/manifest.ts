@@ -120,6 +120,7 @@ export const id = {
   // af/de/es/pt/cs use.
   ttsVoice: 'id-ID-Standard-A',
   tatoebaCode: 'ind',
+  canGloss: true,
   fallbackTts: ['id', 'id-ID'],
   avoidWords: AVOID_WORDS,
   testPhrase: 'Halo! Apa kabar?',

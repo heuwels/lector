@@ -41,3 +41,12 @@ export function useOidcProviderName(): string {
     () => 'SSO',
   );
 }
+
+/** Raw `LECTOR_PREVIEW_GLOSS_LANGUAGES` value. A string, so the snapshot stays stable. */
+export function usePreviewGlossLanguagesEnv(): string {
+  return useSyncExternalStore(
+    subscribe,
+    () => window.__ENV__?.PREVIEW_GLOSS_LANGUAGES || '',
+    () => '',
+  );
+}

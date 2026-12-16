@@ -81,6 +81,7 @@ export const hbo = {
   // Tatoeba `heb` is Modern Hebrew. The field is required; nothing reads it
   // for this pack. Cloze comes from verse pairs instead.
   tatoebaCode: 'hbo',
+  canGloss: false,
   avoidWords: AVOID_WORDS,
   testPhrase: 'בְּרֵאשִׁית בָּרָא אֱלֹהִים',
   // Reconstructed pronunciation is disputed, as with Koine and Latin. The

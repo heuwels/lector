@@ -224,6 +224,7 @@ export const tr = {
   // Google's supported-voices list.
   ttsVoice: 'tr-TR-Standard-A',
   tatoebaCode: 'tur',
+  canGloss: true,
   fallbackTts: ['tr', 'tr-TR'],
   avoidWords: AVOID_WORDS,
   testPhrase: 'Merhaba! Nasılsın?',
