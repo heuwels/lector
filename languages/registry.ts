@@ -6,6 +6,8 @@
 // ── To add a language ──────────────────────────────────────────────────────
 //   1. Create `languages/<code>/manifest.ts` (copy an existing one).
 //   2. Import it and add it to MANIFESTS below.
+//   3. Set `availability: 'hidden'` while the pack is not ready for learners.
+//      Read `availability.ts` for the gate and the preview override.
 // `LanguageCode` widens automatically from the keys; every consumer that reads
 // the registry (picker, TTS, Tatoeba, cloze seeding, …) picks it up for free. A
 // malformed manifest is reported against the LANGUAGES assignment below.
@@ -42,7 +44,7 @@ import { tr } from './tr/manifest';
 import { uk } from './uk/manifest';
 import { zh } from './zh/manifest';
 
-export type { LanguageConfig, ProseDefaults } from './types';
+export type { LanguageAvailability, LanguageConfig, ProseDefaults } from './types';
 
 // Keys-only object: `LanguageCode` is derived from these without referencing
 // `LanguageConfig`, which keeps types.ts ⇄ registry.ts free of a type cycle.

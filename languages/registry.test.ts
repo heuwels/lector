@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getAllLanguages, LANGUAGES } from './registry';
+import { getAllLanguages, isValidLanguageCode, LANGUAGES } from './registry';
 
 // Pronunciation-capability conformance (#307 §3.2). The type system can't
 // express "ttsCode is required iff the pack declares the google engine", so
@@ -237,5 +237,22 @@ describe('gloss capability (#583)', () => {
       .map((lang) => lang.code)
       .sort();
     expect(cannot).toEqual(['eo', 'grc', 'hbo', 'la']);
+  });
+});
+
+// A hidden pack (#585) is still a full registry pack. Rows stored in it must
+// tokenize, export and restore, so only the pickers leave it out.
+describe('registry with a hidden pack', () => {
+  it('keeps the hidden English pack in the registry', () => {
+    expect(LANGUAGES.en.availability).toBe('hidden');
+    expect(isValidLanguageCode('en')).toBe(true);
+    expect(getAllLanguages().map((lang) => lang.code)).toContain('en');
+  });
+
+  it('marks no other pack hidden', () => {
+    for (const lang of getAllLanguages()) {
+      if (lang.code === 'en') continue;
+      expect(lang.availability ?? 'live', lang.code).toBe('live');
+    }
   });
 });
