@@ -164,18 +164,19 @@ Two transports exist. Open Settings, then Anki Integration, then Connection.
 
 If you want a file, copy `.env.example` to `.env`. Compose also reads the process environment.
 
-| Variable            | Purpose                                                                                                           |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `ANTHROPIC_API_KEY` | Cloud translation and tutor. Optional. The local dictionary covers common words.                                  |
-| `API_URL`           | Browser-facing API origin. Required when the browser is not on the server.                                        |
-| `LECTOR_MODE`       | `selfhost` (default, one user, no login) or `cloud` (accounts).                                                   |
-| `LLM_PROVIDER`      | `anthropic` (default) or an OpenAI-compatible backend.                                                            |
-| `OPENAI_COMPAT_URL` | Local model endpoint. The bundled Ollama service is `http://ollama:11434`.                                        |
-| `CLASSIFY_WORKER`   | Set to `1` to fill the fluency radar. Compose sets this for you.                                                  |
-| `DICT_LANGS`        | Dictionaries to download at start. Use `all` for every language. Unset downloads only what you add in the picker. |
-| `DICT_FETCH`        | Set to `0` to never download a dictionary. Use it with the `:full` image.                                         |
-| `DICT_DIR`          | Where the dictionaries live. The default is the `lector-dict` volume.                                             |
-| `TRANSCRIBE_WORKER` | Set to `1` to transcribe podcast uploads. Needs a Whisper endpoint. See [`deploy/README.md`](deploy/README.md).   |
+| Variable                         | Purpose                                                                                                           |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `ANTHROPIC_API_KEY`              | Cloud translation and tutor. Optional. The local dictionary covers common words.                                  |
+| `API_URL`                        | Browser-facing API origin. Required when the browser is not on the server.                                        |
+| `LECTOR_MODE`                    | `selfhost` (default, one user, no login) or `cloud` (accounts).                                                   |
+| `LLM_PROVIDER`                   | `anthropic` (default) or an OpenAI-compatible backend.                                                            |
+| `OPENAI_COMPAT_URL`              | Local model endpoint. The bundled Ollama service is `http://ollama:11434`.                                        |
+| `CLASSIFY_WORKER`                | Set to `1` to fill the fluency radar. Compose sets this for you.                                                  |
+| `DICT_LANGS`                     | Dictionaries to download at start. Use `all` for every language. Unset downloads only what you add in the picker. |
+| `DICT_FETCH`                     | Set to `0` to never download a dictionary. Use it with the `:full` image.                                         |
+| `DICT_DIR`                       | Where the dictionaries live. The default is the `lector-dict` volume.                                             |
+| `TRANSCRIBE_WORKER`              | Set to `1` to transcribe podcast uploads. Needs a Whisper endpoint. See [`deploy/README.md`](deploy/README.md).   |
+| `LECTOR_PREVIEW_GLOSS_LANGUAGES` | Preview. Codes for meanings in languages beside English, for example `es,fr`. Unset means English only.           |
 
 The app runs with no API keys. Claude is only required for rare words, phrase translation, and the tutor.
 

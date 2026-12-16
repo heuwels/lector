@@ -56,6 +56,67 @@ flowchart TD
 - A valid BYOK key raises AI abuse caps. Product caps stay on the plan.
 - OpenAI-compatible presets only fill the URL. The API sees one provider.
 
+## Gloss language
+
+**App domain:** Settings
+
+The gloss language is the language of meanings, translations and tutor explanations. The study language is the language that the learner reads. The gloss language is English by default.
+
+### Resolution
+
+`resolveGlossLanguage(userId, studyLanguage)` in `api/src/lib/gloss-language.ts` is the only reader of the two settings. For study language L, the order is:
+
+1. The override for L in `glossLanguageOverrides`.
+2. The account default in `glossLanguage`.
+3. English (`en`).
+
+If the result is not usable for L on this server, the resolver returns English with a `fallbackReason`:
+
+- `not-offered`: the server does not offer that language, or the stored code is unknown.
+- `same-as-study`: the gloss language is L itself.
+
+Only the English name from the registry reaches a prompt. Stored text never reaches a prompt.
+
+### Storage
+
+Both keys live in the `settings` table, one row per user, with JSON values:
+
+| Key | Value |
+| --- | --- |
+| `glossLanguage` | One code, for example `"es"`. |
+| `glossLanguageOverrides` | A map from study language to gloss language, for example `{"grc":"en","de":"es"}`. |
+
+The data export carries both keys. A restore skips a gloss row that this server does not offer. A malformed gloss row rejects the restore.
+
+### Gate
+
+The server accepts only `en` until `LECTOR_PREVIEW_GLOSS_LANGUAGES` lists more codes, for example `es,fr`. The gloss caches have no gloss language in their key yet (#584). So the gate stays off by default.
+
+- Every write path checks the gate: `PUT /api/settings`, `PUT /api/settings/:key`, and the restore.
+- A pack with `canGloss: false` is never a gloss language. Ancient Greek, Latin, Biblical Hebrew and Esperanto are such packs.
+- An override that equals its study language fails on write.
+- `docker-entrypoint.sh` writes the list into `/__env.js` as `PREVIEW_GLOSS_LANGUAGES`. The Settings block reads it from there.
+
+| Role | Path | Function |
+| --- | --- | --- |
+| UI | `src/app/settings/components/GlossLanguageSettings/index.tsx` | GlossLanguageSettings |
+| View | `src/app/settings/components/GlossLanguageSettings/view.tsx` | GlossLanguageSettingsView |
+| Client | `src/lib/gloss-language.ts` | `glossFallbackNotice`, `withGlossOverride` |
+| API | `api/src/routes/settings.ts` | `GET /gloss-languages` |
+| Resolver | `api/src/lib/gloss-language.ts` | `resolveGlossLanguage`, `glossSettingPolicyError` |
+| Capability | `languages/gloss.ts` | `canGlossIn`, `parsePreviewGlossLanguages` |
+
+### Branches
+
+- When the server offers a language beside English, the block renders inside `LanguagesSettings`. Without the environment variable, nothing changes.
+- The block has one control for the account default. Each study language then has a "Meanings in" select.
+- A study language that falls back shows a short notice under its select.
+- A save clears the session cache of `lookupWordRemote`, because those meanings are in the old gloss language.
+
+### Tests
+
+`api/src/lib/gloss-language.test.ts`, `api/src/lib/gloss-consumers.test.ts`, `api/src/lib/prompts-english-baseline.test.ts`, `src/app/settings/components/GlossLanguageSettings/view.test.tsx`, `e2e/gloss-language.spec.ts`.
+
 ## API tokens
 
 **App domain:** Settings
