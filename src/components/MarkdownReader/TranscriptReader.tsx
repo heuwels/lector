@@ -117,6 +117,10 @@ function TranscriptReader({
             <button
               type="button"
               data-testid="transcript-timestamp"
+              // Keeps the label out of a drag phrase (#629). `select-none` below
+              // handles the native highlight and copy; this handles the reader's
+              // own Range walk, which ignores user-select. See readableText.
+              data-reader-skip=""
               onClick={() => onSeek(segment.start, segmentIndex)}
               title="Play from here"
               aria-label={`Play from ${formatTimestamp(segment.start)}`}
