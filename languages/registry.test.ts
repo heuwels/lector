@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { getAllLanguages, isValidLanguageCode, LANGUAGES } from './registry';
+import { foldWord } from './text';
 
 // Pronunciation-capability conformance (#307 §3.2). The type system can't
 // express "ttsCode is required iff the pack declares the google engine", so
@@ -254,5 +255,25 @@ describe('registry with a hidden pack', () => {
       if (lang.code === 'en') continue;
       expect(lang.availability ?? 'live', lang.code).toBe('live');
     }
+  });
+});
+
+describe('English pack fixes', () => {
+  it('the flag names the same variant as the voice', () => {
+    expect(LANGUAGES.en.ttsCode).toBe('en-US');
+    expect(LANGUAGES.en.flag).toBe('\u{1F1FA}\u{1F1F8}');
+  });
+
+  it('every stop word is already a folded key, contractions included', () => {
+    for (const word of LANGUAGES.en.avoidWords) {
+      expect(foldWord(word, LANGUAGES.en), word).toBe(word);
+    }
+    for (const word of ["can't", "won't", "i'm", "they're", "isn't", "let's"]) {
+      expect(LANGUAGES.en.avoidWords.has(word), word).toBe(true);
+    }
+  });
+
+  it('a curly-apostrophe contraction folds onto its stop word', () => {
+    expect(LANGUAGES.en.avoidWords.has(foldWord('Can’t', LANGUAGES.en))).toBe(true);
   });
 });

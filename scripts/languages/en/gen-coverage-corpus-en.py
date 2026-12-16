@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the build-time coverage corpus for `build-dictionary.ts --lang en`.
+"""Generate the English coverage corpus for a future `build-dictionary.ts` en profile.
 
 Writes scripts/languages/en/coverage-corpus-en.txt: the top-N most frequent English tokens
 (alpha + internal-apostrophe filtered), used by the builder's >=85% coverage gate as the
@@ -21,7 +21,7 @@ TOKEN_PATTERN = r"^[a-z]+(?:'[a-z]+)?$"
 
 words = [w for w in wordfreq.top_n_list("en", N) if re.match(TOKEN_PATTERN, w)]
 with open(OUT, "w") as f:
-    f.write("# Build-time coverage corpus for build-dictionary.ts --lang en.\n")
+    f.write("# Coverage corpus for English. build-dictionary.ts has no en profile yet, so no build reads this file.\n")
     f.write(
         f"# Top-{N} wordfreq-en tokens, filtered to [a-z]+(?:'[a-z]+)?. "
         "One per line; '#' = comment.\n"
