@@ -83,6 +83,7 @@ If you do not want to run a server, use the hosted app at [app.lector.dev](https
 - **Tutor and journal.** Ask grammar questions in plain language. Write in the target language. The tutor returns corrections. Use the Claude API or a local model.
 - **Listen.** Optional text-to-speech (TTS). YouTube captions stay timestamped. A podcast upload can become a transcript and a listen-along lesson.
 - **Offline reading.** Install Lector on a phone or a computer from the browser menu. Lector keeps each lesson that you open on the device, with the word states of the active language. With no connection, the lesson opens again with the correct word colours. Word changes that you make offline go into a queue on the device. Lector sends them in order when the connection returns. See [Offline use](#offline-use).
+- **AI assistants.** Connect Claude or a different MCP client to the `/api/mcp` endpoint with an API token. The assistant reads the words that you know, writes a text at your level, and saves it as a lesson. See [`docs/mcp.md`](docs/mcp.md).
 - **Data.** SQLite on your server. Export and restore from Settings. The self-host does not need a cloud account.
 
 ## Offline use

@@ -70,6 +70,21 @@ A personal access token lets a CLI or script call the API.
 
 The raw token shows once. The table stores a hash. Scope `*` is the default.
 
+## MCP assistant
+
+**App domain:** Settings
+
+An AI assistant connects to the Model Context Protocol (MCP) endpoint with an API token. It reads the known words and saves a lesson. See [`docs/mcp.md`](../mcp.md).
+
+| Role | Path | Function |
+| --- | --- | --- |
+| UI | `src/app/settings/components/APITokens/components/ConnectAssistant/index.tsx` | ConnectAssistant |
+| API | `api/src/routes/mcp.ts` | `POST /api/mcp` |
+| Protocol | `api/src/lib/mcp/server.ts` | `handleMcpMessage` |
+| Tools | `api/src/lib/mcp/tools.ts` | `TOOLS` |
+
+Each tool scopes rows to the token owner and to one language. `create_lesson` and `mark_words` pass the same plan limits as the app.
+
 ## Delete account
 
 **App domain:** Settings

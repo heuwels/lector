@@ -101,6 +101,10 @@ export const tags = [
   { name: 'Chat', description: 'Conversation practice with the language model.' },
   { name: 'Onboarding', description: 'Guided first-run state and starter content.' },
   { name: 'Service', description: 'Health and deployment information.' },
+  {
+    name: 'Assistants',
+    description: 'The Model Context Protocol (MCP) endpoint for AI assistants.',
+  },
 ];
 
 /** Reusable parameters. `sharedParams` entries name one of these. */
@@ -2880,6 +2884,47 @@ const internalOps: Record<string, OperationDoc> = {
   'GET /api/impersonation/status': { summary: 'Read the active read-only view', tag: 'Service' },
 };
 
+const assistantOps: Record<string, OperationDoc> = {
+  'POST /api/mcp': {
+    summary: 'Send one MCP message',
+    description:
+      'The Model Context Protocol endpoint, on the Streamable HTTP transport with no sessions. The body is one JSON-RPC message. The endpoint supports protocol versions `2026-07-28`, `2025-11-25`, `2025-06-18` and `2025-03-26`. A bearer token is necessary, also in selfhost mode. The token must have `vocab:read` to connect. Each tool then checks its own scope: `get_progress` and `list_words` need `vocab:read`, `mark_words` needs `vocab:write`, `list_lessons` and `get_lesson` need `collections:read`, and `create_lesson` needs `collections:write`.',
+    tag: 'Assistants',
+    requestBody: {
+      required: true,
+      schema: {
+        type: 'object',
+        properties: {
+          jsonrpc: { type: 'string', enum: ['2.0'] },
+          id: { type: ['string', 'integer'] },
+          method: { type: 'string', examples: ['tools/list', 'tools/call', 'initialize'] },
+          params: { type: 'object' },
+        },
+        required: ['jsonrpc', 'method'],
+      },
+    },
+    responses: {
+      '200': {
+        description: 'The JSON-RPC answer.',
+        schema: { type: 'object' },
+      },
+      '202': { description: 'The server accepted a notification. The body is empty.' },
+    },
+  },
+  'GET /api/mcp': {
+    summary: 'Not supported',
+    description: 'Answers `405`. The endpoint has no event stream to open.',
+    tag: 'Assistants',
+    visibility: 'internal',
+  },
+  'DELETE /api/mcp': {
+    summary: 'Not supported',
+    description: 'Answers `405`. The endpoint has no sessions to end.',
+    tag: 'Assistants',
+    visibility: 'internal',
+  },
+};
+
 export const operations: Record<string, OperationDoc> = {
   ...libraryOps,
   ...importOps,
@@ -2895,6 +2940,7 @@ export const operations: Record<string, OperationDoc> = {
   ...chatOps,
   ...onboardingOps,
   ...serviceOps,
+  ...assistantOps,
   ...internalOps,
 };
 
