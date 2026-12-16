@@ -464,20 +464,20 @@ test.describe('Journal', () => {
       const marker = `early-${Date.now()}`;
       const older = `Ouer konsep ${marker}`;
       await page.request.post(apiUrl('/api/journal'), { data: { body: older } });
-      // Hold the first list load, so the learner types before it arrives.
-      let held = false;
+      // Hold every list load until the learner has typed. (In development React
+      // mounts the page twice, so there are two loads.)
+      let release: () => void = () => {};
+      const typed = new Promise<void>((resolve) => (release = resolve));
       await page.route(journalApi, async (route) => {
         const req = route.request();
-        if (!held && isList(req.method(), req.url())) {
-          held = true;
-          await sleep(3000);
-        }
+        if (isList(req.method(), req.url())) await typed;
         await route.fallback();
       });
 
       await page.goto('/journal');
       const early = `Vroeg getik ${marker}`;
       await editor(page).fill(early);
+      release();
       // The list arrives: the timeline shows the older draft, the editor keeps the new text.
       await expect(page.getByTestId('journal-timeline').getByText(older)).toBeVisible({
         timeout: 15_000,
@@ -608,7 +608,7 @@ test.describe('Journal', () => {
       const created = await page.request.post(apiUrl('/api/journal'), {
         data: { body: `Begin ${marker}` },
       });
-      const { id } = (await created.json()) as { id: string };
+      expect(created.ok()).toBeTruthy();
 
       let inFlight = 0;
       let maxInFlight = 0;
