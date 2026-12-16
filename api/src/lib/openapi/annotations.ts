@@ -1500,7 +1500,7 @@ const dictionaryOps: Record<string, OperationDoc> = {
   'GET /api/dictionary/lookup': {
     summary: 'Look up a word',
     description:
-      'Searches the built-in dictionary, its inflection tables, and the translations you accepted. A miss answers `200` with a null entry, so fall back to `POST /api/translate`. Both sources hold English meanings. When the study language has a different gloss language, every lookup is a miss.',
+      'Searches the built-in dictionary, its inflection tables, and the translations you accepted. A miss answers `200` with a null entry, so fall back to `POST /api/translate`. Both sources hold English meanings. When the study language has a different gloss language, only a dictionary for that pair can answer. With no such dictionary, every lookup is a miss.',
     tag: 'Dictionary',
     sharedParams: LANG,
     query: [

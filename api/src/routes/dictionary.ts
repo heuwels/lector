@@ -52,10 +52,13 @@ export function makeDictionaryRoutes(
 
       const userId = resolveUser(c);
       const lang = resolveLanguage(c.req.query('language'), userId);
-      // The built-in dictionary and the accepted-translation cache both hold English meanings.
-      // A miss sends the client to the AI translation, which writes in the gloss language.
-      if (!glossCachesUsable(resolveGlossLanguage(userId, lang))) return c.json({ entry: null });
-      const entry = lookupWord(userId, word.trim(), lang);
+      // The accepted-translation cache holds English meanings. Another gloss language reads
+      // only the pair dictionary, dictionary-<lang>-<gloss>.db (#586). With no pair dictionary
+      // the lookup misses, and the client asks the AI model, which writes in the gloss language.
+      const gloss = resolveGlossLanguage(userId, lang);
+      const entry = glossCachesUsable(gloss)
+        ? lookupWord(userId, word.trim(), lang)
+        : lookupWord(userId, word.trim(), lang, gloss.code);
       if (entry) recordDictionaryLookup(userId, lang);
 
       return c.json({ entry: entry ?? null });
