@@ -20,10 +20,20 @@ import {
 } from '../lib/storage-limits';
 import { validateDateKey, validateOptionalLanguage } from '../lib/persisted-input';
 import { getTodayDate } from '../lib/dates';
+import {
+  MAX_TITLE_LENGTH,
+  parseCritique,
+  parseStoredCorrections,
+  parseStoredJson,
+  type JournalCritique,
+} from '../lib/journal-fields';
 
 const app = new Hono();
 
-export const MAX_TITLE_LENGTH = 120;
+const CLIENT_ENTRY_ID = /^[A-Za-z0-9-]{8,64}$/;
+
+export { MAX_TITLE_LENGTH, parseCritique };
+export type { JournalCritique };
 
 /**
  * Validate an optional title. Returns the trimmed title (or null for blank),
@@ -39,33 +49,12 @@ function parseTitle(raw: unknown): { title: string | null } | { error: string } 
   return { title: title || null };
 }
 
+// One unreadable row must not fail the whole list (#616): bad JSON reads as null.
 const withParsedFields = (e: JournalEntryRow) => ({
   ...e,
-  corrections: e.corrections ? JSON.parse(e.corrections) : null,
-  critique: e.critique ? JSON.parse(e.critique) : null,
+  corrections: parseStoredCorrections(e.corrections),
+  critique: parseCritique(parseStoredJson(e.critique)),
 });
-
-export type JournalCritique = {
-  strengths: string[];
-  weaknesses: string[];
-};
-
-export function parseCritique(raw: unknown): JournalCritique | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const record = raw as Record<string, unknown>;
-  const strengths = Array.isArray(record.strengths)
-    ? record.strengths.filter(
-        (item): item is string => typeof item === 'string' && item.trim() !== '',
-      )
-    : [];
-  const weaknesses = Array.isArray(record.weaknesses)
-    ? record.weaknesses.filter(
-        (item): item is string => typeof item === 'string' && item.trim() !== '',
-      )
-    : [];
-  if (strengths.length === 0 && weaknesses.length === 0) return null;
-  return { strengths, weaknesses };
-}
 
 // Month and year windows start from the learner's own calendar day, never UTC.
 function monthStart(today: string): string {
@@ -132,9 +121,28 @@ app.get('/stats', (c) => {
 // POST /api/journal - create a new draft entry
 app.post('/', async (c) => {
   const userId = getCurrentUserId(c);
-  const { body, title, entryDate, language } = await c.req.json();
+  const { body, title, entryDate, language, id: clientId } = await c.req.json();
   if (body !== undefined && typeof body !== 'string') {
     return c.json({ error: 'body must be a string' }, 400);
+  }
+  // The editor names a new page before it reaches the server (#616), so a
+  // create that is sent again (lost answer, keepalive on unload, a reload)
+  // finds the same row instead of making a second one.
+  if (clientId !== undefined) {
+    if (typeof clientId !== 'string' || !CLIENT_ENTRY_ID.test(clientId)) {
+      return c.json({ error: 'id must be 8 to 64 letters, digits or hyphens' }, 400);
+    }
+    const existing = db
+      .prepare('SELECT * FROM journal_entries WHERE id = ? AND userId = ?')
+      .get(clientId, userId) as JournalEntryRow | undefined;
+    if (existing) {
+      return c.json({
+        id: existing.id,
+        entryDate: existing.entryDate,
+        updatedAt: existing.updatedAt,
+        existing: { body: existing.body, title: existing.title, status: existing.status },
+      });
+    }
   }
   const parsedTitle = parseTitle(title);
   if ('error' in parsedTitle) return c.json({ error: parsedTitle.error }, 400);
@@ -147,7 +155,7 @@ app.post('/', async (c) => {
   const now = new Date().toISOString();
   const bodyText = body || '';
   const wordCount = countTypedWords(bodyText, getLanguageConfig(lang));
-  const id = randomUUID();
+  const id = clientId ?? randomUUID();
   const contentBytes = journalContentBytes({ title: parsedTitle.title, body: bodyText });
   const checks: AtomicLimitCheck[] = [
     { metric: 'maxJournalEntries' },
@@ -169,7 +177,7 @@ app.post('/', async (c) => {
   });
 
   if (!verdict.allowed) return planLimitResponse(c, verdict);
-  return c.json({ id, entryDate: date });
+  return c.json({ id, entryDate: date, updatedAt: now });
 });
 
 // GET /api/journal/:id
@@ -207,8 +215,32 @@ app.put('/:id', async (c) => {
     .get(id, userId, lang) as JournalEntryRow | undefined;
   if (!existing) return c.json({ error: 'Entry not found' }, 404);
 
+  // Optimistic check (#616): a client that sends the updatedAt it last saw
+  // cannot overwrite a newer write from another tab or device. The read and
+  // the UPDATE below run in one synchronous tick, so nothing lands between.
+  if (body.baseUpdatedAt !== undefined) {
+    if (typeof body.baseUpdatedAt !== 'string') {
+      return c.json({ error: 'baseUpdatedAt must be a string' }, 400);
+    }
+    if (body.baseUpdatedAt !== existing.updatedAt) {
+      return c.json(
+        {
+          error: 'This entry changed in another tab or on another device',
+          code: 'journal_conflict',
+          entry: withParsedFields(existing),
+        },
+        409,
+      );
+    }
+  }
+
   if (existing.status === 'submitted' && body.body !== undefined) {
     return c.json({ error: 'Cannot edit a submitted entry' }, 400);
+  }
+  // Only a restore can make a draft that already has a correction. The
+  // correction belongs to that exact text, so the text stays as it is.
+  if (existing.corrections !== null && body.body !== undefined) {
+    return c.json({ error: 'Cannot edit an entry that has a correction' }, 400);
   }
 
   if (body.status !== undefined && body.status !== 'draft' && body.status !== 'submitted') {
@@ -286,7 +318,7 @@ app.put('/:id', async (c) => {
   });
   if (!verdict.allowed) return planLimitResponse(c, verdict);
 
-  return c.json({ success: true });
+  return c.json({ success: true, updatedAt: now });
 });
 
 // DELETE /api/journal/:id

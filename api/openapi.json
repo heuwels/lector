@@ -5604,9 +5604,17 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "Optional id that the client chose (8 to 64 letters, digits or hyphens). A second create with the same id returns the row that has it and changes nothing."
+                  },
                   "body": {
                     "type": "string",
                     "description": "The text of the entry."
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Optional title. The API trims it. Maximum 120."
                   },
                   "entryDate": {
                     "type": "string",
@@ -5625,7 +5633,7 @@
         },
         "responses": {
           "200": {
-            "description": "The new entry.",
+            "description": "The new entry. When the id was already in use, `existing` holds the text of that row.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5637,6 +5645,31 @@
                     "entryDate": {
                       "type": "string",
                       "description": "Calendar date, `YYYY-MM-DD`."
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "existing": {
+                      "type": "object",
+                      "properties": {
+                        "body": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "draft",
+                            "submitted"
+                          ]
+                        }
+                      }
                     }
                   }
                 }
@@ -6034,6 +6067,10 @@
                   "body": {
                     "type": "string"
                   },
+                  "title": {
+                    "type": "string",
+                    "description": "The API trims it. Maximum 120. Blank clears it."
+                  },
                   "status": {
                     "type": "string",
                     "enum": [
@@ -6043,6 +6080,10 @@
                   },
                   "revision": {
                     "type": "string"
+                  },
+                  "baseUpdatedAt": {
+                    "type": "string",
+                    "description": "The `updatedAt` that the client last saw. When the row is newer, the API returns 409 and changes nothing."
                   }
                 }
               }
@@ -6055,13 +6096,22 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Success"
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
                 }
               }
             }
           },
           "400": {
-            "description": "The body is locked, or the revision is not allowed yet.",
+            "description": "The body is locked (submitted, or the entry has a correction), or the revision is not allowed yet.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6096,6 +6146,30 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The row changed after `baseUpdatedAt`. `entry` is the current row. Nothing changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "journal_conflict"
+                      ]
+                    },
+                    "entry": {
+                      "$ref": "#/components/schemas/JournalEntry"
+                    }
+                  }
                 }
               }
             }

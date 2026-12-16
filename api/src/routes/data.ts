@@ -3,6 +3,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { createMiddleware } from 'hono/factory';
 import { db } from '../db';
 import { getCurrentUserId } from '../lib/user';
+import { normalizeTitle } from '../lib/journal-fields';
 import {
   isGlossPolicyRejection,
   REDACTION_SENTINEL,
@@ -330,6 +331,35 @@ function existingBytesById(
     for (const row of rows) existing.set(row.id, row.bytes);
   }
   return existing;
+}
+
+/** title / revision / critique of the rows a restore will touch, keyed by id. */
+function existingJournalExtras(
+  userId: string,
+  ids: readonly string[],
+): Map<string, { title: string | null; revision: string | null; critique: string | null }> {
+  const unique = [...new Set(ids)];
+  const kept = new Map<
+    string,
+    { title: string | null; revision: string | null; critique: string | null }
+  >();
+  for (let offset = 0; offset < unique.length; offset += 350) {
+    const chunk = unique.slice(offset, offset + 350);
+    const placeholders = chunk.map(() => '?').join(',');
+    const rows = db
+      .prepare(
+        `SELECT id, title, revision, critique FROM journal_entries
+         WHERE userId = ? AND id IN (${placeholders})`,
+      )
+      .all(userId, ...chunk) as Array<{
+      id: string;
+      title: string | null;
+      revision: string | null;
+      critique: string | null;
+    }>;
+    for (const row of rows) kept.set(row.id, row);
+  }
+  return kept;
 }
 
 function byteGrowthStats<T>(
@@ -670,6 +700,19 @@ app.post(
       if (row.title !== undefined && row.title !== null && typeof row.title !== 'string') {
         return c.json({ error: 'journalEntries.title must be a string or null' }, 400);
       }
+      if (row.revision !== undefined && row.revision !== null && typeof row.revision !== 'string') {
+        return c.json({ error: 'journalEntries.revision must be a string or null' }, 400);
+      }
+      if (row.critique !== undefined && row.critique !== null) {
+        if (typeof row.critique !== 'string') {
+          return c.json({ error: 'journalEntries.critique must be JSON text or null' }, 400);
+        }
+        try {
+          JSON.parse(row.critique);
+        } catch {
+          return c.json({ error: 'journalEntries.critique must be valid JSON text' }, 400);
+        }
+      }
       if (row.status !== 'draft' && row.status !== 'submitted') {
         return c.json({ error: "journalEntries.status must be 'draft' or 'submitted'" }, 400);
       }
@@ -932,11 +975,25 @@ app.post(
     }
     const finalCloze = new Map<string, RestoreRow>();
     for (const row of data.clozeSentences ?? []) finalCloze.set(row.id as string, row);
+    // A backup made before #616 has no title, revision or critique. An absent
+    // key keeps the value the row already has. A key that is present, null
+    // included, is the backup's statement of the row and wins. Titles follow
+    // the editor's rule (trimmed, at most 120 units), so the row saves again.
+    const journalKept = existingJournalExtras(
+      userId,
+      (data.journalEntries ?? []).map((row) => row.id as string),
+    );
     const finalJournal = new Map<string, RestoreRow>();
     for (const row of data.journalEntries ?? []) {
+      const kept = journalKept.get(row.id as string);
+      const pick = (key: 'title' | 'revision' | 'critique') =>
+        key in row ? (row[key] ?? null) : (kept?.[key] ?? null);
+      const title = pick('title');
       finalJournal.set(row.id as string, {
         ...row,
-        title: row.title ?? null,
+        title: typeof title === 'string' ? normalizeTitle(title) : null,
+        revision: pick('revision'),
+        critique: pick('critique'),
         correctedBody: row.correctedBody ?? null,
         corrections: row.corrections ?? null,
       });
@@ -1067,9 +1124,12 @@ app.post(
     );
     const journalBefore = existingBytesById(
       'journal_entries',
-      `length(CAST(body AS BLOB)) +
+      `length(CAST(COALESCE(title, '') AS BLOB)) +
+       length(CAST(body AS BLOB)) +
        length(CAST(COALESCE(correctedBody, '') AS BLOB)) +
-       length(CAST(COALESCE(corrections, '') AS BLOB))`,
+       length(CAST(COALESCE(corrections, '') AS BLOB)) +
+       length(CAST(COALESCE(revision, '') AS BLOB)) +
+       length(CAST(COALESCE(critique, '') AS BLOB))`,
       userId,
       [...finalJournal.keys()],
     );
@@ -1431,14 +1491,16 @@ app.post(
         for (const entry of data.journalEntries) {
           const now = new Date().toISOString();
           const wordCount = countTypedWords(entry.body, packFor(entry.language));
+          // finalJournal holds the merged title, revision and critique (see above).
+          const merged = finalJournal.get(entry.id as string) ?? entry;
           stmt.run(
             entry.id,
-            entry.title ?? null,
+            merged.title ?? null,
             entry.body,
             entry.correctedBody ?? null,
             entry.corrections ?? null,
-            entry.revision ?? null,
-            entry.critique ?? null,
+            merged.revision ?? null,
+            merged.critique ?? null,
             entry.status,
             wordCount,
             entry.entryDate,

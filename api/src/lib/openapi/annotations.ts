@@ -1856,7 +1856,13 @@ const journalOps: Record<string, OperationDoc> = {
       schema: {
         type: 'object',
         properties: {
+          id: {
+            type: 'string',
+            description:
+              'Optional id that the client chose (8 to 64 letters, digits or hyphens). A second create with the same id returns the row that has it and changes nothing.',
+          },
           body: { type: 'string', description: 'The text of the entry.' },
+          title: { type: 'string', description: 'Optional title. The API trims it. Maximum 120.' },
           entryDate: ISO_DATE,
           language: { type: 'string' },
         },
@@ -1865,10 +1871,23 @@ const journalOps: Record<string, OperationDoc> = {
     },
     responses: {
       '200': {
-        description: 'The new entry.',
+        description:
+          'The new entry. When the id was already in use, `existing` holds the text of that row.',
         schema: {
           type: 'object',
-          properties: { id: { type: 'string' }, entryDate: ISO_DATE },
+          properties: {
+            id: { type: 'string' },
+            entryDate: ISO_DATE,
+            updatedAt: ISO_DATE_TIME,
+            existing: {
+              type: 'object',
+              properties: {
+                body: { type: 'string' },
+                title: { type: ['string', 'null'] },
+                status: { type: 'string', enum: ['draft', 'submitted'] },
+              },
+            },
+          },
         },
       },
     },
@@ -1893,16 +1912,44 @@ const journalOps: Record<string, OperationDoc> = {
         type: 'object',
         properties: {
           body: { type: 'string' },
+          title: { type: 'string', description: 'The API trims it. Maximum 120. Blank clears it.' },
           status: { type: 'string', enum: ['draft', 'submitted'] },
           revision: { type: 'string' },
+          baseUpdatedAt: {
+            type: 'string',
+            description:
+              'The `updatedAt` that the client last saw. When the row is newer, the API returns 409 and changes nothing.',
+          },
         },
       },
     },
     responses: {
-      '200': { description: 'The entry is updated.', schema: ref('Success') },
+      '200': {
+        description: 'The entry is updated.',
+        schema: {
+          type: 'object',
+          properties: {
+            success: { type: 'boolean' },
+            updatedAt: ISO_DATE_TIME,
+          },
+        },
+      },
       '400': {
-        description: 'The body is locked, or the revision is not allowed yet.',
+        description:
+          'The body is locked (submitted, or the entry has a correction), or the revision is not allowed yet.',
         schema: ref('Error'),
+      },
+      '409': {
+        description:
+          'The row changed after `baseUpdatedAt`. `entry` is the current row. Nothing changed.',
+        schema: {
+          type: 'object',
+          properties: {
+            error: { type: 'string' },
+            code: { type: 'string', enum: ['journal_conflict'] },
+            entry: ref('JournalEntry'),
+          },
+        },
       },
     },
   },
