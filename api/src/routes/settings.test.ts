@@ -263,3 +263,21 @@ describe('gloss language settings (#583)', () => {
     expect(await res.json()).not.toBeNull();
   });
 });
+
+// The availability gate (#585) is for the interface only, by the owner's
+// decision. The API accepts a hidden pack like any other registry code.
+describe('a hidden pack through the API (#585)', () => {
+  beforeEach(clear);
+  afterEach(clear);
+
+  test('targetLanguage accepts the hidden English pack and opts the account in', async () => {
+    expect((await putKey('targetLanguage', 'en')).status).toBe(200);
+    expect(storedValue('targetLanguage')).toBe(JSON.stringify('en'));
+    expect(storedValue('enabledLanguages')).toBe(JSON.stringify(['en']));
+  });
+
+  test('enabledLanguages accepts the hidden English pack', async () => {
+    expect((await putKey('enabledLanguages', ['af', 'en'])).status).toBe(200);
+    expect(storedValue('enabledLanguages')).toBe(JSON.stringify(['af', 'en']));
+  });
+});

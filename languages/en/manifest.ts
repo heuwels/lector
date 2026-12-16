@@ -94,6 +94,10 @@ export const en = {
   avoidWords: AVOID_WORDS,
   testPhrase: 'Hello, how are you?',
   pronunciation: { audio: ['google'] as const },
+  // Hidden until a gloss pair works (#585): English has no dictionary and no
+  // cloze bank yet, and every gloss and prompt would be English to English.
+  // LECTOR_PREVIEW_LANGUAGES=en makes it selectable on a test deployment.
+  availability: 'hidden' as const,
   script: {
     bcp47: 'en',
     direction: 'ltr' as const,

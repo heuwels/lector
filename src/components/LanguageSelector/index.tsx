@@ -75,7 +75,9 @@ export default function LanguageSelector({
     </span>
   ) : null;
 
-  // The active language is always listed, whatever the stored list says.
+  // The active language is always listed, whatever the stored list says. A
+  // hidden pack (#585) that the account already uses stays listed too. Only
+  // the add choices leave it out.
   const listed = normalizeEnabledLanguages([...enabledCodes, activeLang.code]);
   const addable = availableLanguages(listed);
 

@@ -7,6 +7,11 @@ import {
 } from './enabled';
 import { LANGUAGES } from './registry';
 
+// The live packs: every registry pack that does not declare 'hidden' (#585).
+const LIVE = Object.values(LANGUAGES)
+  .filter((lang) => lang.availability !== 'hidden')
+  .map((lang) => lang.code);
+
 // The opted-in language list (#442). One normalizer serves the picker, the
 // settings page and the API, so order and membership cannot drift between them.
 describe('normalizeEnabledLanguages', () => {
@@ -54,18 +59,42 @@ describe('withLanguageDisabled', () => {
 });
 
 describe('availableLanguages', () => {
-  it('returns every registry language that is not listed', () => {
-    const available = availableLanguages(['af']);
+  it('returns every live registry language that is not listed', () => {
+    const available = availableLanguages(['af'], []);
     expect(available).not.toContain('af');
-    expect(available).toHaveLength(Object.keys(LANGUAGES).length - 1);
-    expect(available).toEqual(Object.keys(LANGUAGES).filter((code) => code !== 'af'));
+    expect(available).toHaveLength(LIVE.length - 1);
+    expect(available).toEqual(LIVE.filter((code) => code !== 'af'));
   });
 
   it('returns nothing when every language is listed', () => {
-    expect(availableLanguages(Object.keys(LANGUAGES))).toEqual([]);
+    expect(availableLanguages(Object.keys(LANGUAGES), [])).toEqual([]);
   });
 
   it('ignores unknown stored codes', () => {
-    expect(availableLanguages(['xx'])).toEqual(Object.keys(LANGUAGES));
+    expect(availableLanguages(['xx'], [])).toEqual(LIVE);
+  });
+
+  it('never offers a hidden pack', () => {
+    expect(availableLanguages([], [])).not.toContain('en');
+  });
+
+  it('offers a hidden pack that the preview list names', () => {
+    expect(availableLanguages([], ['en'])).toContain('en');
+  });
+});
+
+// An account can hold a hidden pack: the API accepts it, and a preview
+// deployment can end. The app must keep working in it, with no fallback.
+describe('an account that already uses a hidden pack', () => {
+  it('keeps the hidden pack in the opted-in list', () => {
+    expect(normalizeEnabledLanguages(['af', 'en'])).toEqual(['af', 'en']);
+  });
+
+  it('does not offer the hidden pack again under add', () => {
+    expect(availableLanguages(['af', 'en'], [])).not.toContain('en');
+  });
+
+  it('removes the hidden pack like any other pack', () => {
+    expect(withLanguageDisabled(['af', 'en'], 'en')).toEqual(['af']);
   });
 });
