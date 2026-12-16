@@ -6304,6 +6304,7 @@
       "post": {
         "operationId": "postApiKnownWords",
         "summary": "Update word knowledge states in bulk",
+        "description": "Set `onlyNew` to true to write only the words that have no state or the state `new`. The route then keeps every other state. `count` gives the number of words it wrote, and `words` lists their folded keys.",
         "tags": [
           "Vocabulary"
         ],
@@ -6316,6 +6317,9 @@
                 "properties": {
                   "language": {
                     "type": "string"
+                  },
+                  "onlyNew": {
+                    "type": "boolean"
                   },
                   "updates": {
                     "type": "array",
@@ -6366,6 +6370,12 @@
                     },
                     "count": {
                       "type": "integer"
+                    },
+                    "words": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     }
                   }
                 }

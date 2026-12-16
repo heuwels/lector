@@ -68,7 +68,7 @@ If you do not want to run a server, use the hosted app at [app.lector.dev](https
 
 ## Features
 
-- **Reader.** Import a file or a stream. Each word has a state: new, learning, or known. Tap a word for a translation. The reader accepts:
+- **Reader.** Import a file or a stream. Each word has a state: new, learning, or known. Tap a word for a translation. After a read, mark all the remaining new words in the lesson as known in one step. The reader accepts:
 
   - an EPUB file
   - a Markdown file

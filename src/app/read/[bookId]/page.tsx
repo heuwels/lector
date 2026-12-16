@@ -8,6 +8,7 @@ import OnboardingCoach from '@/components/OnboardingCoach';
 import TranslationDrawer, { TranslationDrawerSlot } from '@/components/TranslationDrawer';
 import { Button } from '@/components/ui/button';
 import ListenAlong from '@/components/ListenAlong';
+import { newWordLabel } from '@/components/MarkRemainingKnown';
 import {
   type Lesson,
   type LessonSummary,
@@ -22,6 +23,7 @@ import {
   lessonAudioUrl,
   retryTranscription,
   getKnownWordsMap,
+  bulkUpdateWordStates,
   saveVocab,
   getVocabByText,
   updateVocabState,
@@ -58,6 +60,9 @@ import {
   updateOnboardingProgress,
   type OnboardingSnapshot,
 } from '@/lib/onboarding';
+
+// How long the Undo action of Mark remaining as known stays open, in ms.
+const MARK_REMAINING_UNDO_MS = 8000;
 
 export default function ReadPage({ params }: { params: Promise<{ bookId: string }> }) {
   const { bookId: lessonId } = use(params);
@@ -223,6 +228,107 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       };
     },
     [activeLang],
+  );
+
+  const setReaderMap = useCallback((map: Map<string, WordState>) => {
+    readerWordStatesRef.current = map;
+    setReaderWordStates(map);
+  }, []);
+
+  // Sets `words` to `state` in the reader map, but only where the map still
+  // holds `expected`. A newer choice by the learner wins.
+  const repaintWords = useCallback(
+    (words: string[], expected: WordState, state: (word: string) => WordState | undefined) => {
+      const map = new Map(readerWordStatesRef.current);
+      for (const word of words) {
+        if (map.get(word) !== expected) continue;
+        const next = state(word);
+        if (next === undefined) map.delete(word);
+        else map.set(word, next);
+      }
+      setReaderMap(map);
+    },
+    [setReaderMap],
+  );
+
+  // `words` are keys folded with the lesson pack. The control is enabled only
+  // when that pack is the active language. The write creates no vocab rows,
+  // because these words have no translation.
+  const markRemainingKnown = useCallback(
+    async (words: string[]) => {
+      if (words.length === 0) return;
+      const language = activeLang.code;
+      const previous = readerWordStatesRef.current;
+      const optimistic = new Map(previous);
+      for (const word of words) optimistic.set(word, 'known');
+      setReaderMap(optimistic);
+
+      let written: string[];
+      try {
+        written = await bulkUpdateWordStates(
+          words.map((word) => ({ word, state: 'known' as const })),
+          { onlyNew: true, language },
+        );
+      } catch (err) {
+        repaintWords(words, 'known', (word) => previous.get(word));
+        // apiFetch already shows the plan-limit upsell for a 429.
+        if ((err as { status?: unknown }).status !== 429) {
+          toast.error('Lector cannot save the known words. Check your connection and try again.');
+        }
+        return;
+      }
+
+      // The API kept a state that this map did not have yet, so load the true map.
+      if (written.length < words.length) {
+        try {
+          setReaderMap(await getKnownWordsMap());
+        } catch {
+          /* the next lesson load corrects the colours */
+        }
+      }
+      if (written.length === 0) return;
+
+      // The daily stat counts the words only when the undo window closes. The
+      // page owns that timer, so the count does not depend on toast callbacks.
+      let settled = false;
+      const commit = () => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        toast.dismiss(toastId);
+        void incrementDailyStat('wordsMarkedKnown', written.length);
+      };
+      const timer = window.setTimeout(commit, MARK_REMAINING_UNDO_MS);
+      const undo = async () => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        const reverted = written.filter(
+          (word) => readerWordStatesRef.current.get(word) === 'known',
+        );
+        repaintWords(reverted, 'known', () => 'new');
+        try {
+          await bulkUpdateWordStates(
+            reverted.map((word) => ({ word, state: 'new' as const })),
+            { language },
+          );
+        } catch (err) {
+          repaintWords(reverted, 'new', () => 'known');
+          settled = false;
+          commit();
+          if ((err as { status?: unknown }).status !== 429) {
+            toast.error('Lector cannot undo the change. Check your connection and try again.');
+          }
+        }
+      };
+
+      const toastId = toast.success(`Lector marked ${newWordLabel(written.length)} as known.`, {
+        duration: MARK_REMAINING_UNDO_MS,
+        action: { label: 'Undo', onClick: () => void undo() },
+        onDismiss: commit,
+      });
+    },
+    [activeLang.code, repaintWords, setReaderMap],
   );
 
   // Explicitly record a real reader open (not the background GET /lessons)
@@ -1285,6 +1391,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
             wordPanelOpen={wordPanel.isOpen}
             onWordClick={handleWordClick}
             onExit={() => setListenMode(false)}
+            onMarkRemainingKnown={markRemainingKnown}
           />
         ) : (
           <MarkdownReader
@@ -1297,6 +1404,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
             knownWordsMap={readerWordStates}
             prevLesson={prevLesson}
             nextLesson={nextLesson}
+            onMarkRemainingKnown={markRemainingKnown}
             headerAction={
               segments.length > 0 ? (
                 <button
