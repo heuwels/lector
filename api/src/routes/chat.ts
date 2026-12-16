@@ -3,7 +3,7 @@ import { db, ChatMessageRow } from '../db';
 import { getProvider } from '../lib/llm';
 import { getCurrentUserId } from '../lib/user';
 import { resolveLanguage } from '../lib/active-language';
-import { getActiveGlossLanguageInfo, glossLanguageArticle } from '../lib/gloss-language';
+import { glossLanguageArticle, resolveGlossLanguage } from '../lib/gloss-language';
 import { getLanguageConfig } from '../lib/languages';
 import { entitlements, planLimitResponse, type UsageReservation } from '../lib/entitlements';
 import { randomUUID } from 'crypto';
@@ -84,7 +84,7 @@ app.post('/', async (c) => {
 
     const lang = resolveLanguage(language, userId);
     const langName = getLanguageConfig(lang).name;
-    const glossLangName = getActiveGlossLanguageInfo(userId).name;
+    const glossLangName = resolveGlossLanguage(userId, lang).name;
     const SYSTEM_PROMPT = getSystemPrompt(langName, glossLangName);
 
     const now = new Date().toISOString();

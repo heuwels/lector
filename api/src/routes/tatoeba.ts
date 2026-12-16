@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import https from 'node:https';
 import { LANGUAGES } from '../lib/languages';
 import { resolveLanguage } from '../lib/active-language';
-import { getActiveGlossLanguageInfo } from '../lib/gloss-language';
+import { resolveGlossLanguage } from '../lib/gloss-language';
 import { getCurrentUserId } from '../lib/user';
 
 export interface TatoebaApiSentence {
@@ -68,7 +68,7 @@ export function makeTatoebaRoutes(
     const query = c.req.query('query');
     const userId = getCurrentUserId(c);
     const lang = resolveLanguage(c.req.query('language'), userId);
-    const glossTatoeba = getActiveGlossLanguageInfo(userId).tatoebaCode;
+    const glossTatoeba = resolveGlossLanguage(userId, lang).tatoebaCode;
 
     const params = new URLSearchParams({
       from: LANGUAGES[lang].tatoebaCode,

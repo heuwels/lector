@@ -3,6 +3,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { getCurrentUserId } from '../lib/user';
 import { db } from '../db';
 import { resolveLanguage } from '../lib/active-language';
+import { glossCachesUsable, resolveGlossLanguage } from '../lib/gloss-language';
 import { getTodayDate } from '../lib/dates';
 import { recordStudySessionPing } from '../lib/study-session';
 import {
@@ -51,6 +52,9 @@ export function makeDictionaryRoutes(
 
       const userId = resolveUser(c);
       const lang = resolveLanguage(c.req.query('language'), userId);
+      // The built-in dictionary and the accepted-translation cache both hold English meanings.
+      // A miss sends the client to the AI translation, which writes in the gloss language.
+      if (!glossCachesUsable(resolveGlossLanguage(userId, lang))) return c.json({ entry: null });
       const entry = lookupWord(userId, word.trim(), lang);
       if (entry) recordDictionaryLookup(userId, lang);
 
@@ -89,6 +93,10 @@ export function makeDictionaryRoutes(
         if (!validated.ok) return c.json({ error: validated.error }, 400);
 
         const identity = acceptedCacheIdentity(validated.value);
+        // The cache key has no gloss language, so a meaning in another language must not enter it.
+        if (!glossCachesUsable(resolveGlossLanguage(userId, language))) {
+          return c.json({ word: identity.word, cached: false });
+        }
         const previousBytes = storedAcceptedCacheContentBytes(
           userId,
           identity.word,

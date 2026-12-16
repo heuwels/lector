@@ -88,11 +88,18 @@ function setActiveLanguage(code: string) {
   );
 }
 
+const PREVIEW_ENV = 'LECTOR_PREVIEW_GLOSS_LANGUAGES';
+const savedPreview = process.env[PREVIEW_ENV];
+
 function reset() {
   restoreEngine?.();
   restoreEngine = null;
   db.prepare('DELETE FROM chat_messages').run();
-  db.prepare("DELETE FROM settings WHERE key IN ('targetLanguage', 'glossLanguage')").run();
+  db.prepare(
+    "DELETE FROM settings WHERE key IN ('targetLanguage', 'glossLanguage', 'glossLanguageOverrides')",
+  ).run();
+  if (savedPreview === undefined) delete process.env[PREVIEW_ENV];
+  else process.env[PREVIEW_ENV] = savedPreview;
   captured.messages = undefined;
 }
 
@@ -262,6 +269,7 @@ describe('chat route — per-language scoping', () => {
   });
 
   test('POST threads account glossLanguage into the system prompt', async () => {
+    process.env[PREVIEW_ENV] = 'es';
     db.prepare('INSERT OR REPLACE INTO settings (userId, key, value) VALUES (?, ?, ?)').run(
       'local',
       'glossLanguage',
@@ -279,5 +287,25 @@ describe('chat route — per-language scoping', () => {
     expect(systemPrompt).toContain('a Spanish speaker learn German');
     expect(systemPrompt).toContain('Reply in Spanish');
     expect(systemPrompt).not.toContain('English');
+  });
+
+  test('POST uses the override of each study language', async () => {
+    process.env[PREVIEW_ENV] = 'es';
+    db.prepare('INSERT OR REPLACE INTO settings (userId, key, value) VALUES (?, ?, ?)').run(
+      'local',
+      'glossLanguageOverrides',
+      JSON.stringify({ de: 'es', grc: 'en' }),
+    );
+    const post = (language: string) =>
+      app.request('/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: 'Why?', language }),
+      });
+
+    expect((await post('de')).status).toBe(200);
+    expect(captured.messages?.[0]?.content).toContain('helping a Spanish speaker learn German');
+    expect((await post('grc')).status).toBe(200);
+    expect(captured.messages?.[0]?.content).toContain('helping an English speaker learn');
   });
 });

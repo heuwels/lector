@@ -3,9 +3,9 @@ import { describe, expect, test } from 'bun:test';
 import { buildExplainPrompt } from './explain';
 
 describe('buildExplainPrompt — gloss language', () => {
-  test('defaults to English', () => {
+  test('adds no language line for the English default', () => {
     const prompt = buildExplainPrompt('German', 'Der Hund schläft.', 'The dog sleeps.', 'Hund');
-    expect(prompt).toContain('Write your explanation in English.');
+    expect(prompt).not.toContain('Write your explanation in');
   });
 
   test('requests the configured gloss language', () => {

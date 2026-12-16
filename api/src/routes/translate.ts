@@ -10,7 +10,7 @@ import {
 } from '../lib/llm';
 import { getSpelreelsContext } from '../lib/spelreels';
 import { resolveLanguage } from '../lib/active-language';
-import { getActiveGlossLanguageInfo } from '../lib/gloss-language';
+import { resolveGlossLanguage } from '../lib/gloss-language';
 import { getCurrentUserId } from '../lib/user';
 import { getLanguageConfig } from '../lib/languages';
 import {
@@ -257,7 +257,7 @@ export function makeTranslateRoutes({
 
     const lang = resolveLanguage(parsed.value.language, userId);
     const langName = getLanguageConfig(lang).name;
-    const glossLangName = getActiveGlossLanguageInfo(userId).name;
+    const glossLangName = resolveGlossLanguage(userId, lang).name;
     const prompt = buildGlossPrompt(
       langName,
       parsed.value.word,
@@ -308,7 +308,7 @@ export function makeTranslateRoutes({
     const userId = getCurrentUserId(c);
     const lang = resolveLanguage(parsed.value.language, userId);
     const langName = getLanguageConfig(lang).name;
-    const glossLangName = getActiveGlossLanguageInfo(userId).name;
+    const glossLangName = resolveGlossLanguage(userId, lang).name;
     const reservation = reserve(c, engine, userId, 'llmRequestsPerMonth');
     if (reservation instanceof Response) return reservation;
 
@@ -352,7 +352,7 @@ export function makeTranslateRoutes({
     const lang = resolveLanguage(language, userId);
     const langConfig = getLanguageConfig(lang);
     const langName = langConfig.name;
-    const glossLangName = getActiveGlossLanguageInfo(userId).name;
+    const glossLangName = resolveGlossLanguage(userId, lang).name;
     recordStudySessionPing(userId, lang);
 
     const metric: MeteredMetric = managedFree

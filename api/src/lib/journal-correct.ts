@@ -1,6 +1,6 @@
 import { completeJson, getProvider, type ProviderAccessOptions } from './llm';
 import { resolveLanguage } from './active-language';
-import { getActiveGlossLanguageInfo, glossLanguageArticle } from './gloss-language';
+import { glossLanguageArticle, resolveGlossLanguage } from './gloss-language';
 import { getLanguageConfig } from './languages';
 
 export function buildJournalCorrectPrompt(
@@ -36,18 +36,20 @@ export async function correctJournalText(
   language: string | undefined,
   access: ProviderAccessOptions,
 ): Promise<Record<string, unknown>> {
-  const lang = resolveLanguage(language, userId);
-  const langName = getLanguageConfig(lang).name;
-  const glossLangName = getActiveGlossLanguageInfo(userId).name;
-
   const provider = getProvider(userId, access);
   return completeJson<Record<string, unknown>>(provider, {
-    messages: [
-      {
-        role: 'user',
-        content: buildJournalCorrectPrompt(langName, body, glossLangName),
-      },
-    ],
+    messages: [{ role: 'user', content: journalCorrectPromptFor(userId, body, language) }],
     maxTokens: 2048,
   });
+}
+
+/** The tutor prompt for `body`, in the gloss language of its study language. */
+export function journalCorrectPromptFor(
+  userId: string,
+  body: string,
+  language: string | undefined,
+): string {
+  const lang = resolveLanguage(language, userId);
+  const langName = getLanguageConfig(lang).name;
+  return buildJournalCorrectPrompt(langName, body, resolveGlossLanguage(userId, lang).name);
 }

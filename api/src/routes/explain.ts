@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { getProvider } from '../lib/llm';
 import { resolveLanguage } from '../lib/active-language';
-import { getActiveGlossLanguageInfo } from '../lib/gloss-language';
+import { resolveGlossLanguage } from '../lib/gloss-language';
 import { getCurrentUserId } from '../lib/user';
 import { getLanguageConfig } from '../lib/languages';
 import { entitlements, planLimitResponse, type UsageReservation } from '../lib/entitlements';
@@ -15,11 +15,25 @@ export function buildExplainPrompt(
   clozeWord: string,
   glossLangName = 'English',
 ): string {
-  return `Break down this ${langName} sentence for a language learner. Explain each word, its role in the sentence, and any grammar points. Keep it concise but educational. Focus especially on the word "${clozeWord}" since that's the word being studied. Write your explanation in ${glossLangName}.
+  return `Break down this ${langName} sentence for a language learner. Explain each word, its role in the sentence, and any grammar points. Keep it concise but educational. Focus especially on the word "${clozeWord}" since that's the word being studied.${glossLangName === 'English' ? '' : ` Write your explanation in ${glossLangName}.`}
 
 Sentence: "${sentence}"
 Translation: "${translation}"
 Study word: "${clozeWord}"`;
+}
+
+/** The breakdown prompt, in the gloss language of the study language. */
+export function explainPromptFor(
+  userId: string,
+  language: string | undefined,
+  sentence: string,
+  translation: string,
+  clozeWord: string,
+): string {
+  const lang = resolveLanguage(language, userId);
+  const langName = getLanguageConfig(lang).name;
+  const glossLangName = resolveGlossLanguage(userId, lang).name;
+  return buildExplainPrompt(langName, sentence, translation, clozeWord, glossLangName);
 }
 
 // POST /api/explain
@@ -39,16 +53,12 @@ app.post('/', async (c) => {
     if (!llmVerdict.allowed) return planLimitResponse(c, llmVerdict);
     reservation = llmVerdict.reservation;
 
-    const lang = resolveLanguage(language, userId);
-    const langName = getLanguageConfig(lang).name;
-    const glossLangName = getActiveGlossLanguageInfo(userId).name;
-
     const provider = getProvider(userId, { byok: reservation.byok });
     const text = await provider.complete({
       messages: [
         {
           role: 'user',
-          content: buildExplainPrompt(langName, sentence, translation, clozeWord, glossLangName),
+          content: explainPromptFor(userId, language, sentence, translation, clozeWord),
         },
       ],
       maxTokens: 1024,

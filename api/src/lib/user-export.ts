@@ -38,6 +38,7 @@ const NON_PORTABLE_TEXT_CONTROLS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g;
 const PORTABLE_SETTING_KEYS = [
   'enabledLanguages',
   'glossLanguage',
+  'glossLanguageOverrides',
   'targetLanguage',
   'timezone',
 ] as const;
