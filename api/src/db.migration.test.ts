@@ -3,7 +3,11 @@ import { describe, test, expect, beforeEach } from 'bun:test';
 import { Database } from 'bun:sqlite';
 import path from 'path';
 import fs from 'fs';
-import { migrateAcceptedCacheUserKey, migrateCompositeTenantKeys } from './db';
+import {
+  migrateAcceptedCacheUserKey,
+  migrateCompositeTenantKeys,
+  migrateJournalColumns,
+} from './db';
 
 // #279 — the composite (userId, id) rebuild, exercised against a synthetic
 // PRE-migration database (not the singleton `db`, which is already migrated).
@@ -136,14 +140,12 @@ function createOldSchema(db: Database) {
     );
     CREATE INDEX idx_chat_messages_createdAt ON chat_messages(createdAt);
 
+    -- The shape before #616: no title, revision or critique.
     CREATE TABLE journal_entries (
       id TEXT PRIMARY KEY,
-      title TEXT,
       body TEXT NOT NULL DEFAULT '',
       correctedBody TEXT,
       corrections TEXT,
-      revision TEXT,
-      critique TEXT,
       status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'submitted')),
       wordCount INTEGER DEFAULT 0,
       entryDate TEXT NOT NULL,
@@ -233,6 +235,12 @@ describe('migrateCompositeTenantKeys (#279)', () => {
     migrateCompositeTenantKeys(db);
     const after = dumpAll(db);
 
+    // The rebuild adds the #616 journal columns as NULL and changes nothing else.
+    after.journal_entries = (after.journal_entries as Record<string, unknown>[]).map((row) => {
+      const { title, revision, critique, ...rest } = row;
+      expect([title, revision, critique]).toEqual([null, null, null]);
+      return rest;
+    });
     expect(after).toEqual(before);
     // Spot-check the fullest row end-to-end anyway (belt and braces).
     const v1 = db.prepare("SELECT * FROM vocab WHERE id = 'v1'").get() as Record<string, unknown>;
@@ -495,5 +503,46 @@ describe('migrateAcceptedCacheUserKey', () => {
     const before = cacheDb.prepare('SELECT * FROM cached_entries ORDER BY userId').all();
     migrateAcceptedCacheUserKey(cacheDb);
     expect(cacheDb.prepare('SELECT * FROM cached_entries ORDER BY userId').all()).toEqual(before);
+  });
+});
+
+describe('migrateJournalColumns (#616)', () => {
+  const journalCols = () =>
+    (db.prepare('PRAGMA table_info(journal_entries)').all() as { name: string }[]).map(
+      (c) => c.name,
+    );
+  const journalRows = () =>
+    db.prepare('SELECT id, body, correctedBody, corrections, status FROM journal_entries').all();
+
+  test('adds title, revision and critique to a pre-#616 table and keeps every row', () => {
+    expect(journalCols()).not.toContain('title');
+    const before = journalRows();
+    expect(before.length).toBeGreaterThan(0);
+
+    migrateJournalColumns(db);
+
+    expect(journalCols()).toEqual(expect.arrayContaining(['title', 'revision', 'critique']));
+    expect(journalRows()).toEqual(before);
+    const extras = db.prepare('SELECT title, revision, critique FROM journal_entries').all();
+    for (const row of extras) expect(row).toEqual({ title: null, revision: null, critique: null });
+  });
+
+  test('finishes the set after a crash between two ALTERs, and a rerun is a no-op', () => {
+    db.exec('ALTER TABLE journal_entries ADD COLUMN revision TEXT');
+    migrateJournalColumns(db);
+    const once = journalCols();
+    migrateJournalColumns(db);
+    expect(journalCols()).toEqual(once);
+    expect(once.filter((c) => ['title', 'revision', 'critique'].includes(c)).sort()).toEqual([
+      'critique',
+      'revision',
+      'title',
+    ]);
+  });
+
+  test('a database with no journal table is left alone', () => {
+    db.exec('DROP TABLE journal_entries');
+    expect(() => migrateJournalColumns(db)).not.toThrow();
+    expect(journalCols()).toEqual([]);
   });
 });

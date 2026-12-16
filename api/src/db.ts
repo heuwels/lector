@@ -516,18 +516,7 @@ function getDb(): Database {
     _db.exec("ALTER TABLE chat_messages ADD COLUMN language TEXT NOT NULL DEFAULT 'af'");
   }
 
-  // Revision text and the LLM critique live on the same row as the entry (#556).
-  const journalCols = _db.prepare('PRAGMA table_info(journal_entries)').all() as { name: string }[];
-  if (journalCols.length > 0 && !journalCols.some((c) => c.name === 'revision')) {
-    _db.exec('ALTER TABLE journal_entries ADD COLUMN revision TEXT');
-  }
-  if (journalCols.length > 0 && !journalCols.some((c) => c.name === 'critique')) {
-    _db.exec('ALTER TABLE journal_entries ADD COLUMN critique TEXT');
-  }
-  // Optional learner-written title. The UI falls back to the first line of the body.
-  if (journalCols.length > 0 && !journalCols.some((c) => c.name === 'title')) {
-    _db.exec('ALTER TABLE journal_entries ADD COLUMN title TEXT');
-  }
+  migrateJournalColumns(_db);
 
   // Drop the legacy UNIQUE constraint on journal_entries.entryDate (multiple
   // entries per day are allowed). Mirrors src/lib/server/database.ts.
@@ -1018,7 +1007,25 @@ function migrateAddUserIdColumn(database: Database) {
  * Same discipline as the other rebuilds: guarded on the current PK shape,
  * transactional per table, idempotent. Exported for the migration tests.
  */
+/**
+ * Revision text and the LLM critique (#556) and the optional learner title
+ * (#616) live on the entry row. Plain nullable ADD COLUMNs, each guarded, so a
+ * restart after a crash between two of them finishes the set. Exported for
+ * the migration tests; migrateCompositeTenantKeys also calls it, because its
+ * journal rebuild copies these columns by name.
+ */
+export function migrateJournalColumns(database: Database) {
+  const cols = database.prepare('PRAGMA table_info(journal_entries)').all() as { name: string }[];
+  if (cols.length === 0) return;
+  for (const column of ['revision', 'critique', 'title']) {
+    if (!cols.some((c) => c.name === column)) {
+      database.exec(`ALTER TABLE journal_entries ADD COLUMN ${column} TEXT`);
+    }
+  }
+}
+
 export function migrateCompositeTenantKeys(database: Database) {
+  migrateJournalColumns(database);
   const REBUILDS: { table: string; createSql: string; columns: string[]; indexSql: string[] }[] = [
     {
       table: 'collection_groups',
