@@ -14,6 +14,7 @@ export const de = {
   ttsCode: 'de-DE',
   ttsVoice: 'de-DE-Standard-A',
   tatoebaCode: 'deu',
+  canGloss: true,
   fallbackTts: ['de', 'de-DE'],
   avoidWords: AVOID_WORDS,
   testPhrase: 'Hallo, wie geht es Ihnen?',

@@ -132,6 +132,7 @@ export const nb = {
   // af/de/es/cs/sv use. nb-NO has Standard A–F.
   ttsVoice: 'nb-NO-Standard-A',
   tatoebaCode: 'nob',
+  canGloss: true,
   fallbackTts: ['nb', 'nb-NO', 'no', 'no-NO'],
   avoidWords: AVOID_WORDS,
   testPhrase: 'Hei! Hvordan har du det?',

@@ -216,6 +216,7 @@ export const it = {
   // female Standard voice to match the other language packs' default.
   ttsVoice: 'it-IT-Standard-E',
   tatoebaCode: 'ita',
+  canGloss: true,
   fallbackTts: ['it', 'it-IT', 'it-CH'],
   avoidWords: AVOID_WORDS,
   testPhrase: 'Ciao! Come stai?',

@@ -177,6 +177,7 @@ export const he = {
   ttsCode: 'he-IL',
   ttsVoice: 'he-IL-Standard-A',
   tatoebaCode: 'heb',
+  canGloss: true,
   // Older browsers expose Hebrew voices under the retired `iw` tag.
   fallbackTts: ['he', 'iw-IL', 'iw'],
   avoidWords: AVOID_WORDS,

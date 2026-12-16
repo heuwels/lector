@@ -419,6 +419,12 @@
     summary: "An AI assistant calls /api/mcp with a token. It reads known words and saves lessons.",
     steps: ["file:connect-assistant", "route:mcp-post", "file:mcp-tools", "table:knownWords", "table:lessons"],
   });
+  N("flow:gloss-language", "flow", "Gloss language", {
+    domain: "settings",
+    md: "settings.md#gloss-language",
+    summary: "One resolver selects the language of meanings for each study language. An environment variable on the server sets the languages beside English.",
+    steps: ["file:gloss-language-settings", "route:settings-gloss-get", "fn:resolveGlossLanguage", "fn:setSetting", "table:settings"],
+  });
   N("flow:delete-account", "flow", "Delete account", {
     domain: "settings",
     md: "settings.md#delete-account",
@@ -542,6 +548,8 @@
   N("file:api-tokens", "file", "APITokens", { path: "src/app/settings/components/APITokens/index.tsx", domain: "settings" });
   N("file:connect-assistant", "file", "ConnectAssistant", { path: "src/app/settings/components/APITokens/components/ConnectAssistant/index.tsx", domain: "settings" });
   N("file:mcp-tools", "file", "mcp/tools.ts", { path: "api/src/lib/mcp/tools.ts", domain: "settings" });
+  N("file:gloss-language-settings", "file", "GlossLanguageSettings", { path: "src/app/settings/components/GlossLanguageSettings/index.tsx", domain: "settings" });
+  N("file:gloss-language", "file", "gloss-language.ts", { path: "api/src/lib/gloss-language.ts", domain: "settings" });
   N("file:delete-account", "file", "DeleteAccount", { path: "src/app/settings/components/DeleteAccount/index.tsx", domain: "settings" });
   N("file:data-management", "file", "DataManagement", { path: "src/app/settings/components/DataManagement/index.tsx", domain: "data" });
   N("file:cloud-plan-settings", "file", "CloudPlanSettings", { path: "src/app/settings/components/CloudPlanSettings.tsx", domain: "billing" });
@@ -669,6 +677,7 @@
   N("fn:createJournalEntry", "fn", "createJournalEntry", { path: "src/lib/data-layer.ts" });
   N("fn:updateJournalDraft", "fn", "updateJournalDraft", { path: "src/lib/data-layer.ts" });
   N("fn:submitJournalForCorrection", "fn", "submitJournalForCorrection", { path: "src/lib/data-layer.ts" });
+  N("fn:resolveGlossLanguage", "fn", "resolveGlossLanguage", { path: "api/src/lib/gloss-language.ts" });
   N("fn:correctJournalText", "fn", "correctJournalText", { path: "api/src/lib/journal-correct.ts" });
   N("fn:getProvider", "fn", "getProvider", { path: "api/src/lib/llm/index.ts" });
   N("fn:completeJson", "fn", "completeJson", { path: "api/src/lib/llm/complete-json.ts" });
@@ -761,6 +770,7 @@
   N("route:auth-handler", "route", "/api/auth/*", { path: "api/src/index.ts" });
   N("route:settings-get", "route", "GET /api/settings/:key", { path: "api/src/routes/settings.ts" });
   N("route:settings-put", "route", "PUT /api/settings/:key", { path: "api/src/routes/settings.ts" });
+  N("route:settings-gloss-get", "route", "GET /api/settings/gloss-languages", { path: "api/src/routes/settings.ts" });
   N("route:tokens-post", "route", "POST /api/tokens", { path: "api/src/routes/tokens.ts" });
   N("route:tokens-list", "route", "GET /api/tokens", { path: "api/src/routes/tokens.ts" });
   N("route:byok-put", "route", "PUT /api/byok", { path: "api/src/routes/byok.ts" });
@@ -887,7 +897,7 @@
   domainFlows("onboarding", ["flow:language-setup", "flow:add-language"]);
   domainFlows("stats", ["flow:daily-stats", "flow:fluency-radar"]);
   domainFlows("auth", ["flow:sign-in", "flow:sign-up", "flow:lifecycle-email", "flow:session-gate"]);
-  domainFlows("settings", ["flow:save-settings", "flow:configure-llm", "flow:api-tokens", "flow:mcp-assistant", "flow:delete-account"]);
+  domainFlows("settings", ["flow:save-settings", "flow:configure-llm", "flow:gloss-language", "flow:api-tokens", "flow:mcp-assistant", "flow:delete-account"]);
   domainFlows("data", ["flow:export-data", "flow:restore-data"]);
   domainFlows("billing", ["flow:subscribe", "flow:entitlements", "flow:plan-change"]);
   domainFlows("admin", ["flow:admin-list", "flow:admin-support", "flow:impersonate"]);
@@ -1348,6 +1358,22 @@
   edge("route:settings-put", "table:settings", "writes");
   edge("route:settings-get", "file:route-settings", "in");
   edge("route:settings-get", "table:settings", "reads");
+  edge("flow:gloss-language", "file:gloss-language-settings", "starts");
+  edge("file:languages-settings", "file:gloss-language-settings", "opens");
+  edge("file:gloss-language-settings", "route:settings-gloss-get", "http");
+  edge("file:gloss-language-settings", "fn:setSetting", "calls");
+  edge("route:settings-gloss-get", "file:route-settings", "in");
+  edge("route:settings-gloss-get", "fn:resolveGlossLanguage", "calls");
+  edge("fn:resolveGlossLanguage", "file:gloss-language", "in");
+  edge("fn:resolveGlossLanguage", "table:settings", "reads");
+  edge("route:dict-lookup", "fn:resolveGlossLanguage", "calls");
+  edge("route:dict-cache", "fn:resolveGlossLanguage", "calls");
+  edge("route:translate-gloss", "fn:resolveGlossLanguage", "calls");
+  edge("route:translate-enrich", "fn:resolveGlossLanguage", "calls");
+  edge("route:translate-post", "fn:resolveGlossLanguage", "calls");
+  edge("route:chat-post", "fn:resolveGlossLanguage", "calls");
+  edge("route:explain-post", "fn:resolveGlossLanguage", "calls");
+  edge("fn:correctJournalText", "fn:resolveGlossLanguage", "calls");
   edge("flow:configure-llm", "file:llm-settings", "starts");
   edge("file:settings-page", "file:llm-settings", "opens");
   edge("file:settings-page", "file:byok-settings", "opens");

@@ -149,6 +149,7 @@ export const ar = {
   ttsCode: 'ar-XA',
   ttsVoice: 'ar-XA-Standard-A',
   tatoebaCode: 'ara',
+  canGloss: true,
   fallbackTts: ['ar-SA', 'ar-EG', 'ar'],
   avoidWords: AVOID_WORDS,
   testPhrase: 'مرحبا! كيف حالك؟',

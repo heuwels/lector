@@ -216,6 +216,7 @@ export const uk = {
   // use. Verified against the live voices API 2026-08-07.
   ttsVoice: 'uk-UA-Standard-B',
   tatoebaCode: 'ukr',
+  canGloss: true,
   fallbackTts: ['uk', 'uk-UA'],
   avoidWords: AVOID_WORDS,
   testPhrase: 'Привіт! Як справи?',

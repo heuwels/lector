@@ -212,3 +212,13 @@ describe('registry pronunciation conformance', () => {
     expect(eo.ttsVoice).toBeUndefined();
   });
 });
+
+describe('gloss capability (#583)', () => {
+  it('only the classical and constructed packs cannot gloss', () => {
+    const cannot = getAllLanguages()
+      .filter((lang) => !lang.canGloss)
+      .map((lang) => lang.code)
+      .sort();
+    expect(cannot).toEqual(['eo', 'grc', 'hbo', 'la']);
+  });
+});

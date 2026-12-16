@@ -35,6 +35,7 @@ export const nl = {
   // live voices API 2026-07-08 (nl-NL Standard voices: F female, G male).
   ttsVoice: 'nl-NL-Standard-F',
   tatoebaCode: 'nld',
+  canGloss: true,
   fallbackTts: ['nl', 'nl-NL', 'nl-BE'],
   avoidWords: AVOID_WORDS,
   testPhrase: 'Hallo, hoe gaat het met je?',

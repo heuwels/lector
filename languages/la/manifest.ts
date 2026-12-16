@@ -134,6 +134,7 @@ export const la = {
   code: 'la' as const,
   flag: '\u{1F3DB}\u{FE0F}',
   tatoebaCode: 'lat',
+  canGloss: false,
   avoidWords: AVOID_WORDS,
   testPhrase: 'Gallia est omnis divisa in partes tres',
   // Classical vs ecclesiastical pronunciation is disputed. Synthesized
