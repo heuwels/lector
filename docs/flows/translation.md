@@ -1,6 +1,6 @@
 # Translation domain
 
-This domain looks up a word or phrase and shows the drawer. The tap starts in the Reader. Save of the gloss is the Vocabulary domain.
+This domain looks up a word or phrase and shows the result in the popup or in the drawer. The tap starts in the Reader. Save of the gloss is the Vocabulary domain.
 
 The large language model (LLM) path uses a plan meter. A dictionary hit does not.
 
@@ -8,7 +8,7 @@ The large language model (LLM) path uses a plan meter. A dictionary hit does not
 
 **App domain:** Translation
 
-The user taps a word in the reader, a transcript, Listen-along, or a cloze card. The drawer opens at once and shows a load state.
+The user taps a word in the reader, a transcript, Listen-along, or a cloze card. The popup or the drawer opens at once and shows a load state. See [Popup and drawer](#popup-and-drawer).
 
 ### Path
 
@@ -35,6 +35,32 @@ flowchart TD
   postGloss --> stream[provider.stream task word-gloss]
   stream --> drawer
 ```
+
+### Popup and drawer
+
+`TranslationDrawer` shows a lookup in one of three forms. The width of the screen and the Word lookup setting select the form.
+
+| Width | Word lookup setting | Form |
+| --- | --- | --- |
+| 1536px and wider (`2xl`) | Any | Drawer, fixed at the side of the reader |
+| 1024px to 1535px (`lg`, `xl`) | Any | Drawer, slides in from the right |
+| Below 1024px | Popup (default) | Popup next to the word |
+| Below 1024px | Drawer | Drawer, slides in from the right |
+
+The popup shows the word, the IPA, the lemma link, the first sense, the levels 1 to 4, Known, and Ignore. The All details control opens the drawer for the same word. Below 640px, the drawer fills the screen. The drawer stays open for that lookup. The next tap opens the popup again.
+
+The popup needs the position of the word. `wordAnchor` in `src/components/MarkdownReader/utils.ts` keeps the word element with its position. Practice sends no anchor, so Practice always shows the drawer. A phrase with no word element also shows the drawer.
+
+The popup follows its word on a scroll, a resize, or a rotation. It closes in these conditions:
+
+- The word goes out of the visible part of the reader.
+- The user taps outside the popup, and the tap is not on a word. A tap on a word moves the popup to that word.
+- The user presses Escape.
+- The user sets a level, Known, or Ignore. The popup closes 180 ms later, so the new colour shows first.
+
+Keys 1 to 4, K, and X also close the drawer. An action closes only the lookup that started it. `closeLookup` compares the `translationRequestId` of the action with the current one. A word that the user taps during the delay stays open.
+
+The Word lookup setting is in browser storage, key `lector-word-panel-style`. It applies to one device. See [Word lookup](settings.md#word-lookup).
 
 ### Lookup order on the server
 
@@ -70,6 +96,9 @@ The build writes a pair pack with `--lang en --gloss es`. The release does not p
 | Word tap | `src/components/WordCell/index.tsx` | `onActivate` |
 | Sentence | `src/components/MarkdownReader/ReaderArticle.tsx` | `findSentence` |
 | Drawer | `src/components/TranslationDrawer/index.tsx` | `TranslationDrawer` |
+| Popup position | `src/components/TranslationDrawer/popup-position.ts` | `popupPosition`, `isWordVisible` |
+| Word anchor | `src/components/MarkdownReader/utils.ts` | `wordAnchor` |
+| Popup setting | `src/lib/word-panel-style.ts` | `parseWordPanelStyle`, `isSmallScreen` |
 | Gloss UI | `src/components/TranslationDrawer/components/Gloss/index.tsx` | `Gloss` |
 | Dict client | `src/lib/dictionary-client.ts` | `lookupWordRemote` |
 | LLM client | `src/lib/claude.ts` | `streamWordGloss`, `translateGloss` |
@@ -100,7 +129,7 @@ User database: `cached_entries`, `cached_senses`, `cached_related_forms`, `vocab
 
 ### Tests
 
-`e2e/translation-drawer.spec.ts`, `e2e/reader-streaming-gloss.spec.ts`, `e2e/translation-cache.spec.ts`.
+`e2e/translation-drawer.spec.ts`, `e2e/word-popup.spec.ts`, `e2e/reader-streaming-gloss.spec.ts`, `e2e/translation-cache.spec.ts`.
 
 ## In-context translation
 
@@ -225,7 +254,7 @@ Tests: `e2e/reader-phrase-selection.spec.ts`, `e2e/reader-phrase-touch.spec.ts`,
 | Button | `src/components/TranslationDrawer/components/NestedWordButton/index.tsx` | `NestedWordButton` |
 | Reader | `src/app/read/[bookId]/page.tsx` | `handleNestedLookup` |
 
-`handleNestedLookup` calls `handleWordClick(nestedWord, wordPanel.sentence)`. The call keeps the original sentence. A save after that still records the encounter.
+`handleNestedLookup` calls `handleWordClick(nestedWord, wordPanel.sentence, wordPanel.anchor)`. The call keeps the original sentence and the original word position. A save after that still records the encounter. The popup shows the link in the first sense and in the lemma line.
 
 Tests: `e2e/nested-definitions.spec.ts`.
 
