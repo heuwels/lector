@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { authClient } from '@/lib/auth-client';
+import { activeTenantId } from '@/lib/language-cache';
+import { clearDeviceDataForSignOut, confirmSignOut } from '@/lib/offline/sign-out';
 import { useLectorMode } from '@/lib/use-env';
 import SignOutButton from './components/SignOutButton';
 
@@ -23,10 +25,16 @@ function CloudAccountMenu({ compact }: { compact: boolean }) {
 
   async function handleSignOut() {
     if (isSigningOut) return;
+    const tenant = activeTenantId();
     setIsSigningOut(true);
+    if (!(await confirmSignOut(tenant))) {
+      setIsSigningOut(false);
+      return;
+    }
     try {
       await authClient.signOut();
     } finally {
+      await clearDeviceDataForSignOut(tenant);
       // Hard navigation so every in-memory state and cache resets with the session.
       window.location.assign('/login');
     }

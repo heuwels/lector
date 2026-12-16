@@ -2,6 +2,7 @@ import { Button } from '@/components/ui/button';
 import { ApiTokenMeta, createApiToken, getApiTokens, revokeApiToken } from '@/lib/data-layer';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import ConnectAssistant from './components/ConnectAssistant';
 
 export default function APITokens() {
   const [apiTokens, setApiTokens] = useState<ApiTokenMeta[]>([]);
@@ -250,6 +251,8 @@ export default function APITokens() {
           </p>
         )
       )}
+
+      <ConnectAssistant token={createdToken} />
     </section>
   );
 }

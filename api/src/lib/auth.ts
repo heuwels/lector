@@ -75,6 +75,9 @@ export const SCOPE_MAP: Record<string, { read: string; write: string }> = {
   // not be able to spend LLM credits (SECURITY-07).
   chat: { read: 'chat:read', write: 'chat:write' },
   llm: { read: 'chat:read', write: 'chat:write' },
+  // The MCP endpoint needs vocab:read to connect. Each tool then checks its
+  // own scope (lib/mcp/tools.ts).
+  mcp: { read: 'vocab:read', write: 'vocab:read' },
 };
 
 function getResourceFromPath(path: string): string | null {
@@ -93,7 +96,7 @@ function getRequiredScope(resource: string, method: string): string | null {
   return isRead ? mapping.read : mapping.write;
 }
 
-function tokenHasScope(tokenScopes: string[], requiredScope: string): boolean {
+export function tokenHasScope(tokenScopes: string[], requiredScope: string): boolean {
   if (tokenScopes.includes('*')) return true;
   if (tokenScopes.includes(requiredScope)) return true;
 

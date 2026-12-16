@@ -7,3 +7,4 @@ export * from '../../../languages/text';
 export * from '../../../languages/graphemes';
 export * from '../../../languages/tokenizer';
 export * from '../../../languages/morphology';
+export * from '../../../languages/gloss';

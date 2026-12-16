@@ -987,6 +987,91 @@ describe('export/restore — takeout privacy', () => {
   });
 });
 
+describe('export/restore — gloss language settings (#583)', () => {
+  const PREVIEW_ENV = 'LECTOR_PREVIEW_GLOSS_LANGUAGES';
+  const savedPreview = process.env[PREVIEW_ENV];
+  const clean = () => {
+    db.prepare(
+      "DELETE FROM settings WHERE userId = 'local' AND key IN ('glossLanguage', 'glossLanguageOverrides', 'timezone')",
+    ).run();
+    if (savedPreview === undefined) delete process.env[PREVIEW_ENV];
+    else process.env[PREVIEW_ENV] = savedPreview;
+  };
+  beforeEach(clean);
+  afterEach(clean);
+
+  const stored = (key: string) =>
+    (
+      db.prepare("SELECT value FROM settings WHERE userId = 'local' AND key = ?").get(key) as
+        | { value: string }
+        | undefined
+    )?.value;
+
+  test('the default and the overrides round-trip through export and restore', async () => {
+    process.env[PREVIEW_ENV] = 'es';
+    db.prepare(
+      "INSERT OR REPLACE INTO settings (userId, key, value) VALUES ('local', 'glossLanguage', ?)",
+    ).run(JSON.stringify('es'));
+    db.prepare(
+      "INSERT OR REPLACE INTO settings (userId, key, value) VALUES ('local', 'glossLanguageOverrides', ?)",
+    ).run(JSON.stringify({ grc: 'en', de: 'es' }));
+
+    const takeout = buildUserExport('local');
+    const gloss = takeout.settings.filter((row) => row.key.startsWith('gloss'));
+    expect(gloss).toEqual([
+      { key: 'glossLanguage', value: JSON.stringify('es') },
+      { key: 'glossLanguageOverrides', value: JSON.stringify({ grc: 'en', de: 'es' }) },
+    ]);
+
+    clean();
+    process.env[PREVIEW_ENV] = 'es';
+    const res = await importData({ settings: gloss });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { imported: { settings: number } }).imported.settings).toBe(2);
+    expect(stored('glossLanguage')).toBe(JSON.stringify('es'));
+    expect(JSON.parse(stored('glossLanguageOverrides')!)).toEqual({ grc: 'en', de: 'es' });
+  });
+
+  test('a restore without the env skips the gloss rows it does not offer and keeps the rest', async () => {
+    const res = await importData({
+      settings: [
+        { key: 'glossLanguage', value: JSON.stringify('es') },
+        { key: 'glossLanguageOverrides', value: JSON.stringify({ de: 'es' }) },
+        { key: 'timezone', value: JSON.stringify('Europe/Berlin') },
+      ],
+    });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { imported: { settings: number } }).imported.settings).toBe(1);
+    expect(stored('glossLanguage')).toBeUndefined();
+    expect(stored('glossLanguageOverrides')).toBeUndefined();
+    expect(stored('timezone')).toBe(JSON.stringify('Europe/Berlin'));
+  });
+
+  test('a restore skips an override equal to its study language and a classical gloss', async () => {
+    process.env[PREVIEW_ENV] = 'es,grc';
+    const res = await importData({
+      settings: [
+        { key: 'glossLanguageOverrides', value: JSON.stringify({ es: 'es' }) },
+        { key: 'glossLanguage', value: JSON.stringify('grc') },
+      ],
+    });
+    expect(res.status).toBe(200);
+    expect(stored('glossLanguageOverrides')).toBeUndefined();
+    expect(stored('glossLanguage')).toBeUndefined();
+  });
+
+  test('a malformed gloss row still rejects the whole restore', async () => {
+    const res = await importData({
+      settings: [
+        { key: 'timezone', value: JSON.stringify('Europe/Berlin') },
+        { key: 'glossLanguageOverrides', value: JSON.stringify(['es']) },
+      ],
+    });
+    expect(res.status).toBe(400);
+    expect(stored('timezone')).toBeUndefined();
+  });
+});
+
 describe('export/restore — learner profile and onboarding history (#331)', () => {
   beforeEach(reset);
   afterEach(reset);

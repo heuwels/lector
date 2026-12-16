@@ -79,6 +79,17 @@ Optional staging-only values follow the production suffixes in `README.md`, incl
 Plus prices, Resend, Turnstile, LLM/TTS keys, exempt accounts, and Sentry. The stack
 sets `SENTRY_ENVIRONMENT=staging`; production sets `production`.
 
+Analytics uses two more parameters. `analytics-forwarding-url` is the Umami origin with no path. `analytics-website-id` is the website UUID. Give staging a different UUID from production.
+
+Two parameters open the language preview gates. `preview-gloss-languages` lists the languages for meanings beside English, for example `es`. `preview-languages` lists the hidden packs that the pickers offer, for example `en`. Use commas and no spaces. Set them on staging first. Leave them unset on production until a pair is ready.
+
+```bash
+aws ssm put-parameter --name /lector/staging/preview-gloss-languages --type String --value es --overwrite
+aws ssm put-parameter --name /lector/staging/preview-languages --type String --value en --overwrite
+```
+
+The next deploy adds both mappings to `refresh-env.sh` on the instance. To apply a new value with no deploy, run `/srv/lector/update.sh` on the instance.
+
 To enable audio transcription (podcast import, #185), set `transcribe-worker=1`,
 `asr-url=https://openrouter.ai/api`, `asr-model=openai/whisper-large-v3`,
 `asr-max-bytes=26214400` (OpenRouter's multipart cap), and `asr-api-key`

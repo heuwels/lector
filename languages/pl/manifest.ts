@@ -203,6 +203,7 @@ export const pl = {
   // use. Verified against the live voices API 2026-08-08.
   ttsVoice: 'pl-PL-Standard-F',
   tatoebaCode: 'pol',
+  canGloss: true,
   fallbackTts: ['pl', 'pl-PL'],
   avoidWords: AVOID_WORDS,
   testPhrase: 'Cześć! Jak się masz?',

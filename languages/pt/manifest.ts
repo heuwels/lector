@@ -19,6 +19,7 @@ export const pt = {
   // Standard-A tier + gender. Verified against Google's supported-voices list.
   ttsVoice: 'pt-BR-Standard-A',
   tatoebaCode: 'por',
+  canGloss: true,
   fallbackTts: ['pt', 'pt-BR', 'pt-PT'],
   avoidWords: AVOID_WORDS,
   testPhrase: 'Olá! Tudo bem?',

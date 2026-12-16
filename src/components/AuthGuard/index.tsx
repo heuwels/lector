@@ -4,6 +4,14 @@ import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { bounceToLogin } from '@/lib/api-base';
 import { setActiveTenant } from '@/lib/language-cache';
+import {
+  rememberedSessionUser,
+  rememberSessionUser,
+  setVerifiedTenant,
+} from '@/lib/offline/session';
+import { clearOtherTenantSnapshots } from '@/lib/offline/snapshots';
+import { isOffline, subscribeConnection } from '@/lib/offline/status';
+import { requestOfflineSync } from '@/lib/offline/sync';
 import { useLectorMode } from '@/lib/use-env';
 import { authClient, isAuthRoute } from '@/lib/auth-client';
 import { getImpersonationStatus, type ImpersonationStatus } from '@/lib/admin-client';
@@ -40,7 +48,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
 
 function CloudSessionGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { data: session, isPending } = authClient.useSession();
+  const { data: session, isPending, error: sessionError, refetch } = authClient.useSession();
   const onAuthRoute = isAuthRoute(pathname);
   const [impersonation, setImpersonation] = useState<ImpersonationStatus | null>(null);
 
@@ -66,26 +74,64 @@ function CloudSessionGate({ children }: { children: React.ReactNode }) {
   // namespace from their first render — the #281 rule. When the async probe
   // flips this operator→target, setActiveTenant clears the query cache (same
   // machinery as a language switch), so no cross-account data survives.
-  if (session) {
-    const effectiveTenant =
-      impersonation?.active && impersonation.targetUserId
-        ? impersonation.targetUserId
-        : session.user.id;
-    setActiveTenant(effectiveTenant);
+  const effectiveTenant = session
+    ? impersonation?.active && impersonation.targetUserId
+      ? impersonation.targetUserId
+      : session.user.id
+    : null;
+  if (effectiveTenant) setActiveTenant(effectiveTenant);
+
+  // A failed session check that is not a 401 means the server is out of reach.
+  // The last confirmed account on this device may then open its saved data.
+  // It stays set through a retry, so a pending re-check does not unmount the page.
+  const [offlineUser, setOfflineUser] = useState<string | null>(null);
+  const sessionUnreachable =
+    !session && !isPending && !!sessionError && sessionError.status !== 401;
+  if (offlineUser === null && sessionUnreachable && !onAuthRoute) {
+    const remembered = rememberedSessionUser();
+    if (remembered) setOfflineUser(remembered);
   }
+  const sessionAnswered = !isPending && (!sessionError || sessionError.status === 401);
+  if (offlineUser !== null && (session || sessionAnswered)) setOfflineUser(null);
+  if (offlineUser && !session) setActiveTenant(offlineUser);
+
+  const sessionUserId = session?.user.id ?? null;
+  useEffect(() => {
+    if (!sessionUserId || !effectiveTenant) return;
+    if (rememberedSessionUser() !== sessionUserId) {
+      void clearOtherTenantSnapshots(effectiveTenant).catch(() => undefined);
+    }
+    rememberSessionUser(sessionUserId);
+    setVerifiedTenant(effectiveTenant);
+    requestOfflineSync();
+  }, [sessionUserId, effectiveTenant]);
 
   useEffect(() => {
-    if (isPending || onAuthRoute || session) return;
+    if (!offlineUser) return;
+    setVerifiedTenant(null);
+    const retry = () => {
+      if (!isOffline()) void refetch();
+    };
+    const timer = setInterval(() => void refetch(), 30_000);
+    const unsubscribe = subscribeConnection(retry);
+    return () => {
+      clearInterval(timer);
+      unsubscribe();
+    };
+  }, [offlineUser, refetch]);
+
+  useEffect(() => {
+    if (isPending || onAuthRoute || session || offlineUser) return;
     // Shared idempotent hard redirect — a soft router.replace here races the
     // 401 bounce from apiFetch (outside-guard components fetch on mount) and
     // whichever navigation loses aborts (net::ERR_ABORTED).
     bounceToLogin();
-  }, [isPending, onAuthRoute, session]);
+  }, [isPending, onAuthRoute, session, offlineUser]);
 
   // Auth pages own their inverse redirect (session → /) and render regardless.
   if (onAuthRoute) return <>{children}</>;
 
-  if (!session) {
+  if (!session && !offlineUser) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <Spinner size="lg" label="Loading session" className="text-primary" />

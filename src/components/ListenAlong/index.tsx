@@ -31,10 +31,20 @@ import { foldWord, getLanguageConfig, isValidLanguageCode } from '@/lib/language
 import { useActiveLanguage } from '@/utils/hooks';
 import { splitWords } from '@/components/MarkdownReader/utils';
 import WordCell from '@/components/WordCell';
+import MarkRemainingKnown from '@/components/MarkRemainingKnown';
+import {
+  markRemainingBlockedReason,
+  plainWordTokens,
+  remainingNewWords,
+  type WordStateLookup,
+} from '@/components/MarkdownReader/remaining-words';
 import { createAudioUnitPlayer, type UnitPlayer } from './drill-player';
 import { activeSegmentIndex, formatClock, nextPlaybackRate } from './utils';
 
 const SKIP_SECONDS = 5;
+
+// The same lookup that colours a word cell below.
+const lookupFoldedKey: WordStateLookup = (map, word, pack) => map.get(foldWord(word, pack));
 
 export interface ListenAlongProps {
   lesson: Lesson;
@@ -45,6 +55,8 @@ export interface ListenAlongProps {
   onWordClick: (word: string, sentence: string) => void;
   /** Back to reading mode. */
   onExit: () => void;
+  /** Receives the folded keys of the words that still render as new. */
+  onMarkRemainingKnown?: (words: string[]) => Promise<void>;
 }
 
 type PlayerMode = 'continuous' | 'shadow';
@@ -62,6 +74,7 @@ export default function ListenAlong({
   wordPanelOpen = false,
   onWordClick,
   onExit,
+  onMarkRemainingKnown,
 }: ListenAlongProps) {
   const activeLang = useActiveLanguage();
   // Tokenize by the LESSON's language, same rule as MarkdownReader.
@@ -69,6 +82,19 @@ export default function ListenAlong({
     lesson.language && isValidLanguageCode(lesson.language)
       ? getLanguageConfig(lesson.language)
       : activeLang;
+
+  const wordTokens = useMemo(
+    () =>
+      plainWordTokens(
+        segments.map((segment) => segment.text),
+        pack,
+      ),
+    [segments, pack],
+  );
+  const remainingWords = useMemo(
+    () => remainingNewWords(wordTokens, pack, knownWordsMap, lookupFoldedKey),
+    [wordTokens, pack, knownWordsMap],
+  );
 
   const audioRef = useRef<HTMLAudioElement>(null);
   const unitPlayerRef = useRef<UnitPlayer | null>(null);
@@ -225,6 +251,13 @@ export default function ListenAlong({
         <h1 className="mx-2 flex-1 truncate text-center text-sm font-medium text-foreground sm:text-lg">
           {lesson.title}
         </h1>
+        {onMarkRemainingKnown && (
+          <MarkRemainingKnown
+            words={remainingWords}
+            onConfirm={onMarkRemainingKnown}
+            blockedReason={markRemainingBlockedReason(pack, activeLang.code)}
+          />
+        )}
         <button
           onClick={onExit}
           title="Read as text"

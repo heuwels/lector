@@ -10,6 +10,7 @@ vi.mock('./language-cache', () => ({
 
 import {
   blacklistClozeSentence,
+  bulkUpdateWordStates,
   createGroup,
   deleteCollection,
   deleteJournalEntry,
@@ -64,5 +65,54 @@ describe('best-effort background mutations', () => {
 
     await expect(seedSentenceBank()).resolves.toEqual({ seeded: 0, total: 0 });
     await expect(syncAnkiReviews()).resolves.toEqual({ connected: false, synced: 0 });
+  });
+});
+
+describe('bulkUpdateWordStates', () => {
+  it('sends onlyNew and resolves to the words the API wrote', async () => {
+    apiFetch.mockResolvedValueOnce(jsonResponse({ success: true, count: 1, words: ['kat'] }));
+
+    const written = await bulkUpdateWordStates(
+      [
+        { word: 'hond', state: 'known' },
+        { word: 'kat', state: 'known' },
+      ],
+      { onlyNew: true },
+    );
+
+    expect(written).toEqual(['kat']);
+    const body = JSON.parse(apiFetch.mock.calls[0][1].body);
+    expect(body).toEqual({
+      updates: [
+        { word: 'hond', state: 'known' },
+        { word: 'kat', state: 'known' },
+      ],
+      language: 'af',
+      onlyNew: true,
+    });
+  });
+
+  it('writes to the language the caller names', async () => {
+    apiFetch.mockResolvedValueOnce(jsonResponse({ success: true, count: 1 }));
+
+    await bulkUpdateWordStates([{ word: 'haus', state: 'known' }], { language: 'de' });
+
+    expect(JSON.parse(apiFetch.mock.calls[0][1].body).language).toBe('de');
+  });
+
+  it('omits onlyNew for an ordinary import', async () => {
+    apiFetch.mockResolvedValueOnce(jsonResponse({ success: true, count: 1 }));
+
+    await bulkUpdateWordStates([{ word: 'hond', state: 'level2' }]);
+
+    expect(JSON.parse(apiFetch.mock.calls[0][1].body)).not.toHaveProperty('onlyNew');
+  });
+
+  it('rejects when the API refuses the write', async () => {
+    apiFetch.mockResolvedValueOnce(jsonResponse({ error: 'Plan limit reached' }, 429));
+
+    await expect(
+      bulkUpdateWordStates([{ word: 'hond', state: 'known' }], { onlyNew: true }),
+    ).rejects.toMatchObject({ message: 'Plan limit reached', status: 429 });
   });
 });

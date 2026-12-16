@@ -212,6 +212,7 @@ export const cs = {
   // 2026-08-08.
   ttsVoice: 'cs-CZ-Standard-B',
   tatoebaCode: 'ces',
+  canGloss: true,
   fallbackTts: ['cs', 'cs-CZ'],
   avoidWords: AVOID_WORDS,
   testPhrase: 'Ahoj! Jak se máš?',

@@ -29,6 +29,21 @@ interface QueryEntry {
 const DEFAULT_TTL_MS = 30_000;
 const entries = new Map<string, QueryEntry>();
 
+export type InvalidationListener = (match: QueryMatch) => void;
+const listeners = new Set<InvalidationListener>();
+
+/** Calls `listener` after each invalidation, with the match it used. */
+export function subscribeInvalidation(listener: InvalidationListener): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function notify(match: QueryMatch): void {
+  for (const listener of [...listeners]) listener(match);
+}
+
 function serializeKey(key: QueryKey): string {
   return JSON.stringify([key.tenant, key.language ?? null, key.scope, key.params ?? []]);
 }
@@ -77,6 +92,7 @@ export function invalidateQueries(match: QueryMatch): void {
     if (match.language !== undefined && entry.key.language !== match.language) continue;
     entries.delete(serialized);
   }
+  notify(match);
 }
 
 export function clearTenantQueries(tenant: string): void {
@@ -85,4 +101,5 @@ export function clearTenantQueries(tenant: string): void {
 
 export function clearQueryCache(): void {
   entries.clear();
+  notify({});
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { Check, ChevronDown, Plus } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,7 +9,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { getFluencyStats, seedStarterContent, setSetting } from '@/lib/data-layer';
+import { seedStarterContent, setSetting } from '@/lib/data-layer';
+import { useFluencyStats } from '@/lib/use-fluency-stats';
 import { availableLanguages, LANGUAGES, normalizeEnabledLanguages } from '@/lib/languages';
 import { LanguageCode } from '@/types/language';
 import { useActiveLanguage, useEnabledLanguages } from '@/utils/hooks';
@@ -25,31 +26,11 @@ export default function LanguageSelector({
 }) {
   const activeLang = useActiveLanguage();
   const enabledCodes = useEnabledLanguages();
-  const [knownWordsCount, setKnownWordsCount] = useState<number | null>(null);
+  // The selected language is passed on purpose. The ambient cache can show the
+  // count of the previous language while a cloud language change propagates.
+  const knownWordsCount = useFluencyStats(activeLang.code).stats?.totalKnownWords ?? null;
   const [open, setOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const init = async () => {
-      try {
-        // Pass the selected language explicitly. The badge belongs to this
-        // selector state; relying on the ambient cache can show the previous
-        // language's count while a cloud language change is propagating.
-        const fluency = await getFluencyStats(activeLang.code);
-
-        if (!cancelled) setKnownWordsCount(fluency.totalKnownWords);
-      } catch (error) {
-        console.error('Error loading data:', error);
-      }
-    };
-
-    init();
-    return () => {
-      cancelled = true;
-    };
-  }, [activeLang.code]);
 
   async function handleSwitch(code: LanguageCode) {
     try {
@@ -75,7 +56,9 @@ export default function LanguageSelector({
     </span>
   ) : null;
 
-  // The active language is always listed, whatever the stored list says.
+  // The active language is always listed, whatever the stored list says. A
+  // hidden pack (#585) that the account already uses stays listed too. Only
+  // the add choices leave it out.
   const listed = normalizeEnabledLanguages([...enabledCodes, activeLang.code]);
   const addable = availableLanguages(listed);
 

@@ -3,7 +3,11 @@ import { bodyLimit } from 'hono/body-limit';
 import { createMiddleware } from 'hono/factory';
 import { db } from '../db';
 import { getCurrentUserId } from '../lib/user';
-import { REDACTION_SENTINEL, validateSettingWrite } from '../lib/settings-keys';
+import {
+  isGlossPolicyRejection,
+  REDACTION_SENTINEL,
+  validateSettingWrite,
+} from '../lib/settings-keys';
 import { buildUserExport, USER_EXPORT_FORMAT, USER_EXPORT_VERSION } from '../lib/user-export';
 import { buildSegmentWords, countWords } from '../lib/html-to-markdown';
 import { countTypedWords, foldWord, isValidLanguageCode, normalizeText } from '../lib/languages';
@@ -832,6 +836,8 @@ app.post(
       } catch {
         // Legacy settings may contain a raw string rather than JSON text.
       }
+      // A backup from a deployment that offers more gloss languages must still restore.
+      if (isGlossPolicyRejection(row.key, decoded)) continue;
       const settingError = validateSettingWrite(row.key, decoded);
       if (settingError)
         return c.json({ error: `Invalid setting ${row.key}: ${settingError}` }, 400);

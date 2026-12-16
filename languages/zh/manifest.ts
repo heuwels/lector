@@ -112,6 +112,7 @@ export const zh = {
   // af/de/es/pt/ru/pl use.
   ttsVoice: 'cmn-CN-Standard-A',
   tatoebaCode: 'cmn',
+  canGloss: true,
   fallbackTts: ['zh-CN', 'zh-Hans', 'zh'],
   avoidWords: AVOID_WORDS,
   testPhrase: '你好！你好吗？',

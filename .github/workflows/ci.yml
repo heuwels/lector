@@ -114,7 +114,7 @@ jobs:
       - run: npm run build
 
   e2e-tests:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [build]
     steps:
       - uses: actions/checkout@v6
@@ -152,7 +152,7 @@ jobs:
   # retags that image on merge; it does not build amd64 again. Fork PRs cannot
   # push, so they load the image into the runner instead.
   e2e-docker:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: [build]
     permissions:
       contents: read
@@ -246,6 +246,7 @@ jobs:
         run: |
           docker run -d --name lector-e2e -p 3456:3000 -p 3457:3457 \
             -e DICT_FETCH=0 \
+            -e LECTOR_PREVIEW_GLOSS_LANGUAGES=es,fr \
             -v "$PWD/data:/app/dict:ro" \
             --add-host=host.docker.internal:host-gateway lector:e2e
       - run: npm ci
