@@ -1,4 +1,4 @@
-# Coverage corpus for English. build-dictionary.ts has no en profile yet, so no build reads this file.
+# Coverage corpus for English. The en-es profile in build-dictionary.ts reads this file.
 # Top-5000 wordfreq-en tokens, filtered to [a-z]+(?:'[a-z]+)?. One per line; '#' = comment.
 # Regenerate: pip install wordfreq && python scripts/languages/en/gen-coverage-corpus-en.py 5000
 the
