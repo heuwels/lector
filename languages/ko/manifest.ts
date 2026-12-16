@@ -164,6 +164,7 @@ export const ko = {
   // gender af/de/es/pt/ru/pl/zh/ja use.
   ttsVoice: 'ko-KR-Standard-A',
   tatoebaCode: 'kor',
+  canGloss: true,
   fallbackTts: ['ko-KR', 'ko'],
   avoidWords: AVOID_WORDS,
   testPhrase: '안녕하세요. 한국어를 공부하고 있어요.',

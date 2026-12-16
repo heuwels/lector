@@ -114,6 +114,7 @@ export const el = {
   // el-GR has one Standard voice. The issue names it.
   ttsVoice: 'el-GR-Standard-B',
   tatoebaCode: 'ell',
+  canGloss: true,
   fallbackTts: ['el', 'el-GR'],
   avoidWords: AVOID_WORDS,
   testPhrase: 'Γεια σου! Τι κάνεις;',

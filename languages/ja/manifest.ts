@@ -121,6 +121,7 @@ export const ja = {
   // gender af/de/es/pt/ru/pl/zh use.
   ttsVoice: 'ja-JP-Standard-A',
   tatoebaCode: 'jpn',
+  canGloss: true,
   fallbackTts: ['ja-JP', 'ja'],
   avoidWords: AVOID_WORDS,
   testPhrase: 'こんにちは。日本語を勉強しています。',

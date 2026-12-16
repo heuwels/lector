@@ -223,6 +223,7 @@ export const grc = {
   // cloze bank (which is verse-aligned instead, #254), but the code is real
   // and keeps sentence-context features honest.
   tatoebaCode: 'grc',
+  canGloss: false,
   avoidWords: AVOID_WORDS,
   testPhrase: 'Ἐν ἀρχῇ ἦν ὁ λόγος',
   // Koine pronunciation is reconstructed/disputed (Erasmian vs Reuchlinian vs

@@ -202,6 +202,7 @@ export const ru = {
   // supported-voices list.
   ttsVoice: 'ru-RU-Standard-A',
   tatoebaCode: 'rus',
+  canGloss: true,
   fallbackTts: ['ru', 'ru-RU'],
   avoidWords: AVOID_WORDS,
   testPhrase: 'Привет! Как дела?',

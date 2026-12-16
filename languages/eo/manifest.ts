@@ -30,6 +30,7 @@ export const eo = {
   // green flag without a per-language render exception (#307 §3.4).
   flag: '🟩',
   tatoebaCode: 'epo',
+  canGloss: false,
   avoidWords: AVOID_WORDS,
   testPhrase: 'Saluton, kiel vi fartas?',
   // No Google (or reliable browser) voice exists for Esperanto — self-hosted

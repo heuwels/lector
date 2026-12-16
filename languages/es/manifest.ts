@@ -14,6 +14,7 @@ export const es = {
   ttsCode: 'es-ES',
   ttsVoice: 'es-ES-Standard-A',
   tatoebaCode: 'spa',
+  canGloss: true,
   fallbackTts: ['es', 'es-ES', 'es-MX'],
   avoidWords: AVOID_WORDS,
   testPhrase: '¡Hola! ¿Cómo estás?',
