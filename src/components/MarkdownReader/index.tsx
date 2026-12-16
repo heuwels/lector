@@ -14,7 +14,7 @@ import {
   splitSentences,
   tokenize,
 } from '@/lib/languages';
-import { parseSegmentWords, readableRangeText, readableText } from './utils';
+import { parseSegmentWords, readableRangeText, readableText, wordAnchor } from './utils';
 import { usePhraseTouchSelection } from './usePhraseTouchSelection';
 import { useActiveLanguage, useProseStyleSettings } from '@/utils/hooks';
 import { resolveProseStyle } from '@/lib/prose-style';
@@ -331,7 +331,7 @@ export default function MarkdownReader({
       onWordClick(
         text,
         wordElement ? findSentence(wordElement) : '',
-        wordElement?.getBoundingClientRect(),
+        wordElement ? wordAnchor(wordElement) : undefined,
       );
     },
     [onWordClick, phraseWords, findSentence],

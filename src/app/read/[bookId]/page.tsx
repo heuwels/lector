@@ -591,6 +591,15 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     setWordPanel((prev) => ({ ...prev, isOpen: false }));
   }, []);
 
+  // An action closes the lookup that it started from. A word tapped while the
+  // action waits on the network must stay open.
+  const closeLookup = useCallback(
+    (requestId: number) => {
+      if (requestId === translationRequestId.current) closeWordPanel();
+    },
+    [closeWordPanel],
+  );
+
   // Nested lookup from inside the drawer (issue #106) — e.g. clicking "vrug"
   // in the gloss "plural of vrug". Re-targets the drawer like a reader word
   // click, keeping the sentence the user was reading so a save/known action
@@ -727,6 +736,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
   ]);
 
   const saveWordToVocab = useCallback(async () => {
+    const requestId = translationRequestId.current;
     if (!wordPanel.translation) return;
 
     const existing = await resolveExistingEntry();
@@ -757,6 +767,8 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     persistAcceptedTranslation();
     void trackOnboardingVocab(entry, entry.state);
 
+    // A word tapped during the save keeps its own entry.
+    if (requestId !== translationRequestId.current) return;
     setWordPanel((prev) => ({
       ...prev,
       existingEntry: entry,
@@ -772,6 +784,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
   ]);
 
   const markAsKnown = useCallback(async () => {
+    const requestId = translationRequestId.current;
     const rollbackReaderState = applyReaderWordState(wordPanel.word, 'known');
     let existing: VocabEntry | undefined;
     try {
@@ -820,19 +833,20 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     await incrementDailyStat('wordsMarkedKnown');
     persistAcceptedTranslation();
     void trackOnboardingVocab(trackedEntry, 'known');
-    closeWordPanel();
+    closeLookup(requestId);
   }, [
     wordPanel,
     lessonId,
     activeLang,
     applyReaderWordState,
-    closeWordPanel,
+    closeLookup,
     resolveExistingEntry,
     persistAcceptedTranslation,
     trackOnboardingVocab,
   ]);
 
   const ignoreWord = useCallback(async () => {
+    const requestId = translationRequestId.current;
     const rollbackReaderState = applyReaderWordState(wordPanel.word, 'ignored');
     let existing: VocabEntry | undefined;
     try {
@@ -879,19 +893,20 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     }
 
     void trackOnboardingVocab(trackedEntry, 'ignored');
-    closeWordPanel();
+    closeLookup(requestId);
   }, [
     wordPanel,
     lessonId,
     activeLang,
     applyReaderWordState,
-    closeWordPanel,
+    closeLookup,
     resolveExistingEntry,
     trackOnboardingVocab,
   ]);
 
   const setWordLevel = useCallback(
     async (level: 1 | 2 | 3 | 4) => {
+      const requestId = translationRequestId.current;
       if (!wordPanel.translation) return;
 
       const state = `level${level}` as 'level1' | 'level2' | 'level3' | 'level4';
@@ -926,7 +941,9 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
           return;
         }
         await incrementDailyStat('newWordsSaved');
-        setWordPanel((prev) => ({ ...prev, existingEntry: entry }));
+        if (requestId === translationRequestId.current) {
+          setWordPanel((prev) => ({ ...prev, existingEntry: entry }));
+        }
         trackedEntry = entry;
       } else {
         if (
@@ -939,12 +956,14 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
           toast.error('Could not set the word level — check your connection.');
           return;
         }
-        setWordPanel((prev) => ({
-          ...prev,
-          existingEntry: prev.existingEntry
-            ? { ...prev.existingEntry, state }
-            : { ...existing, state },
-        }));
+        if (requestId === translationRequestId.current) {
+          setWordPanel((prev) => ({
+            ...prev,
+            existingEntry: prev.existingEntry
+              ? { ...prev.existingEntry, state }
+              : { ...existing, state },
+          }));
+        }
         trackedEntry = { ...existing, state };
       }
 
@@ -959,7 +978,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
             `“${wordPanel.word}” added — ${Math.min(savedAfter, 3)} of 3 review words ready`,
             { id: `onboarding-saved-${trackedEntry.id}`, duration: 3500 },
           );
-          closeWordPanel();
+          closeLookup(requestId);
         }
       }
     },
@@ -970,7 +989,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       applyReaderWordState,
       onboarding,
       onboardingActive,
-      closeWordPanel,
+      closeLookup,
       resolveExistingEntry,
       persistAcceptedTranslation,
       trackOnboardingVocab,
@@ -1272,10 +1291,9 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         e.preventDefault();
         e.stopPropagation();
         setWordLevel(parseInt(e.key) as 1 | 2 | 3 | 4);
-        // Mirror the popup's own level buttons (TranslationDrawer's
-        // actAndClose): the color shows immediately, close shortly after so
-        // it's visible for a beat instead of vanishing in the same paint.
-        setTimeout(closeWordPanel, 180);
+        // The level colour shows for 180 ms before the lookup closes.
+        const requestId = translationRequestId.current;
+        setTimeout(() => closeLookup(requestId), 180);
       }
     };
 
@@ -1287,6 +1305,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     wordPanel.existingEntry,
     wordPanel.translation,
     closeWordPanel,
+    closeLookup,
     markAsKnown,
     ignoreWord,
     saveWordToVocab,

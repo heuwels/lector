@@ -12,9 +12,7 @@ export interface WordSource {
   endMs: number;
 }
 
-/** Viewport-relative position of the clicked word, snapshotted from
- *  `getBoundingClientRect()` at click time. Anchors the translation popup
- *  next to the word instead of a fixed side panel. */
+/** Viewport position of the clicked word at click time. The popup opens next to it. */
 export interface WordAnchor {
   top: number;
   left: number;
@@ -22,6 +20,8 @@ export interface WordAnchor {
   right: number;
   width: number;
   height: number;
+  /** The clicked word. The popup follows it on a scroll or a resize while it is in the DOM. */
+  element?: HTMLElement;
 }
 
 export interface MarkdownReaderProps {

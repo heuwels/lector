@@ -13,7 +13,13 @@ import remarkBreaks from 'remark-breaks';
 import type { LanguageConfig, WordSegmentation } from '@/lib/languages';
 import { foldWord, lookupByVocabKeys, splitSentences, vocabKeys } from '@/lib/languages';
 import type { WordState } from '@/types';
-import { collectWords, computePhraseHighlightSet, readableText, splitWords } from '../utils';
+import {
+  collectWords,
+  computePhraseHighlightSet,
+  readableText,
+  splitWords,
+  wordAnchor,
+} from '../utils';
 import { wordReading, type AnnotationMode } from '../annotation';
 import { readerWrapClass } from '../wrap';
 import { proseStyleVars } from '@/lib/prose-style';
@@ -160,7 +166,7 @@ const ReaderBlock = memo(function ReaderBlock({
             onActivate={(text, element) => {
               onClearPhrase();
               onActivateWord({ blockId, wordIndex });
-              onWordClick(text, findSentence(element, pack), element.getBoundingClientRect());
+              onWordClick(text, findSentence(element, pack), wordAnchor(element));
             }}
           />
         );

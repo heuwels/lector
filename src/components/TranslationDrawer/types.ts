@@ -22,8 +22,7 @@ export interface TranslationDrawerProps {
   isOpen: boolean;
   word: string;
   sentence: string;
-  /** Viewport position of the clicked word (non-docked popup only). Null docks
-      the drawer to the side panel layout instead of anchoring it. */
+  /** The clicked word, for the popup on a small screen. With no anchor, the drawer opens. */
   anchor?: WordAnchor | null;
 
   /** Rich definition from local dictionary. Null while loading or when not found. */

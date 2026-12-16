@@ -29,7 +29,7 @@ import {
 import type { AudioTranscriptSegment, Lesson, WordState } from '@/types';
 import { foldWord, getLanguageConfig, isValidLanguageCode } from '@/lib/languages';
 import { useActiveLanguage } from '@/utils/hooks';
-import { splitWords } from '@/components/MarkdownReader/utils';
+import { splitWords, wordAnchor } from '@/components/MarkdownReader/utils';
 import type { WordAnchor } from '@/components/MarkdownReader/types';
 import WordCell from '@/components/WordCell';
 import MarkRemainingKnown from '@/components/MarkRemainingKnown';
@@ -222,7 +222,7 @@ export default function ListenAlong({
       const scroller = scrollContainerRef.current;
       if (scroller) scroller.scrollTo({ top: scroller.scrollTop, behavior: 'auto' });
       setActiveWord({ segmentIdx: segment.idx, wordIndex });
-      onWordClick(text, segment.text, element.getBoundingClientRect());
+      onWordClick(text, segment.text, wordAnchor(element));
     },
     [onWordClick, unitPlayer],
   );

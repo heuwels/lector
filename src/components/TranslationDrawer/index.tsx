@@ -5,10 +5,13 @@ import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import type { WordState } from '@/types';
 import { sentenceContainsWord } from '@/lib/words';
-import { useActiveLanguage, useScreenSize } from '@/utils/hooks';
+import { useActiveLanguage, useScreenSize, useWordPanelStyle } from '@/utils/hooks';
+import { isSmallScreen } from '@/lib/word-panel-style';
+import { isWordVisible, popupPosition } from './popup-position';
 import { TranslationDrawerProps } from './types';
+import type { WordAnchor } from '@/components/MarkdownReader/types';
 import { wordStateColors, wordStateLabels } from './constants';
-import { ChevronRight, RefreshCw, Sparkles, Volume2, X, Zap } from 'lucide-react';
+import { ChevronRight, Maximize2, RefreshCw, Sparkles, Volume2, X, Zap } from 'lucide-react';
 import TargetText from '@/components/TargetText';
 import NestedWordButton from './components/NestedWordButton';
 import Gloss from './components/Gloss';
@@ -16,6 +19,11 @@ import { lookupAnnouncement } from './lookup-announcement';
 
 export { type ExpandedDictionaryEntry } from './types';
 export { TranslationDrawerSlot } from './slot';
+
+/** Every reader word carries this attribute. */
+const WORD_SELECTOR = '[data-word-state]';
+/** Movement in CSS pixels over which a press is a drag, not a tap. */
+const TAP_SLOP_PX = 10;
 
 export default function TranslationDrawer({
   isOpen: rawIsOpen,
@@ -53,6 +61,7 @@ export default function TranslationDrawer({
   const drawerRef = useRef<HTMLDivElement>(null);
   const [relatedExpanded, setRelatedExpanded] = useState(false);
   const screenSize = useScreenSize();
+  const panelStyle = useWordPanelStyle();
   // Anki push status for single-word cards
   const [ankiStatus, setAnkiStatus] = useState<'idle' | 'loading' | 'done' | 'error'>('idle');
   // Cloze picker state for phrase selections
@@ -76,23 +85,33 @@ export default function TranslationDrawer({
   const isOpen = useMemo(() => docked || rawIsOpen, [docked, rawIsOpen]);
   const idle = docked && !word.trim();
 
-  // Popup mode keeps rendering for one short transition after rawIsOpen goes
-  // false, so the close reads as a fade-out instead of a hard unmount.
-  // Adjusted during render (like prevWord above), not an effect: re-targeting
-  // the popup to a new word while open must not trigger this.
-  const [shouldRenderPopup, setShouldRenderPopup] = useState(rawIsOpen);
+  // "All details" moves the lookup to the drawer until the next lookup opens.
+  const [expanded, setExpanded] = useState(false);
+  const [prevRawIsOpen, setPrevRawIsOpen] = useState(rawIsOpen);
+  if (rawIsOpen !== prevRawIsOpen) {
+    setPrevRawIsOpen(rawIsOpen);
+    if (rawIsOpen) setExpanded(false);
+  }
+
+  // A lookup with no anchor (Practice, or a phrase with no word element) has
+  // nowhere to put a popup, so it uses the drawer.
+  const popupMode =
+    !docked && isSmallScreen(screenSize) && panelStyle === 'popup' && !expanded && !!anchor;
+  const popupOpen = popupMode && rawIsOpen;
+
+  // The popup stays mounted for the 150 ms fade after it closes.
+  const [popupMounted, setPopupMounted] = useState(popupOpen);
   const [popupClosing, setPopupClosing] = useState(false);
-  const [popupEntering, setPopupEntering] = useState(rawIsOpen);
-  if (rawIsOpen && !shouldRenderPopup) {
-    setShouldRenderPopup(true);
+  const [popupEntering, setPopupEntering] = useState(popupOpen);
+  if (popupOpen && !popupMounted) {
+    setPopupMounted(true);
     setPopupClosing(false);
     setPopupEntering(true);
-  } else if (!rawIsOpen && shouldRenderPopup && !popupClosing) {
+  } else if (popupOpen && popupClosing) {
+    setPopupClosing(false);
+  } else if (!popupOpen && popupMounted && !popupClosing) {
     setPopupClosing(true);
   }
-  // One frame at the closed-looking classes, then release to the open ones,
-  // so the transition actually has a "from" state to animate out of instead
-  // of mounting already fully open.
   useEffect(() => {
     if (!popupEntering) return;
     const raf = requestAnimationFrame(() => setPopupEntering(false));
@@ -101,7 +120,7 @@ export default function TranslationDrawer({
   useEffect(() => {
     if (!popupClosing) return;
     const timer = setTimeout(() => {
-      setShouldRenderPopup(false);
+      setPopupMounted(false);
       setPopupClosing(false);
     }, 150);
     return () => clearTimeout(timer);
@@ -116,88 +135,112 @@ export default function TranslationDrawer({
     return () => document.removeEventListener('keydown', handleKey);
   }, [isOpen, onClose, docked]);
 
-  // Popup mode (non-docked): positioned next to the clicked word instead of
-  // sliding in from the side. Recomputed on every content resize (e.g. the
-  // "More details" disclosure opening) via ResizeObserver, not just on open.
+  // The drawer has no click-outside close, because it races with the click on
+  // the next word. The popup closes on a tap, below.
+
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
   const popupRef = useRef<HTMLDivElement>(null);
   const [popupPos, setPopupPos] = useState<{ top: number; left: number } | null>(null);
 
+  // The popup follows the word on a scroll, a resize or a rotation, and closes
+  // when the word leaves the visible part of the reader.
   useLayoutEffect(() => {
-    if (docked || !rawIsOpen || !anchor) return;
+    if (!popupOpen || !anchor) return;
     const el = popupRef.current;
     if (!el) return;
-    const margin = 8;
-    const compute = () => {
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-      const width = el.offsetWidth;
-      const height = el.offsetHeight;
-      const left = Math.min(Math.max(anchor.left, margin), Math.max(margin, vw - width - margin));
-      let top = anchor.bottom + margin;
-      if (top + height > vh - margin) {
-        const above = anchor.top - margin - height;
-        top = above >= margin ? above : Math.max(margin, vh - height - margin);
+    const clicked: WordAnchor = anchor;
+    let frame = 0;
+    const place = (closeIfHidden: boolean) => {
+      frame = 0;
+      const target = clicked.element?.isConnected ? clicked.element : null;
+      const box = target ? target.getBoundingClientRect() : clicked;
+      const viewport = { width: window.innerWidth, height: window.innerHeight };
+      if (target && closeIfHidden) {
+        const scroller = target.closest('[data-reader-content]')?.getBoundingClientRect();
+        const visible = scroller ?? {
+          top: 0,
+          left: 0,
+          bottom: viewport.height,
+          right: viewport.width,
+        };
+        if (!isWordVisible(box, visible)) {
+          onCloseRef.current();
+          return;
+        }
       }
-      setPopupPos({ top, left });
+      setPopupPos(popupPosition(box, { width: el.offsetWidth, height: el.offsetHeight }, viewport));
     };
-    compute();
-    const ro = new ResizeObserver(compute);
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(() => place(true));
+    };
+    place(false);
+    const ro = new ResizeObserver(schedule);
     ro.observe(el);
-    window.addEventListener('resize', compute);
+    window.addEventListener('resize', schedule);
+    document.addEventListener('scroll', schedule, true);
     return () => {
+      cancelAnimationFrame(frame);
       ro.disconnect();
-      window.removeEventListener('resize', compute);
+      window.removeEventListener('resize', schedule);
+      document.removeEventListener('scroll', schedule, true);
     };
-  }, [docked, rawIsOpen, anchor, word]);
+  }, [popupOpen, anchor]);
 
-  // Dismiss the popup on an outside click or a reader scroll. A click on
-  // another word is exempted — the reader's own click handler re-targets the
-  // popup to it, this must not race that by closing first. Reader content
-  // (word clicks, phrase drag-selection) is exempted the same way via
-  // `data-reader-content` on the scroll container.
+  // A tap outside the popup closes it, a tap on a word moves it there, and a
+  // scroll or a drag does neither. A touch scroll ends in pointercancel.
   useEffect(() => {
-    if (docked || !rawIsOpen) return;
-    const handlePointerDown = (e: PointerEvent) => {
-      const target = e.target as HTMLElement;
-      if (popupRef.current?.contains(target)) return;
-      if (target.closest('[data-reader-content]')) return;
-      onClose();
+    if (!popupOpen) return;
+    let press: { id: number; x: number; y: number } | null = null;
+    const handleDown = (e: PointerEvent) => {
+      const target = e.target instanceof Element ? e.target : null;
+      const keep =
+        !!target && (!!popupRef.current?.contains(target) || !!target.closest(WORD_SELECTOR));
+      press = keep ? null : { id: e.pointerId, x: e.clientX, y: e.clientY };
     };
-    const handleScroll = (e: Event) => {
-      const target = e.target as Node;
-      if (popupRef.current?.contains(target)) return;
-      onClose();
+    const handleUp = (e: PointerEvent) => {
+      if (!press || press.id !== e.pointerId) return;
+      const moved = Math.hypot(e.clientX - press.x, e.clientY - press.y) > TAP_SLOP_PX;
+      press = null;
+      if (!moved) onCloseRef.current();
     };
-    document.addEventListener('pointerdown', handlePointerDown, true);
-    document.addEventListener('scroll', handleScroll, true);
+    const handleCancel = () => {
+      press = null;
+    };
+    document.addEventListener('pointerdown', handleDown, true);
+    document.addEventListener('pointerup', handleUp, true);
+    document.addEventListener('pointercancel', handleCancel, true);
     return () => {
-      document.removeEventListener('pointerdown', handlePointerDown, true);
-      document.removeEventListener('scroll', handleScroll, true);
+      document.removeEventListener('pointerdown', handleDown, true);
+      document.removeEventListener('pointerup', handleUp, true);
+      document.removeEventListener('pointercancel', handleCancel, true);
     };
-  }, [docked, rawIsOpen, onClose]);
+  }, [popupOpen]);
 
   const handleSpeakWord = useCallback(() => onSpeak(word), [onSpeak, word]);
   const handleSpeakSentence = useCallback(() => onSpeak(sentence), [onSpeak, sentence]);
 
-  // Popup actions (level/known/ignore): run the action immediately — its
-  // optimistic color shows right away — then close on a short delay so that
-  // color is actually visible for a beat before the popup fades, instead of
-  // both state changes landing in the same paint.
+  // A popup action shows its colour, then closes 180 ms later. A new lookup
+  // cancels the close, so it never closes the next word.
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
+  useLayoutEffect(
     () => () => {
       if (closeTimer.current) clearTimeout(closeTimer.current);
+      closeTimer.current = null;
     },
-    [],
+    [word, anchor],
   );
-  const actAndClose = useCallback(
-    (action: () => void) => {
-      action();
-      if (closeTimer.current) clearTimeout(closeTimer.current);
-      closeTimer.current = setTimeout(onClose, 180);
-    },
-    [onClose],
-  );
+  const actAndClose = useCallback((action: () => void) => {
+    action();
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(() => {
+      closeTimer.current = null;
+      onCloseRef.current();
+    }, 180);
+  }, []);
 
   // Languages with `pronunciation.audio: 'none'` (#307 §3.2a) have no sensible
   // synthesized voice — the speaker buttons absent themselves entirely.
@@ -224,27 +267,13 @@ export default function TranslationDrawer({
     hasResult: !!(hasRichEntry || fallbackTranslation || aiContextTranslation || aiPhraseDetails),
   });
 
-  // Popup mode shows one gloss up front; everything else — the rest of the
-  // senses, etymology, related forms, phrase details, sentence, Anki — sits
-  // behind "More details" instead of a scrollable wall of sections.
+  // The popup shows the first sense only. The drawer shows the rest.
+  const firstSense = !aiContextTranslation && hasRichEntry ? senses[0] : null;
   const primaryPartOfSpeech = aiContextTranslation
     ? aiContextPartOfSpeech
-    : hasRichEntry
-      ? senses[0]?.partOfSpeech
+    : firstSense
+      ? firstSense.partOfSpeech
       : aiPartOfSpeech;
-  const primaryGloss =
-    aiContextTranslation ?? (hasRichEntry ? senses[0]?.gloss : fallbackTranslation);
-  const hasMoreDetails =
-    (hasRichEntry && senses.length > 1) ||
-    !!entry?.etymology ||
-    !!(entry?.relatedForms && entry.relatedForms.length > 0) ||
-    !!aiPhraseDetails ||
-    !!sentence ||
-    !!onRequestContextTranslation ||
-    !!onEnrich ||
-    !!onRetranslate ||
-    !!onAddToAnki ||
-    !!onAddCloze;
 
   const content = (
     <div
@@ -900,8 +929,7 @@ export default function TranslationDrawer({
   const popupContent = (
     <div
       ref={popupRef}
-      data-testid="translation-drawer"
-      aria-hidden={false}
+      data-testid="word-popup"
       role="dialog"
       aria-label={`Definition of ${word}`}
       className={clsx(
@@ -926,25 +954,52 @@ export default function TranslationDrawer({
         {announcement}
       </div>
 
-      {/* Header */}
       <div className="flex items-start justify-between gap-2 border-b border-border px-3 py-2.5">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-          <span
-            className={`h-2 w-2 flex-shrink-0 rounded-full ${stateColors.dot}`}
-            title={wordStateLabels[currentState]}
-          />
-          <h2 className="truncate text-base font-semibold text-foreground">
-            <TargetText>{word}</TargetText>
-          </h2>
-          {speakable && (
-            <button
-              onClick={handleSpeakWord}
-              className="rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              title="Hear pronunciation"
-              aria-label="Hear pronunciation"
-            >
-              <Volume2 className="h-4 w-4" />
-            </button>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span
+              className={`h-2 w-2 flex-shrink-0 rounded-full ${stateColors.dot}`}
+              title={wordStateLabels[currentState]}
+            />
+            <h2 className="text-base font-semibold break-words text-foreground">
+              <TargetText>{word}</TargetText>
+            </h2>
+            {speakable && (
+              <button
+                onClick={handleSpeakWord}
+                className="rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                title="Hear pronunciation"
+                aria-label="Hear pronunciation"
+              >
+                <Volume2 className="h-4 w-4" />
+              </button>
+            )}
+            {entry?.ipa && (
+              <TargetText
+                className={`text-xs text-muted-foreground ${
+                  pack.script.direction === 'rtl' ? '' : 'font-mono'
+                }`}
+                as="span"
+              >
+                {entry.ipa}
+              </TargetText>
+            )}
+          </div>
+          {entry?.lemmaInfo && (
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {entry.lemmaInfo.label}{' '}
+              {onLookupWord ? (
+                <NestedWordButton
+                  word={entry.lemmaInfo.stem}
+                  onLookupWord={onLookupWord}
+                  testId="lemma-stem-link"
+                />
+              ) : (
+                <TargetText className="font-medium text-foreground" as="span">
+                  {entry.lemmaInfo.stem}
+                </TargetText>
+              )}
+            </p>
           )}
         </div>
         <button
@@ -957,8 +1012,7 @@ export default function TranslationDrawer({
         </button>
       </div>
 
-      {/* Translation — the one thing you came here for */}
-      <div className="px-3 py-2.5">
+      <div className="px-3 py-2.5" data-testid="word-popup-gloss">
         {isLoading ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
@@ -966,14 +1020,19 @@ export default function TranslationDrawer({
           </div>
         ) : error ? (
           <p className="text-sm text-destructive">{error}</p>
-        ) : primaryGloss ? (
+        ) : aiContextTranslation || firstSense || fallbackTranslation ? (
           <div className="text-sm leading-relaxed text-foreground">
             {primaryPartOfSpeech && (
               <span className="mr-1.5 inline-block rounded bg-muted px-1.5 py-0.5 align-middle text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
                 {primaryPartOfSpeech}
               </span>
             )}
-            {primaryGloss}
+            {aiContextTranslation ??
+              (firstSense ? (
+                <Gloss text={firstSense.gloss} onLookupWord={onLookupWord} />
+              ) : (
+                fallbackTranslation
+              ))}
             {isStreaming && (
               <span
                 className="-mb-0.5 ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-primary"
@@ -986,7 +1045,6 @@ export default function TranslationDrawer({
         )}
       </div>
 
-      {/* Actions — the point of the popup: judge the word and move on. */}
       {(onSetLevel || onMarkKnown || onIgnore) && (
         <div className="space-y-2 border-t border-border bg-muted/50 px-3 py-2.5">
           {onboardingSaveProgress && (
@@ -1068,361 +1126,20 @@ export default function TranslationDrawer({
         </div>
       )}
 
-      {/* Everything else, tucked away by default. */}
-      {hasMoreDetails && (
-        <details key={word} className="group border-t border-border">
-          <summary className="flex cursor-pointer list-none items-center gap-1 px-3 py-2 text-xs font-medium text-muted-foreground hover:bg-accent/50 hover:text-foreground">
-            <ChevronRight className="h-3 w-3 transition-transform group-open:rotate-90" />
-            More details
-          </summary>
-          <div className="max-h-72 space-y-3 overflow-y-auto px-3 pb-3">
-            {hasRichEntry && senses.length > 1 && (
-              <ol className="space-y-2">
-                {senses.map((sense, i) => (
-                  <li key={i} className="flex gap-2 text-sm">
-                    <span className="mt-0.5 flex-shrink-0 text-xs font-medium text-muted-foreground tabular-nums">
-                      {i + 1}.
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      {sense.partOfSpeech && (
-                        <span className="mr-2 inline-block rounded bg-muted px-1.5 py-0.5 align-middle text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
-                          {sense.partOfSpeech}
-                        </span>
-                      )}
-                      <span className="text-foreground">
-                        <Gloss text={sense.gloss} onLookupWord={onLookupWord} />
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            )}
-
-            <div className="flex flex-wrap items-center gap-2">
-              {!isPhrase &&
-                !isLoading &&
-                !isContextLoading &&
-                onRequestContextTranslation &&
-                wordOccursInSentence && (
-                  <button
-                    onClick={onRequestContextTranslation}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-[var(--clay-soft)] px-2.5 py-1 text-xs font-medium text-[var(--clay)] transition-colors hover:bg-[color-mix(in_srgb,var(--clay)_18%,transparent)]"
-                    title="Translate using AI with sentence context"
-                  >
-                    <Zap className="h-3 w-3" />
-                    In context
-                  </button>
-                )}
-              {isContextLoading && (
-                <span className="inline-flex items-center gap-1.5 text-xs text-[var(--clay)]">
-                  <span className="h-3 w-3 animate-spin rounded-full border-2 border-[var(--clay)] border-t-transparent" />
-                  Asking AI…
-                </span>
-              )}
-              {onEnrich &&
-                !isPhrase &&
-                !isLoading &&
-                !isStreaming &&
-                !isContextLoading &&
-                !isEnriching && (
-                  <button
-                    onClick={onEnrich}
-                    className="inline-flex items-center gap-1.5 rounded-md bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                    title="Add IPA, etymology, full senses & related forms"
-                  >
-                    <Sparkles className="h-3 w-3" />
-                    Enrich
-                  </button>
-                )}
-              {isEnriching && (
-                <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <span className="h-3 w-3 animate-spin rounded-full border-2 border-muted-foreground border-t-transparent" />
-                  Enriching…
-                </span>
-              )}
-            </div>
-
-            {aiPhraseDetails &&
-              (aiPhraseDetails.literalBreakdown ||
-                aiPhraseDetails.idiomaticMeaning ||
-                aiPhraseDetails.usageNotes ||
-                aiPhraseDetails.register) && (
-                <div className="space-y-2 border-t border-border pt-3">
-                  {aiPhraseDetails.idiomaticMeaning && (
-                    <div>
-                      <h3 className="mb-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-                        Idiomatic meaning
-                      </h3>
-                      <p className="text-sm leading-relaxed text-foreground">
-                        {aiPhraseDetails.idiomaticMeaning}
-                      </p>
-                    </div>
-                  )}
-                  {aiPhraseDetails.literalBreakdown && (
-                    <div>
-                      <h3 className="mb-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-                        Literally
-                      </h3>
-                      <p className="text-sm leading-relaxed text-foreground italic">
-                        {aiPhraseDetails.literalBreakdown}
-                      </p>
-                    </div>
-                  )}
-                  {aiPhraseDetails.usageNotes && (
-                    <div>
-                      <h3 className="mb-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-                        Usage
-                      </h3>
-                      <p className="text-sm leading-relaxed text-foreground">
-                        {aiPhraseDetails.usageNotes}
-                      </p>
-                    </div>
-                  )}
-                  {aiPhraseDetails.register && aiPhraseDetails.register !== 'neutral' && (
-                    <div className="inline-flex items-center gap-1.5 rounded-md bg-secondary px-2 py-0.5 text-[11px] font-medium text-secondary-foreground">
-                      {aiPhraseDetails.register}
-                    </div>
-                  )}
-                </div>
-              )}
-
-            {entry?.etymology && (
-              <div className="border-t border-border pt-3">
-                <h3 className="mb-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-                  Etymology
-                </h3>
-                <p className="text-sm leading-relaxed text-foreground">{entry.etymology}</p>
-              </div>
-            )}
-
-            {entry?.relatedForms &&
-              entry.relatedForms.length > 0 &&
-              (() => {
-                const total = entry.relatedForms.length;
-                const COLLAPSED_COUNT = 3;
-                const shown = relatedExpanded
-                  ? entry.relatedForms
-                  : entry.relatedForms.slice(0, COLLAPSED_COUNT);
-                const hiddenCount = total - shown.length;
-                return (
-                  <div className="border-t border-border pt-3">
-                    <h3 className="mb-2 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-                      Related forms
-                    </h3>
-                    <ul className="space-y-1">
-                      {shown.map((r, i) => (
-                        <li key={i} className="text-sm">
-                          {onLookupWord ? (
-                            <NestedWordButton
-                              word={r.form}
-                              onLookupWord={onLookupWord}
-                              testId="related-form-link"
-                            />
-                          ) : (
-                            <TargetText className="font-medium text-foreground" as="span">
-                              {r.form}
-                            </TargetText>
-                          )}
-                          <span className="ml-2 text-xs text-muted-foreground">{r.relation}</span>
-                        </li>
-                      ))}
-                    </ul>
-                    {total > COLLAPSED_COUNT && (
-                      <button
-                        onClick={() => setRelatedExpanded((v) => !v)}
-                        className="mt-2 text-xs font-medium text-primary transition-colors hover:text-[var(--primary-text)]"
-                      >
-                        {relatedExpanded ? 'Show fewer' : `Show all (${total})`}
-                        {!relatedExpanded && hiddenCount > 0 && (
-                          <span className="ml-1 text-muted-foreground">+{hiddenCount}</span>
-                        )}
-                      </button>
-                    )}
-                  </div>
-                );
-              })()}
-
-            {sentence && (
-              <div className="flex items-start gap-2 border-t border-border pt-3">
-                <TargetText
-                  className="flex-1 text-sm leading-relaxed text-muted-foreground italic"
-                  as="p"
-                >
-                  {sentence}
-                </TargetText>
-                {speakable && (
-                  <button
-                    onClick={handleSpeakSentence}
-                    className="flex-shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                    title="Hear sentence"
-                    aria-label="Hear sentence"
-                  >
-                    <Volume2 className="h-4 w-4" />
-                  </button>
-                )}
-              </div>
-            )}
-
-            {onRetranslate && (
-              <button
-                onClick={onRetranslate}
-                className="flex w-full items-center justify-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                title="Force fresh AI lookup (ignores dictionary)"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                Re-translate with AI
-              </button>
-            )}
-
-            {!isPhrase && onAddToAnki && (hasRichEntry || fallbackTranslation) && !isLoading && (
-              <button
-                data-testid="add-to-anki-btn"
-                onClick={async () => {
-                  if (ankiStatus === 'loading' || ankiStatus === 'done') return;
-                  setAnkiStatus('loading');
-                  try {
-                    await onAddToAnki();
-                    setAnkiStatus('done');
-                  } catch {
-                    setAnkiStatus('error');
-                  }
-                }}
-                disabled={ankiStatus === 'loading' || ankiStatus === 'done'}
-                className={`flex w-full items-center justify-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
-                  ankiStatus === 'done'
-                    ? 'cursor-default border-primary/40 bg-primary/10 text-[var(--primary-text)]'
-                    : ankiStatus === 'error'
-                      ? 'border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/20'
-                      : 'border-border text-muted-foreground hover:bg-accent hover:text-foreground'
-                }`}
-              >
-                {ankiStatus === 'done'
-                  ? '✓ Added to Anki'
-                  : ankiStatus === 'loading'
-                    ? 'Adding…'
-                    : ankiStatus === 'error'
-                      ? 'Anki error — retry'
-                      : 'Add to Anki'}
-              </button>
-            )}
-
-            {isPhrase && onAddCloze && (fallbackTranslation || aiPhraseDetails) && !isLoading && (
-              <div data-testid="add-cloze-section">
-                {!clozePickerOpen ? (
-                  <button
-                    data-testid="add-cloze-btn"
-                    onClick={() => setClozePickerOpen(true)}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                  >
-                    Add to Anki as Cloze
-                  </button>
-                ) : (
-                  <div className="space-y-2">
-                    <p className="text-xs text-muted-foreground">Pick a word to blank:</p>
-                    <div className="flex flex-wrap gap-1" data-testid="cloze-word-chips">
-                      {word
-                        .split(/\s+/)
-                        .filter(Boolean)
-                        .map((w, i) => (
-                          <button
-                            key={i}
-                            data-testid={`cloze-chip-${i}`}
-                            onClick={() => setClozeBlankWord(clozeBlankWord === w ? null : w)}
-                            className={`rounded px-2 py-0.5 text-sm font-medium transition-colors ${
-                              clozeBlankWord === w
-                                ? 'bg-primary text-primary-foreground'
-                                : 'bg-muted text-foreground hover:bg-accent'
-                            }`}
-                          >
-                            {w}
-                          </button>
-                        ))}
-                    </div>
-                    {clozeBlankWord && (
-                      <p
-                        className="font-mono text-xs text-muted-foreground"
-                        data-testid="cloze-preview"
-                      >
-                        {word
-                          .split(/\s+/)
-                          .filter(Boolean)
-                          .map((w, i) => (
-                            <span key={i}>
-                              {i > 0 && ' '}
-                              {w === clozeBlankWord ? (
-                                <span className="font-semibold text-primary">[{w}]</span>
-                              ) : (
-                                w
-                              )}
-                            </span>
-                          ))}
-                      </p>
-                    )}
-                    <div className="flex gap-2">
-                      <button
-                        data-testid="cloze-send-btn"
-                        onClick={async () => {
-                          if (
-                            !clozeBlankWord ||
-                            clozeStatus === 'loading' ||
-                            clozeStatus === 'done'
-                          )
-                            return;
-                          setClozeStatus('loading');
-                          try {
-                            await onAddCloze(clozeBlankWord);
-                            setClozeStatus('done');
-                          } catch {
-                            setClozeStatus('error');
-                          }
-                        }}
-                        disabled={
-                          !clozeBlankWord || clozeStatus === 'loading' || clozeStatus === 'done'
-                        }
-                        className={`flex-1 rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
-                          !clozeBlankWord || clozeStatus === 'loading'
-                            ? 'cursor-not-allowed border-border text-muted-foreground opacity-50'
-                            : clozeStatus === 'done'
-                              ? 'cursor-default border-primary/40 bg-primary/10 text-[var(--primary-text)]'
-                              : clozeStatus === 'error'
-                                ? 'border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive/20'
-                                : 'border-border text-muted-foreground hover:bg-accent hover:text-foreground'
-                        }`}
-                      >
-                        {clozeStatus === 'done'
-                          ? '✓ Sent to Anki'
-                          : clozeStatus === 'loading'
-                            ? 'Sending…'
-                            : clozeStatus === 'error'
-                              ? 'Error — retry'
-                              : 'Send to Anki'}
-                      </button>
-                      {clozeStatus !== 'done' && (
-                        <button
-                          data-testid="cloze-cancel-btn"
-                          onClick={() => {
-                            setClozePickerOpen(false);
-                            setClozeBlankWord(null);
-                            setClozeStatus('idle');
-                          }}
-                          className="rounded-md border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-                        >
-                          Cancel
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </details>
-      )}
+      <button
+        onClick={() => setExpanded(true)}
+        data-testid="word-popup-details"
+        className="flex w-full items-center justify-center gap-1.5 rounded-b-xl border-t border-border px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground"
+        title="Show all details in the drawer"
+      >
+        <Maximize2 className="h-3.5 w-3.5" />
+        All details
+      </button>
     </div>
   );
 
   if (typeof document === 'undefined') return null;
+  if (popupMode) return popupMounted ? createPortal(popupContent, document.body) : null;
   if (docked) return content;
-  if (!shouldRenderPopup) return null;
-  return createPortal(popupContent, document.body);
+  return createPortal(content, document.body);
 }

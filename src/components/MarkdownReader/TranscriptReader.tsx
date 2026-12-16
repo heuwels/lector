@@ -7,7 +7,7 @@ import { foldWord, lookupByVocabKeys } from '@/lib/languages';
 import type { TranscriptSegment, WordState } from '@/types';
 import type { WordAnchor, WordSource } from './types';
 import type { ActiveReaderWord } from './ReaderArticle';
-import { collectWords, computePhraseHighlightSet, splitWords } from './utils';
+import { collectWords, computePhraseHighlightSet, splitWords, wordAnchor } from './utils';
 import { wordReading, type AnnotationMode } from './annotation';
 import { readerWrapClass } from './wrap';
 import { proseStyleVars, type ProseStyle } from '@/lib/prose-style';
@@ -165,7 +165,7 @@ function TranscriptReader({
                     onActivate={(text, element) => {
                       onClearPhrase();
                       onActivateWord({ blockId: segmentIndex, wordIndex: thisIndex });
-                      onWordClick(text, segment.text, element.getBoundingClientRect(), source);
+                      onWordClick(text, segment.text, wordAnchor(element), source);
                     }}
                   />
                 );

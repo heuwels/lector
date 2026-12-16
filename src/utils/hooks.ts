@@ -8,8 +8,10 @@ import {
   getLanguageSnapshot,
   getStoredTheme,
   readSidebarCollapsed,
+  readWordPanelStyle,
   subscribeToSidebarCollapsed,
   subscribeToStorage,
+  subscribeToWordPanelStyle,
   writeSidebarCollapsed,
 } from './storage';
 import {
@@ -18,6 +20,7 @@ import {
   subscribeToProseStyle,
 } from './prose-style-storage';
 import type { ProseStyleSettings } from '@/lib/prose-style';
+import { DEFAULT_WORD_PANEL_STYLE, type WordPanelStyle } from '@/lib/word-panel-style';
 import { applyTheme, getEffectiveTheme } from './theme';
 import { Theme } from '@/types/theme';
 import { SETTINGS_KEYS } from '@/app/settings/constants';
@@ -173,4 +176,13 @@ export function useSidebarCollapsed() {
     collapsed,
     setCollapsed: writeSidebarCollapsed,
   };
+}
+
+/** How a word lookup opens on a small screen. Stored on this device, like the prose style. */
+export function useWordPanelStyle(): WordPanelStyle {
+  return useSyncExternalStore(
+    subscribeToWordPanelStyle,
+    readWordPanelStyle,
+    () => DEFAULT_WORD_PANEL_STYLE,
+  );
 }
