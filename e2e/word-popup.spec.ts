@@ -72,6 +72,13 @@ function readerWords(page: Page): Locator {
   return page.locator('article [data-testid="reader-word"]');
 }
 
+/** Attach a screenshot to the HTML report, as proof for the PR. */
+async function attachScreenshot(page: Page, name: string) {
+  // The drawer slides in for 300 ms.
+  await page.waitForTimeout(400);
+  await test.info().attach(name, { body: await page.screenshot(), contentType: 'image/png' });
+}
+
 /** Wait for the gloss, so that a level key or a level button has a translation to save. */
 async function expectGloss(popup: Locator, word: string) {
   await expect(popup.getByRole('heading', { name: word })).toBeVisible({ timeout: 5000 });
@@ -113,6 +120,7 @@ test.describe('Word popup on a phone', () => {
     if (!wordBox || !popupBox) throw new Error('no box');
     expect(popupBox.y).toBeGreaterThanOrEqual(wordBox.y + wordBox.height);
     expect(popupBox.x + popupBox.width).toBeLessThanOrEqual(PHONE.width);
+    await attachScreenshot(page, 'mobile-popup');
   });
 
   test('All details opens the full drawer for the same word', async ({ page }) => {
@@ -129,6 +137,7 @@ test.describe('Word popup on a phone', () => {
     await expect(popup).toHaveCount(0);
     const drawerBox = await drawer.boundingBox();
     expect(drawerBox?.width).toBeGreaterThanOrEqual(PHONE.width - 1);
+    await attachScreenshot(page, 'popup-to-drawer');
 
     // The drawer is for this lookup only. The next tap opens the popup again.
     await drawer.getByRole('button', { name: 'Close' }).tap();
@@ -290,6 +299,7 @@ test.describe('Word popup on a phone', () => {
     await expect(drawer).toHaveClass(/translate-x-0/, { timeout: 5000 });
     await expect(drawer.getByRole('heading').first()).toHaveText('flimtrap');
     await expect(page.getByTestId('word-popup')).toHaveCount(0);
+    await attachScreenshot(page, 'mobile-drawer-setting');
   });
 });
 
@@ -315,6 +325,7 @@ test.describe('Word lookup on a desktop', () => {
     await expect(drawer).toHaveClass(/translate-x-0/, { timeout: 5000 });
     await expect(drawer.getByRole('heading').first()).toHaveText('flimtrap');
     await expect(page.getByTestId('word-popup')).toHaveCount(0);
+    await attachScreenshot(page, 'desktop-drawer');
   });
 
   test('1024px is a desktop and 1023px is a small screen', async ({ page }) => {
