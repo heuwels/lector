@@ -94,6 +94,39 @@ test.describe('YouTube transcript import', () => {
     await expect(page.getByTestId('translation-drawer')).toBeVisible();
   });
 
+  test('a drag selection across cues leaves the timestamps out of the selected text', async ({
+    page,
+  }) => {
+    const res = await page.request.post(apiUrl('/api/import/youtube'), {
+      data: { url: VIDEO_URL, languageCode: 'af', kind: 'standard', language: 'af' },
+    });
+    const { lessonId } = await res.json();
+
+    await page.goto(`/read/${lessonId}`);
+    await expect(page.getByTestId('transcript-reader')).toBeVisible({ timeout: 15000 });
+
+    const labels = await page.getByTestId('transcript-timestamp').allInnerTexts();
+    expect(labels.length).toBeGreaterThanOrEqual(2);
+
+    const firstText = page.getByTestId('transcript-segment').nth(0).locator('p');
+    const secondText = page.getByTestId('transcript-segment').nth(1).locator('p');
+    const from = await firstText.boundingBox();
+    const to = await secondText.boundingBox();
+    expect(from).not.toBeNull();
+    expect(to).not.toBeNull();
+
+    await page.mouse.move(from!.x + 2, from!.y + from!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to!.x + to!.width - 2, to!.y + to!.height / 2, { steps: 12 });
+    await page.mouse.up();
+
+    const selected = await page.evaluate(() => window.getSelection()?.toString() ?? '');
+    expect(selected.trim().length).toBeGreaterThan(0);
+    for (const label of labels) {
+      expect(selected).not.toContain(label);
+    }
+  });
+
   test('pre-seeded known words highlight in the transcript', async ({ page }) => {
     // Seed "die" as known before importing (active-language rules apply).
     await page.request.post(apiUrl('/api/vocab'), {
