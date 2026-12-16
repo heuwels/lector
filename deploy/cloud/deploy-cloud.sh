@@ -169,6 +169,8 @@ SENTRY_DSN sentry-dsn
 SENTRY_TRACES_SAMPLE_RATE sentry-traces-sample-rate
 ANALYTICS_FORWARDING_URL analytics-forwarding-url
 ANALYTICS_WEBSITE_ID analytics-website-id
+LECTOR_PREVIEW_GLOSS_LANGUAGES preview-gloss-languages
+LECTOR_PREVIEW_LANGUAGES preview-languages
 MAPPINGS
 if ! set_image "$DESIRED_IMAGE"; then
   echo "could not pin $DESIRED_IMAGE in $COMPOSE" >&2

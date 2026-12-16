@@ -38,6 +38,8 @@ SENTRY_DSN sentry-dsn
 SENTRY_TRACES_SAMPLE_RATE sentry-traces-sample-rate
 ANALYTICS_FORWARDING_URL analytics-forwarding-url
 ANALYTICS_WEBSITE_ID analytics-website-id
+LECTOR_PREVIEW_GLOSS_LANGUAGES preview-gloss-languages
+LECTOR_PREVIEW_LANGUAGES preview-languages
 MAPPINGS
 grep -q '^BYOK_ENCRYPTION_KEY=fixture-key$' "$LECTOR_ROOT/.env"
 exit "${UPDATE_EXIT:-0}"
@@ -123,6 +125,8 @@ SENTRY_DSN sentry-dsn
 SENTRY_TRACES_SAMPLE_RATE sentry-traces-sample-rate
 ANALYTICS_FORWARDING_URL analytics-forwarding-url
 ANALYTICS_WEBSITE_ID analytics-website-id
+LECTOR_PREVIEW_GLOSS_LANGUAGES preview-gloss-languages
+LECTOR_PREVIEW_LANGUAGES preview-languages
 MAPPINGS
 grep -q '^BYOK_ENCRYPTION_KEY=fixture-key$' "$ROOT/lector/.env"
 

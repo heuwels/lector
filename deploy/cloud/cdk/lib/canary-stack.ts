@@ -76,6 +76,8 @@ import { Construct } from 'constructs';
  *   /lector/canary/admin-emails        String        optional — LECTOR_ADMIN_EMAILS (comma-separated admin-dashboard operators, #221)
  *   /lector/canary/sentry-dsn          String        optional — SENTRY_DSN (error tracking + tracing, API + browser; public DSN; unset = off)
  *   /lector/canary/sentry-traces-sample-rate String  optional — SENTRY_TRACES_SAMPLE_RATE (0–1, server/API only; 0 = errors only)
+ *   /lector/canary/preview-gloss-languages String    optional — LECTOR_PREVIEW_GLOSS_LANGUAGES (#583 — comma-separated gloss languages beside English, e.g. "es,fr", no spaces; unset = English only)
+ *   /lector/canary/preview-languages   String        optional — LECTOR_PREVIEW_LANGUAGES (#585 — comma-separated hidden packs that the pickers offer, e.g. "en", no spaces; unset = none)
  *   /lector/canary/transcribe-worker   String        optional — TRANSCRIBE_WORKER ("1" boots the audio-transcription drain loop, #185)
  *   /lector/canary/asr-url             String        optional — ASR_URL (OpenAI-compatible transcription endpoint; hosted boxes use a hosted ASR — OpenRouter "https://openrouter.ai/api" (reuse the deployment key) or Groq "https://api.groq.com/openai". Never run Whisper on the instance.)
  *   /lector/canary/asr-api-key         SecureString  optional — ASR_API_KEY (bearer for the ASR endpoint; for OpenRouter, the same value as openrouter-api-key)
@@ -365,6 +367,10 @@ put SENTRY_DSN            sentry-dsn
 put SENTRY_TRACES_SAMPLE_RATE sentry-traces-sample-rate
 put ANALYTICS_FORWARDING_URL analytics-forwarding-url
 put ANALYTICS_WEBSITE_ID analytics-website-id
+# Preview gates (#583, #585). Unset on a deployment means English meanings
+# only and no hidden pack in the pickers.
+put LECTOR_PREVIEW_GLOSS_LANGUAGES preview-gloss-languages
+put LECTOR_PREVIEW_LANGUAGES preview-languages
 # Audio-lesson transcription (#185): worker gate + external OpenAI-compatible
 # ASR endpoint (Groq on hosted boxes — never run Whisper on the instance).
 put TRANSCRIBE_WORKER     transcribe-worker
