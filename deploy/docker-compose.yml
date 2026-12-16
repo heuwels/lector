@@ -72,6 +72,10 @@ services:
       # add its language in the picker. Name languages to pre-fetch them at
       # boot, or use `all` for every published language.
       - DICT_LANGS=${DICT_LANGS:-}
+      # Hidden language packs that the pickers offer on this deployment (#585),
+      # as a comma-separated list of codes, for example `en`. Interface only:
+      # the API accepts every pack. Injected into /__env.js at startup.
+      - LECTOR_PREVIEW_LANGUAGES=${LECTOR_PREVIEW_LANGUAGES:-}
       # Set to 0 to never download. Use it with the `:full` image tag, which
       # bakes every dictionary, for an install with no internet.
       - DICT_FETCH=${DICT_FETCH:-}

@@ -29,6 +29,18 @@ Switching language already works end-to-end: `LanguageSelector` writes both the 
 
 ---
 
+## Hidden packs (#585)
+
+A pack that is not ready for learners can ship hidden. Set `availability: 'hidden'` in its manifest. Leave the field out for a live pack.
+
+- The setup page and the add choices do not show a hidden pack.
+- The gate is for the interface only. The API accepts a hidden pack. A hidden pack stays a full registry pack, so its rows tokenize, export and restore.
+- An account that already uses a hidden pack keeps it. The app does not change to another language.
+- Set `LECTOR_PREVIEW_LANGUAGES=en` on a test deployment to show a hidden pack in the pickers. The browser reads it from `/__env.js`.
+- English (`en`) is hidden until a gloss pair works. It has no dictionary and no cloze bank yet.
+
+To add a pack, follow the steps at the top of `languages/registry.ts`. Start the pack as hidden. When the pack has a dictionary and a gloss path, change it to live.
+
 ## Already done (the abstraction exists and is used)
 
 | Area | Evidence |

@@ -502,6 +502,11 @@
   N("file:claude", "file", "claude.ts", { path: "src/lib/claude.ts", domain: "translation" });
   N("file:languages-client", "file", "languages.ts (client)", { path: "src/lib/languages.ts" });
   N("file:pack-registry", "file", "languages/registry.ts", { path: "languages/registry.ts" });
+  N("file:pack-availability", "file", "languages/availability.ts", {
+    path: "languages/availability.ts",
+    domain: "onboarding",
+    summary: "Decides which packs the pickers offer. A hidden pack is offered only under LECTOR_PREVIEW_LANGUAGES. Interface only.",
+  });
   N("file:words", "file", "words.ts", { path: "src/lib/words.ts" });
   N("file:tts", "file", "tts.ts", { path: "src/lib/tts.ts", domain: "listen" });
   N("file:optimistic-state", "file", "optimistic-word-state.ts", { path: "src/components/MarkdownReader/optimistic-word-state.ts", domain: "vocabulary" });
@@ -1042,6 +1047,10 @@
   edge("fn:translateGloss", "fn:streamWordGloss", "calls");
   edge("fn:foldWord", "file:pack-registry", "in");
   edge("file:languages-client", "file:pack-registry", "uses");
+  edge("file:pack-availability", "file:pack-registry", "uses");
+  edge("file:setup-page", "file:pack-availability", "uses");
+  edge("file:language-selector", "file:pack-availability", "uses");
+  edge("file:languages-settings", "file:pack-availability", "uses");
   edge("layer:client", "file:languages-client", "uses");
   edge("fn:incrementDailyStat", "file:data-layer", "in");
   edge("fn:incrementDailyStat", "route:stats-today", "http");

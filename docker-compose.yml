@@ -54,6 +54,10 @@ services:
       # the picker. Name languages here to pre-fetch them at boot, or use `all`
       # for every published language. Set DICT_FETCH=0 to never download.
       - DICT_LANGS=${DICT_LANGS:-}
+      # Hidden language packs that the pickers offer on this deployment (#585),
+      # as a comma-separated list of codes, for example `en`. Interface only:
+      # the API accepts every pack. Injected into /__env.js at startup.
+      - LECTOR_PREVIEW_LANGUAGES=${LECTOR_PREVIEW_LANGUAGES:-}
     volumes:
       - ./data:/app/data
       # Dictionaries are downloaded, not shipped, so they need to outlive an
