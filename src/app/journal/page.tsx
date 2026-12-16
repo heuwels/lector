@@ -5,47 +5,38 @@ import { Loader2, Plus, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   type JournalEntry,
-  createJournalEntry,
   deleteJournalEntry,
+  getActiveLanguage,
   getJournalEntries,
-  saveJournalEntry,
   submitJournalForCorrection,
-  updateJournalDraft,
   updateJournalRevision,
 } from '@/lib/data-layer';
+import { bounceToLogin, bounceToSubscribe } from '@/lib/api-base';
+import { activeTenantId } from '@/lib/language-cache';
+import { listLocalDrafts, removeLocalDraft, writeLocalDraft } from '@/lib/journal-local-draft';
 import { Button } from '@/components/ui/button';
 import PageHeader from '@/components/PageHeader';
 import { useActiveLanguage } from '@/utils/hooks';
 import { countTypedWords } from '@/lib/languages';
 import { dateStringInTimeZone } from '@/lib/dates';
-import { entryLabel, firstLine } from './utils';
+import { entryLabel, firstLine, isEditableDraft, newEntryId } from './utils';
+import { DraftPipeline, type Draft, type PipelineStatus } from './save-pipeline';
+import { journalDraftTransport } from './draft-transport';
 import CritiquePanel from './components/CritiquePanel';
 import CorrectionView from './components/CorrectionView';
 import EntrySidebar from './components/EntrySidebar';
 import NotebookPage, { type JournalFace } from './components/NotebookPage';
 import RevisionPanel from './components/RevisionPanel';
+import SaveState, { failureText } from './components/SaveState';
 
 function todayKey(): string {
   return dateStringInTimeZone(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
 }
 
-type DraftState = 'idle' | 'dirty' | 'saving' | 'saved';
-
-/** One draft write, bound to the page it was typed on. */
-interface PendingSave {
-  text: string;
-  title: string;
-  session: number;
-  /** The entry the page already edits, or null for a page not yet on the server. */
-  entryId: string | null;
-}
-
-function DraftIndicator({ state }: { state: DraftState }) {
-  if (state === 'idle') return null;
-  if (state === 'saving') return <span>Saving…</span>;
-  if (state === 'saved') return <span className="text-primary">Draft saved</span>;
-  return <span>Unsaved changes</span>;
-}
+const RESTORED_NOTICE =
+  'Lector found text on this device that the server did not have. The text is back in the editor, and Lector saves it now.';
+const RESTORED_NEW_NOTICE =
+  'Lector found text on this device for a page that is finished or deleted. The text is on a new page now.';
 
 /** The header text when the learner has not written a title. */
 function fallbackTitle(body: string, composing: boolean): string {
@@ -55,8 +46,9 @@ function fallbackTitle(body: string, composing: boolean): string {
 }
 
 function facesFor(entry: JournalEntry | null, composing: boolean): JournalFace[] {
-  if (composing || !entry || entry.status === 'draft') return ['writing'];
-  if (entry.corrections === null) return ['writing'];
+  if (composing || !entry || entry.corrections === null) return ['writing'];
+  // A draft with a correction (only a restore makes one) has no revision step.
+  if (entry.status === 'draft') return ['writing', 'corrections', 'critique'];
   return ['writing', 'corrections', 'critique', 'revision'];
 }
 
@@ -64,44 +56,35 @@ export default function JournalPage() {
   const activeLang = useActiveLanguage();
   const [bodyText, setBodyText] = useState('');
   const [titleText, setTitleText] = useState('');
+  // The server entry the editor writes to, or null before the first save of a new page.
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isSavingEntry, setIsSavingEntry] = useState(false);
   const [isCorrecting, setIsCorrecting] = useState(false);
   const [isSavingRevision, setIsSavingRevision] = useState(false);
-  const [draftState, setDraftState] = useState<DraftState>('idle');
+  const [saveStatus, setSaveStatus] = useState<PipelineStatus>({ state: 'idle' });
+  const [keptOnDevice, setKeptOnDevice] = useState(true);
+  const [notice, setNotice] = useState<string | null>(null);
   const [revisionStatus, setRevisionStatus] = useState<string | null>(null);
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [activeId, setActiveId] = useState<string | 'new' | null>('new');
   const [face, setFace] = useState<JournalFace>('writing');
   const [revisionText, setRevisionText] = useState('');
-  const autoSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Mirrors `editingId` for async work, which must not read a stale closure.
-  const editingIdRef = useRef<string | null>(null);
-  // Which page the learner is composing. Bumps whenever the editor moves to a
-  // different page, so a save that finishes late cannot attach its entry to the
-  // page that is open now.
-  const pageSession = useRef(0);
-  // One in-flight create per page, so autosave and Finish never make two entries.
-  const pendingCreate = useRef<{ session: number; promise: Promise<string | null> } | null>(null);
-  // The autosave that is waiting on its timer, so it can run early on demand.
-  const pendingSave = useRef<PendingSave | null>(null);
-  // Bumps on every keystroke so a slow save cannot report a newer draft as saved.
-  const editSeq = useRef(0);
+  // One save pipeline per page (see save-pipeline.ts). Null when no page is open for writing.
+  const pipelineRef = useRef<DraftPipeline | null>(null);
+  // The device-copy key of the open page: its entry id, chosen here for a new page.
+  const pageKeyRef = useRef<string | null>(null);
+  // True once the learner types. The first list load then leaves the editor alone.
+  const typedRef = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
-  const setEditing = (id: string | null) => {
-    editingIdRef.current = id;
-    setEditingId(id);
-  };
-
-  const composing = activeId === 'new' || (activeId !== null && editingId === activeId);
+  const editorOpen = activeId === 'new' || (activeId !== null && editingId === activeId);
   const selected = entries.find((entry) => entry.id === activeId) ?? null;
   const selectedIndex = selected ? entries.findIndex((entry) => entry.id === selected.id) : -1;
-  const faces = facesFor(selected, composing && activeId === 'new');
+  const faces = facesFor(selected, activeId === 'new');
   const wordCount = countTypedWords(bodyText, activeLang);
   const entryDate = selected?.entryDate ?? todayKey();
   const titlePlaceholder = fallbackTitle(bodyText, true);
-  const title = composing
+  const title = editorOpen
     ? titleText
     : selected
       ? entryLabel(selected) || fallbackTitle(selected.body, false)
@@ -109,30 +92,153 @@ export default function JournalPage() {
 
   const refresh = async () => {
     const nextEntries = await getJournalEntries(200);
+    // A failed load answers with an error object, not a list. Keep the old list.
+    if (!Array.isArray(nextEntries)) return entries;
     setEntries(nextEntries);
     return nextEntries;
   };
 
-  useEffect(() => {
-    void (async () => {
-      const nextEntries = await refresh();
-      if (nextEntries.length > 0) {
-        const first = nextEntries[0];
-        setActiveId(first.id);
-        if (first.status === 'draft') {
-          setBodyText(first.body);
-          setTitleText(first.title ?? '');
-          setEditing(first.id);
-        } else {
-          setBodyText('');
-          setTitleText('');
-          setEditing(null);
-          setRevisionText(first.revision ?? '');
+  /** Write the device copy of the open page. */
+  const keepOnDevice = (pipeline: DraftPipeline, draft: Draft) => {
+    const tenant = activeTenantId();
+    const page = pageKeyRef.current;
+    if (!tenant || !page) return;
+    setKeptOnDevice(
+      writeLocalDraft(tenant, {
+        page,
+        entryId: pipeline.entryId,
+        language: getActiveLanguage(),
+        text: draft.text,
+        title: draft.title,
+        baseUpdatedAt: pipeline.updatedAt,
+        savedAt: Date.now(),
+      }),
+    );
+  };
+
+  /** Stop writing to the open page. Its last edit still goes to the server. */
+  const leavePage = (options: { send: boolean } = { send: true }) => {
+    const previous = pipelineRef.current;
+    if (previous) {
+      if (options.send) void previous.flush();
+      previous.dispose();
+    }
+    pipelineRef.current = null;
+    pageKeyRef.current = null;
+  };
+
+  type PageSpec = { entry: JournalEntry | null; id: string; baseUpdatedAt: string | null };
+
+  /** Make the pipeline for a page and make it current. Sets no React state. */
+  const attachPage = (page: PageSpec): DraftPipeline => {
+    leavePage();
+    const pageKey = page.id;
+    const pipeline: DraftPipeline = new DraftPipeline({
+      transport: journalDraftTransport,
+      entryId: page.entry ? page.entry.id : null,
+      newEntryId: page.entry ? undefined : page.id,
+      updatedAt: page.baseUpdatedAt,
+      saved: page.entry ? { text: page.entry.body, title: page.entry.title ?? '' } : null,
+      onStatus: (status) => {
+        if (pipelineRef.current === pipeline) setSaveStatus(status);
+      },
+      onEntryCreated: (id) => {
+        if (pipelineRef.current !== pipeline) return;
+        void refresh().then(() => {
+          if (pipelineRef.current !== pipeline) return;
+          setEditingId(id);
+          setActiveId((active) => (active === 'new' ? id : active));
+        });
+      },
+      onSaved: ({ entryId, updatedAt, latest }) => {
+        const tenant = activeTenantId();
+        if (tenant) {
+          if (latest) {
+            removeLocalDraft(tenant, pageKey);
+          } else {
+            // Newer text waits: keep it, now based on the copy the server has.
+            writeLocalDraft(tenant, {
+              page: pageKey,
+              entryId,
+              language: getActiveLanguage(),
+              text: pipeline.draft.text,
+              title: pipeline.draft.title,
+              baseUpdatedAt: updatedAt,
+              savedAt: Date.now(),
+            });
+          }
         }
-        setFace('writing');
+        if (latest && pipelineRef.current === pipeline) void refresh();
+      },
+    });
+    pipelineRef.current = pipeline;
+    pageKeyRef.current = pageKey;
+    return pipeline;
+  };
+
+  /** Open a page for writing: an editable draft, or a new page with a fresh id. */
+  const startPage = (page: PageSpec): DraftPipeline => {
+    const pipeline = attachPage(page);
+    setSaveStatus({ state: 'idle' });
+    setEditingId(page.entry ? page.entry.id : null);
+    return pipeline;
+  };
+
+  const startNewPage = (id = newEntryId()) => startPage({ entry: null, id, baseUpdatedAt: null });
+
+  /**
+   * Put a device copy back in the editor, newest first. True when one was put
+   * back. Copies the server already holds are deleted.
+   */
+  const restoreFromDevice = (list: JournalEntry[]): boolean => {
+    const tenant = activeTenantId();
+    if (!tenant) return false;
+    const language = getActiveLanguage();
+    for (const copy of listLocalDrafts(tenant)) {
+      if (copy.language !== language) continue;
+      const entry = list.find((item) => item.id === copy.page) ?? null;
+      const serverHasIt =
+        entry !== null && entry.body === copy.text && (entry.title ?? '') === copy.title.trim();
+      if (!copy.text.trim() || serverHasIt) {
+        removeLocalDraft(tenant, copy.page);
+        continue;
       }
-    })();
-  }, []);
+      // The learner already writes on a new page. Keep the copy for the next visit.
+      if (typedRef.current) return false;
+
+      let pipeline: DraftPipeline;
+      if (entry && isEditableDraft(entry)) {
+        setActiveId(entry.id);
+        pipeline = startPage({
+          entry,
+          id: entry.id,
+          baseUpdatedAt: copy.baseUpdatedAt ?? entry.updatedAt,
+        });
+        setNotice(RESTORED_NOTICE);
+      } else if (!entry && copy.entryId === null) {
+        // The page never reached the server, or its create answer was lost.
+        // The create sends the same id, so it cannot make a second entry.
+        setActiveId('new');
+        pipeline = startNewPage(copy.page);
+        setNotice(RESTORED_NOTICE);
+      } else {
+        // Finished, corrected, or deleted: never write over it. Use a new page.
+        removeLocalDraft(tenant, copy.page);
+        setActiveId('new');
+        pipeline = startNewPage();
+        setNotice(RESTORED_NEW_NOTICE);
+      }
+      setFace('writing');
+      setRevisionText('');
+      setBodyText(copy.text);
+      setTitleText(copy.title);
+      const draft = { text: copy.text, title: copy.title };
+      keepOnDevice(pipeline, draft);
+      pipeline.edit(draft);
+      return true;
+    }
+    return false;
+  };
 
   const pageNav = useRef({ goOlder: () => {}, goNewer: () => {} });
 
@@ -142,167 +248,120 @@ export default function JournalPage() {
   };
 
   const handleNewEntry = () => {
-    void flushAutoSave();
-    pageSession.current += 1;
+    startNewPage();
     setBodyText('');
     setTitleText('');
-    setEditing(null);
-    setDraftState('idle');
+    setNotice(null);
     setActiveId('new');
     setFace('writing');
     setRevisionText('');
   };
 
   const openEntry = (entry: JournalEntry) => {
-    if (entry.id !== editingIdRef.current) {
-      void flushAutoSave();
-      pageSession.current += 1;
+    // The page that is open already: the editor holds newer text than the list.
+    if (pipelineRef.current && entry.id === pipelineRef.current.entryId) {
+      setActiveId(entry.id);
+      setFace('writing');
+      return;
     }
     setActiveId(entry.id);
     setFace('writing');
-    setDraftState('idle');
-    if (entry.status === 'draft') {
+    setNotice(null);
+    if (isEditableDraft(entry)) {
+      startPage({ entry, id: entry.id, baseUpdatedAt: entry.updatedAt });
       setBodyText(entry.body);
       setTitleText(entry.title ?? '');
-      setEditing(entry.id);
       setRevisionText('');
     } else {
+      leavePage();
+      setEditingId(null);
+      setSaveStatus({ state: 'idle' });
       setBodyText('');
       setTitleText('');
-      setEditing(null);
       setRevisionText(entry.revision ?? '');
     }
   };
 
-  /**
-   * The row on the server for the page in `session`: the entry it already
-   * edits, or one new entry created once. Returns null when the server
-   * refuses (plan limit or failure). A create that lands after the learner has
-   * moved to another page still returns its id, but does not become the
-   * editor's entry.
-   */
-  const ensureEntry = async (save: PendingSave): Promise<string | null> => {
-    if (save.entryId) return save.entryId;
-    if (pendingCreate.current?.session === save.session) return pendingCreate.current.promise;
-    const promise = (async () => {
-      try {
-        const res = await createJournalEntry(save.text, save.title);
-        if (!res.ok) {
-          if (res.status !== 429) toast.error('Failed to save');
-          return null;
-        }
-        const { id } = (await res.json()) as { id: string };
-        // Only the ref for now: later keystrokes must update this row, but the
-        // editor must not switch to it before the list refresh includes it, or
-        // the textarea unmounts for a frame and drops the caret.
-        if (pageSession.current === save.session) editingIdRef.current = id;
-        return id;
-      } finally {
-        if (pendingCreate.current?.session === save.session) pendingCreate.current = null;
-      }
-    })();
-    pendingCreate.current = { session: save.session, promise };
-    return promise;
+  const handleEdit = (text: string, nextTitle: string) => {
+    typedRef.current = true;
+    setBodyText(text);
+    setTitleText(nextTitle);
+    const pipeline = pipelineRef.current ?? startNewPage();
+    const draft = { text, title: nextTitle };
+    // The device copy first, so no failure or redirect can lose the words.
+    keepOnDevice(pipeline, draft);
+    pipeline.edit(draft);
   };
 
-  /** Write the draft now. Creates the entry on the first save of a new page. */
-  const saveDraft = async (save: PendingSave) => {
-    const seq = editSeq.current;
-    const current = () => pageSession.current === save.session;
-    if (current()) setDraftState('saving');
-    try {
-      const id = await ensureEntry(save);
-      if (!id) {
-        if (current()) setDraftState('dirty');
-        return;
-      }
-      if (save.entryId) {
-        const res = await updateJournalDraft(id, save.text, save.title);
-        if (!res.ok) {
-          if (current()) setDraftState('dirty');
-          return;
-        }
-      }
-      await refresh();
-      if (current()) {
-        // A new page becomes a draft on the timeline once it exists on the server.
-        setEditingId(id);
-        setActiveId((active) => (active === 'new' ? id : active));
-        if (editSeq.current === seq) setDraftState('saved');
-      }
-    } catch {
-      if (current()) setDraftState('dirty');
+  const handleBodyChange = (text: string) => handleEdit(text, titleText);
+  const handleTitleChange = (text: string) => handleEdit(bodyText, text);
+
+  useEffect(() => {
+    // The empty new page the editor shows first. The state already says so.
+    if (!pipelineRef.current) attachPage({ entry: null, id: newEntryId(), baseUpdatedAt: null });
+    // React runs this effect twice in development. Only the live run may act.
+    let cancelled = false;
+    void (async () => {
+      const nextEntries = await refresh();
+      if (cancelled) return;
+      if (restoreFromDevice(nextEntries)) return;
+      // Text typed before the list arrived stays where it is (#616).
+      if (typedRef.current) return;
+      if (nextEntries.length > 0) openEntry(nextEntries[0]);
+    })();
+    // Save on the way out. A hidden tab on a phone often never comes back.
+    const onExit = () => pipelineRef.current?.flushForExit();
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') onExit();
+    };
+    window.addEventListener('pagehide', onExit);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('pagehide', onExit);
+      document.removeEventListener('visibilitychange', onVisibility);
+      // A move to another route: send the last edit, then let go of the page.
+      leavePage();
+    };
+    // Mount only: the handlers read refs, never render-time state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleRetry = () => {
+    void pipelineRef.current?.flush();
+  };
+
+  const handleConflict = async (choice: 'mine' | 'theirs') => {
+    const pipeline = pipelineRef.current;
+    if (!pipeline) return;
+    const server = await pipeline.resolveConflict(choice);
+    if (server && pipelineRef.current === pipeline) {
+      setBodyText(server.text);
+      setTitleText(server.title);
     }
   };
 
-  // Autosave a draft three seconds after the last keystroke in either field.
-  const scheduleAutoSave = (text: string, title: string) => {
-    editSeq.current += 1;
-    if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
-    autoSaveTimer.current = null;
-    pendingSave.current = null;
-    if (!text.trim()) return;
-    setDraftState('dirty');
-    const save: PendingSave = {
-      text,
-      title,
-      session: pageSession.current,
-      entryId: editingIdRef.current,
-    };
-    pendingSave.current = save;
-    autoSaveTimer.current = setTimeout(() => {
-      autoSaveTimer.current = null;
-      pendingSave.current = null;
-      void saveDraft(save);
-    }, 3000);
-  };
-
-  /** Run a pending autosave now, for example before the learner leaves the page. */
-  const flushAutoSave = async () => {
-    const save = pendingSave.current;
-    if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
-    autoSaveTimer.current = null;
-    pendingSave.current = null;
-    if (save) await saveDraft(save);
-  };
-
-  const handleBodyChange = (text: string) => {
-    setBodyText(text);
-    scheduleAutoSave(text, titleText);
-  };
-
-  const handleTitleChange = (text: string) => {
-    setTitleText(text);
-    scheduleAutoSave(bodyText, text);
-  };
-
-  /** Create if needed, then finish the page. Returns the id, or null on failure. */
+  /** Save the newest text and finish the page. Returns the id, or null on failure. */
   const saveEntry = async (): Promise<string | null> => {
-    if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
-    autoSaveTimer.current = null;
-    pendingSave.current = null;
-    const id = await ensureEntry({
-      text: bodyText,
-      title: titleText,
-      session: pageSession.current,
-      entryId: editingIdRef.current,
-    });
-    if (!id) return null;
-    const res = await saveJournalEntry(id, bodyText, titleText);
-    if (!res.ok) {
-      if (res.status !== 429) toast.error('Failed to save');
+    const pipeline = pipelineRef.current;
+    if (!pipeline) return null;
+    const result = await pipeline.finish();
+    if (!result.ok) {
+      // The action bar shows the reason. A plan limit also shows its own prompt.
+      if (result.failure && result.failure.kind !== 'plan-limit') {
+        toast.error(failureText(result.failure, keptOnDevice));
+      }
       return null;
     }
     const next = await refresh();
-    const saved = next.find((entry) => entry.id === id);
-    // The page is finished: a late autosave for it must not touch the editor.
-    pageSession.current += 1;
-    setEditing(null);
-    setDraftState('idle');
-    setActiveId(id);
+    const saved = next.find((entry) => entry.id === result.id);
+    if (pipelineRef.current === pipeline) leavePage({ send: false });
+    setEditingId(null);
+    setSaveStatus({ state: 'idle' });
+    setActiveId(result.id);
     setFace('writing');
     if (saved) setRevisionText(saved.revision ?? '');
-    return id;
+    return result.id;
   };
 
   const handleSave = async () => {
@@ -386,9 +445,18 @@ export default function JournalPage() {
   const handleDelete = async (id: string) => {
     if (!confirm('Delete this journal entry?')) return;
     try {
+      const editingThis = pipelineRef.current?.entryId === id;
+      if (editingThis) {
+        // Do not send the last edit of a page that is about to go, and do not
+        // keep its device copy: a later visit must not bring it back.
+        const tenant = activeTenantId();
+        const page = pageKeyRef.current;
+        leavePage({ send: false });
+        if (tenant && page) removeLocalDraft(tenant, page);
+      }
       await deleteJournalEntry(id);
       const next = await refresh();
-      if (activeId === id || editingId === id) {
+      if (editingThis || activeId === id) {
         if (next[0]) openEntry(next[0]);
         else handleNewEntry();
       }
@@ -437,7 +505,7 @@ export default function JournalPage() {
       : selectedIndex >= 0 && selectedIndex < entries.length - 1;
   const canNext = activeId !== 'new' && selectedIndex > 0;
 
-  const showEditor = activeId === 'new' || (selected !== null && selected.status === 'draft');
+  const showEditor = editorOpen;
   const showUncorrected =
     selected !== null && selected.status === 'submitted' && selected.corrections === null;
   const currentFace = faces.includes(face) ? face : 'writing';
@@ -473,7 +541,7 @@ export default function JournalPage() {
         <NotebookPage
           title={title}
           titlePlaceholder={titlePlaceholder}
-          onTitleChange={composing ? handleTitleChange : undefined}
+          onTitleChange={editorOpen ? handleTitleChange : undefined}
           entryDate={entryDate}
           faces={faces}
           face={currentFace}
@@ -485,6 +553,18 @@ export default function JournalPage() {
         >
           {showEditor && currentFace === 'writing' && (
             <div className="flex h-full min-h-[24rem] flex-col">
+              {notice && (
+                <div
+                  role="status"
+                  data-testid="journal-restored-notice"
+                  className="mx-5 mb-2 flex items-start justify-between gap-3 rounded-md border border-[var(--lip)] bg-accent px-3 py-2 text-sm"
+                >
+                  <span>{notice}</span>
+                  <Button size="xs" variant="ghost" onClick={() => setNotice(null)}>
+                    Close
+                  </Button>
+                </div>
+              )}
               <textarea
                 ref={textareaRef}
                 value={bodyText}
@@ -495,11 +575,22 @@ export default function JournalPage() {
                 autoFocus
               />
               <div className="journal-actions sticky bottom-16 z-10 -ml-12 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--lip)] bg-card py-3 pr-5 pl-[4.25rem] sm:-ml-16 sm:pl-[5.25rem] md:bottom-0">
-                <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                <div
+                  className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground"
+                  data-testid="journal-save-state"
+                >
                   <span>
                     {wordCount} word{wordCount === 1 ? '' : 's'}
                   </span>
-                  <DraftIndicator state={draftState} />
+                  <SaveState
+                    status={saveStatus}
+                    keptOnDevice={keptOnDevice}
+                    onRetry={handleRetry}
+                    onSignIn={bounceToLogin}
+                    onBilling={bounceToSubscribe}
+                    onLoadTheirs={() => void handleConflict('theirs')}
+                    onKeepMine={() => void handleConflict('mine')}
+                  />
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
@@ -545,6 +636,12 @@ export default function JournalPage() {
 
           {!showEditor && !showUncorrected && selected && currentFace === 'writing' && (
             <div className="px-5 py-1 font-reading text-base leading-8 whitespace-pre-wrap">
+              {selected.status === 'draft' && selected.corrections !== null && (
+                <p className="mb-2 font-sans text-xs text-muted-foreground">
+                  This draft has a correction. The text stays as it is, so the correction still
+                  fits.
+                </p>
+              )}
               {selected.body}
             </div>
           )}

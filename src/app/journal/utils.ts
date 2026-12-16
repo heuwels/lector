@@ -65,3 +65,34 @@ export function splitDateParts(dateStr: string): { day: string; month: string; y
   const [year, month, day] = dateStr.slice(0, 10).split('-');
   return { day: day ?? '', month: month ?? '', year: year ?? '' };
 }
+
+/**
+ * A draft the editor may change. A draft that already has a correction (only a
+ * restore can make one) stays as it is, so the correction still fits the text.
+ */
+export function isEditableDraft(entry: {
+  status: JournalEntry['status'];
+  corrections: Correction[] | null;
+}): boolean {
+  return entry.status === 'draft' && entry.corrections === null;
+}
+
+/**
+ * An id for a page before it reaches the server. `crypto.randomUUID` needs a
+ * secure context, and a self-hosted box on plain http is not one.
+ */
+export function newEntryId(): string {
+  const c = globalThis.crypto;
+  if (c && typeof c.randomUUID === 'function') {
+    try {
+      return c.randomUUID();
+    } catch {
+      /* fall through */
+    }
+  }
+  const bytes = new Uint8Array(16);
+  if (c && typeof c.getRandomValues === 'function') c.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  const hex = [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}

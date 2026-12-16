@@ -364,4 +364,313 @@ test.describe('Journal', () => {
       }
     }
   });
+
+  // ---- Data safety (#616): autosave races, device copy, auth failures, two tabs ----
+
+  test.describe('data safety', () => {
+    test.setTimeout(90_000);
+
+    type Entry = { id: string; body: string; title: string | null; status: string };
+
+    const editor = (page: import('@playwright/test').Page) =>
+      page.getByPlaceholder(/journal entry in/i);
+
+    async function entriesWith(page: import('@playwright/test').Page, marker: string) {
+      const res = await page.request.get(apiUrl('/api/journal?limit=200'));
+      const all = (await res.json()) as Entry[];
+      return all.filter((e) => e.body.includes(marker));
+    }
+
+    async function cleanUp(page: import('@playwright/test').Page, marker: string) {
+      for (const e of await entriesWith(page, marker)) {
+        await page.request.delete(apiUrl(`/api/journal/${e.id}`));
+      }
+    }
+
+    const isCreate = (method: string, url: string) =>
+      method === 'POST' && new URL(url).pathname === '/api/journal';
+    const isUpdate = (method: string, url: string) =>
+      method === 'PUT' && /^\/api\/journal\/[^/]+$/.test(new URL(url).pathname);
+    const isList = (method: string, url: string) =>
+      method === 'GET' && new URL(url).pathname === '/api/journal';
+
+    const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+    // Every journal API call. The handlers pick the method and path they change.
+    const journalApi = (url: URL) => url.pathname.startsWith('/api/journal');
+
+    test('typing during the first create makes one entry with the full text', async ({ page }) => {
+      const marker = `race-${Date.now()}`;
+      // Hold every create for 3 seconds, as a slow phone link does.
+      await page.route(journalApi, async (route) => {
+        const req = route.request();
+        if (isCreate(req.method(), req.url())) await sleep(3000);
+        await route.fallback();
+      });
+
+      await page.goto('/journal');
+      await page.waitForLoadState('load');
+      await page.getByRole('button', { name: 'New Entry' }).click();
+
+      const created = page.waitForRequest((r) => isCreate(r.method(), r.url()));
+      await editor(page).fill(`Hallo ${marker}`);
+      await created; // the autosave create is now in flight
+      await editor(page).fill(`Hallo ${marker} wêreld`); // typed inside the delay
+
+      await expect(page.getByText('Draft saved')).toBeVisible({ timeout: 20_000 });
+      await expect
+        .poll(async () => (await entriesWith(page, marker)).map((e) => e.body), {
+          timeout: 10_000,
+        })
+        .toEqual([`Hallo ${marker} wêreld`]);
+      await cleanUp(page, marker);
+    });
+
+    test('a click on the open draft keeps the text typed since the last save', async ({ page }) => {
+      const marker = `click-${Date.now()}`;
+      const created = await page.request.post(apiUrl('/api/journal'), {
+        data: { body: `Eerste reël ${marker}\nbasis` },
+      });
+      expect(created.ok()).toBeTruthy();
+
+      await page.goto('/journal');
+      await page.waitForLoadState('load');
+      const timeline = page.getByTestId('journal-timeline');
+      await timeline.getByText(`Eerste reël ${marker}`).click();
+      await expect(editor(page)).toHaveValue(`Eerste reël ${marker}\nbasis`);
+
+      const newer = `Eerste reël ${marker}\nbasis en nuwe woorde`;
+      await editor(page).fill(newer);
+      // Within the 3-second autosave delay: click the same page on the timeline.
+      await timeline.getByText(`Eerste reël ${marker}`).click();
+      await expect(editor(page)).toHaveValue(newer);
+
+      await expect(page.getByText('Draft saved')).toBeVisible({ timeout: 15_000 });
+      await expect
+        .poll(async () => (await entriesWith(page, marker)).map((e) => e.body))
+        .toEqual([newer]);
+      await cleanUp(page, marker);
+    });
+
+    test('text typed before the list loads stays, and the older draft is not touched', async ({
+      page,
+    }) => {
+      const marker = `early-${Date.now()}`;
+      const older = `Ouer konsep ${marker}`;
+      await page.request.post(apiUrl('/api/journal'), { data: { body: older } });
+      // Hold the first list load, so the learner types before it arrives.
+      let held = false;
+      await page.route(journalApi, async (route) => {
+        const req = route.request();
+        if (!held && isList(req.method(), req.url())) {
+          held = true;
+          await sleep(3000);
+        }
+        await route.fallback();
+      });
+
+      await page.goto('/journal');
+      const early = `Vroeg getik ${marker}`;
+      await editor(page).fill(early);
+      // The list arrives: the timeline shows the older draft, the editor keeps the new text.
+      await expect(page.getByTestId('journal-timeline').getByText(older)).toBeVisible({
+        timeout: 15_000,
+      });
+      await expect(editor(page)).toHaveValue(early);
+
+      await expect(page.getByText('Draft saved')).toBeVisible({ timeout: 15_000 });
+      await expect
+        .poll(async () => (await entriesWith(page, marker)).map((e) => e.body).sort())
+        .toEqual([older, early].sort());
+      await cleanUp(page, marker);
+    });
+
+    test('a reload within 3 seconds of typing keeps the text, as one entry', async ({ page }) => {
+      const marker = `reload-${Date.now()}`;
+      await page.goto('/journal');
+      await page.waitForLoadState('load');
+      await page.getByRole('button', { name: 'New Entry' }).click();
+      const text = `Herlaai toets ${marker}`;
+      await editor(page).fill(text);
+      // Before the 3-second autosave. The device copy (or the keepalive save) carries it.
+      await page.reload();
+      await page.waitForLoadState('load');
+
+      await expect(editor(page)).toHaveValue(text, { timeout: 15_000 });
+      await expect
+        .poll(async () => (await entriesWith(page, marker)).map((e) => e.body), {
+          timeout: 15_000,
+        })
+        .toEqual([text]);
+      await cleanUp(page, marker);
+    });
+
+    test('a device copy the server never got comes back with a notice and saves once', async ({
+      page,
+    }) => {
+      const marker = `copy-${Date.now()}`;
+      const id = `e2e-${Date.now()}`;
+      const text = `Op die toestel ${marker}`;
+      // The copy a closed tab leaves behind: a new page whose create never landed.
+      await page.addInitScript(
+        ([key, value]) => {
+          // Seed once per tab: the reload below must see what the page left.
+          if (window.sessionStorage.getItem('e2e-seeded')) return;
+          window.sessionStorage.setItem('e2e-seeded', '1');
+          window.localStorage.setItem(key, value);
+        },
+        [
+          `lector-journal-draft:local:${id}`,
+          JSON.stringify({
+            page: id,
+            entryId: null,
+            language: 'af',
+            text,
+            title: '',
+            baseUpdatedAt: null,
+            savedAt: Date.now(),
+          }),
+        ],
+      );
+
+      await page.goto('/journal');
+      await page.waitForLoadState('load');
+      await expect(page.getByTestId('journal-restored-notice')).toBeVisible({ timeout: 15_000 });
+      await expect(editor(page)).toHaveValue(text);
+      await expect(page.getByText('Draft saved')).toBeVisible({ timeout: 15_000 });
+      const saved = await entriesWith(page, marker);
+      expect(saved.map((e) => [e.id, e.body])).toEqual([[id, text]]);
+
+      // The server has it now, so the copy is gone: a second visit shows no notice.
+      await page.reload();
+      await page.waitForLoadState('load');
+      await expect(page.getByTestId('journal-timeline').getByText(text)).toBeVisible();
+      await expect(page.getByTestId('journal-restored-notice')).toHaveCount(0);
+      await cleanUp(page, marker);
+    });
+
+    for (const status of [401, 402]) {
+      test(`a ${status} on autosave keeps the text and says why`, async ({ page }) => {
+        const marker = `auth${status}-${Date.now()}`;
+        let refuse = true;
+        await page.route(journalApi, async (route) => {
+          const req = route.request();
+          if (refuse && (isCreate(req.method(), req.url()) || isUpdate(req.method(), req.url()))) {
+            await route.fulfill({
+              status,
+              contentType: 'application/json',
+              body: JSON.stringify({
+                error: status === 401 ? 'Unauthorized' : 'subscription_required',
+              }),
+            });
+            return;
+          }
+          await route.fallback();
+        });
+
+        await page.goto('/journal');
+        await page.waitForLoadState('load');
+        await page.getByRole('button', { name: 'New Entry' }).click();
+        const text = `Moenie verloor nie ${marker}`;
+        await editor(page).fill(text);
+
+        const failure = page.getByTestId('journal-save-failure');
+        await expect(failure).toBeVisible({ timeout: 15_000 });
+        await expect(failure).toContainText(
+          status === 401 ? 'Your session ended' : 'Your subscription is not active',
+        );
+        await expect(failure).toContainText('The text stays on this device');
+        await expect(editor(page)).toHaveValue(text);
+        expect(new URL(page.url()).pathname).toBe('/journal');
+
+        // The session comes back: the next edit saves everything.
+        refuse = false;
+        await editor(page).fill(`${text}!`);
+        await expect(page.getByText('Draft saved')).toBeVisible({ timeout: 15_000 });
+        await expect
+          .poll(async () => (await entriesWith(page, marker)).map((e) => e.body))
+          .toEqual([`${text}!`]);
+        await cleanUp(page, marker);
+      });
+    }
+
+    test('saves never overlap, so a slow save cannot land after a newer one', async ({ page }) => {
+      const marker = `order-${Date.now()}`;
+      const created = await page.request.post(apiUrl('/api/journal'), {
+        data: { body: `Begin ${marker}` },
+      });
+      const { id } = (await created.json()) as { id: string };
+
+      let inFlight = 0;
+      let maxInFlight = 0;
+      let puts = 0;
+      await page.route(journalApi, async (route) => {
+        const req = route.request();
+        if (!isUpdate(req.method(), req.url())) return route.fallback();
+        puts += 1;
+        inFlight += 1;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        // The first save is slow (4 s). Later ones are fast.
+        if (puts === 1) await sleep(4000);
+        try {
+          const response = await route.fetch();
+          await route.fulfill({ response });
+        } finally {
+          inFlight -= 1;
+        }
+      });
+
+      await page.goto('/journal');
+      await page.waitForLoadState('load');
+      await page.getByTestId('journal-timeline').getByText(`Begin ${marker}`).click();
+
+      const first = page.waitForRequest((r) => isUpdate(r.method(), r.url()));
+      await editor(page).fill(`Begin ${marker} een`);
+      await first;
+      await editor(page).fill(`Begin ${marker} een twee`);
+      // Let the second autosave timer fire while the first save is still held.
+      await sleep(3500);
+
+      await expect(page.getByText('Draft saved')).toBeVisible({ timeout: 20_000 });
+      expect(maxInFlight).toBe(1);
+      await expect
+        .poll(async () => (await entriesWith(page, marker)).map((e) => e.body))
+        .toEqual([`Begin ${marker} een twee`]);
+      await cleanUp(page, marker);
+    });
+
+    test('two tabs: the older tab gets a conflict and can keep its text', async ({ context }) => {
+      const marker = `tabs-${Date.now()}`;
+      const tabA = await context.newPage();
+      const tabB = await context.newPage();
+      await tabA.setViewportSize({ width: 1280, height: 800 });
+      await tabB.setViewportSize({ width: 1280, height: 800 });
+      await tabA.request.post(apiUrl('/api/journal'), { data: { body: `Gedeel ${marker}` } });
+
+      for (const tab of [tabA, tabB]) {
+        await tab.goto('/journal');
+        await tab.waitForLoadState('load');
+        await tab.getByTestId('journal-timeline').getByText(`Gedeel ${marker}`).click();
+        await expect(editor(tab)).toHaveValue(`Gedeel ${marker}`);
+      }
+
+      await editor(tabA).fill(`Gedeel ${marker} van A`);
+      await expect(tabA.getByText('Draft saved')).toBeVisible({ timeout: 15_000 });
+
+      await editor(tabB).fill(`Gedeel ${marker} van B`);
+      const failure = tabB.getByTestId('journal-save-failure');
+      await expect(failure).toContainText('changed in another tab', { timeout: 15_000 });
+      // B did not overwrite A.
+      expect((await entriesWith(tabB, marker)).map((e) => e.body)).toEqual([
+        `Gedeel ${marker} van A`,
+      ]);
+      await expect(editor(tabB)).toHaveValue(`Gedeel ${marker} van B`);
+
+      await tabB.getByRole('button', { name: 'Keep my text' }).click();
+      await expect(tabB.getByText('Draft saved')).toBeVisible({ timeout: 15_000 });
+      await expect
+        .poll(async () => (await entriesWith(tabB, marker)).map((e) => e.body))
+        .toEqual([`Gedeel ${marker} van B`]);
+      await cleanUp(tabB, marker);
+    });
+  });
 });

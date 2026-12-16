@@ -1384,26 +1384,83 @@ export async function getJournalEntry(id: string): Promise<JournalEntry | undefi
   return res.json();
 }
 
-export function createJournalEntry(body: string, title?: string): Promise<Response> {
+export interface JournalWriteOptions {
+  /** Let the request outlive the page (pagehide, hidden tab). */
+  keepalive?: boolean;
+  /** False: no hard redirect on 401 / 402 (the autosave keeps its text first). */
+  authRedirect?: boolean;
+}
+
+// Browsers cap the body of all keepalive requests in flight at 64 KiB.
+const KEEPALIVE_MAX_BODY = 60_000;
+
+function journalFetch(path: string, init: RequestInit, options?: JournalWriteOptions) {
+  if (!options) return apiFetch(path, init);
+  const keepalive =
+    options.keepalive && typeof init.body === 'string' && init.body.length < KEEPALIVE_MAX_BODY;
+  return apiFetch(
+    path,
+    { ...init, ...(keepalive ? { keepalive: true } : {}) },
+    { authRedirect: options.authRedirect },
+  );
+}
+
+export function createJournalEntry(
+  body: string,
+  title?: string,
+  options?: JournalWriteOptions & {
+    /** The id the editor chose for the page. A resend finds the same row (#616). */
+    id?: string;
+  },
+): Promise<Response> {
   // The learner's calendar day, not UTC: an evening entry in Melbourne is still today.
   const entryDate = dateStringInTimeZone(
     new Date(),
     Intl.DateTimeFormat().resolvedOptions().timeZone,
   );
 
-  return apiFetch('/api/journal', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ body, title, entryDate, language: getActiveLanguage() }),
-  });
+  return journalFetch(
+    '/api/journal',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...(options?.id ? { id: options.id } : {}),
+        body,
+        title,
+        entryDate,
+        language: getActiveLanguage(),
+      }),
+    },
+    options,
+  );
 }
 
-export function updateJournalDraft(id: string, body: string, title?: string): Promise<Response> {
-  return apiFetch(`/api/journal/${id}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ body, title }),
-  });
+export function updateJournalDraft(
+  id: string,
+  body: string,
+  title?: string,
+  options?: JournalWriteOptions & {
+    /** The updatedAt the editor last saw. An older one gets 409 (#616). */
+    baseUpdatedAt?: string | null;
+    /** Also mark the entry finished. */
+    submit?: boolean;
+  },
+): Promise<Response> {
+  return journalFetch(
+    `/api/journal/${id}`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        body,
+        title,
+        ...(options?.baseUpdatedAt ? { baseUpdatedAt: options.baseUpdatedAt } : {}),
+        ...(options?.submit ? { status: 'submitted' } : {}),
+      }),
+    },
+    options,
+  );
 }
 
 export function saveJournalEntry(id: string, body: string, title?: string): Promise<Response> {
