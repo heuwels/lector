@@ -14,10 +14,11 @@ import {
   getFluencyStats,
   getReadingStats,
   incrementDailyStat,
+  onFluencyStatsChange,
   updateLessonProgress,
   updateWordState,
 } from './data-layer';
-import { clearQueryCache } from './query-cache';
+import { clearQueryCache, invalidateQueries } from './query-cache';
 
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -97,5 +98,31 @@ describe('stats query caches', () => {
     await updateLessonProgress('lesson-1', { percentComplete: 100 });
     await expect(getReadingStats()).resolves.toMatchObject({ completedBooks: 1 });
     expect(apiFetch).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe('fluency counts for the vocab page and the language menu', () => {
+  it('rejects a failed read and does not cache it', async () => {
+    apiFetch
+      .mockResolvedValueOnce(jsonResponse({ error: 'down' }, 502))
+      .mockResolvedValueOnce(jsonResponse({ totalKnownWords: 3 }));
+
+    await expect(getFluencyStats('af')).rejects.toThrow('down');
+    await expect(getFluencyStats('af')).resolves.toEqual({ totalKnownWords: 3 });
+    expect(apiFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('notifies after a word-state write and a cache clear, not after other scopes', async () => {
+    const listener = vi.fn();
+    const unsubscribe = onFluencyStatsChange(listener);
+    apiFetch.mockResolvedValueOnce(jsonResponse({ success: true }));
+
+    await updateWordState('huis', 'known');
+    invalidateQueries({ tenant: 'local', scope: 'collections' });
+    clearQueryCache();
+    unsubscribe();
+    clearQueryCache();
+
+    expect(listener).toHaveBeenCalledTimes(2);
   });
 });

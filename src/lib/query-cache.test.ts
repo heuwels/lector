@@ -4,6 +4,7 @@ import {
   clearQueryCache,
   clearTenantQueries,
   invalidateQueries,
+  subscribeInvalidation,
   type QueryKey,
 } from './query-cache';
 
@@ -98,5 +99,20 @@ describe('cachedQuery', () => {
 
     expect(loaderA).toHaveBeenCalledTimes(2);
     expect(loaderB).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('subscribeInvalidation', () => {
+  it('reports each invalidation with its match until the listener unsubscribes', () => {
+    const seen: unknown[] = [];
+    const unsubscribe = subscribeInvalidation((match) => seen.push(match));
+
+    invalidateQueries({ tenant: 'a', scope: 'stats:fluency' });
+    clearTenantQueries('b');
+    clearQueryCache();
+    unsubscribe();
+    invalidateQueries({ tenant: 'a' });
+
+    expect(seen).toEqual([{ tenant: 'a', scope: 'stats:fluency' }, { tenant: 'b' }, {}]);
   });
 });
