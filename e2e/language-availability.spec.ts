@@ -25,7 +25,7 @@ async function previewEnglish(page: Page) {
     await route.fulfill({
       response,
       contentType: 'application/javascript',
-      body: `${body}\nwindow.__ENV__ = Object.assign(window.__ENV__ || {}, { LECTOR_PREVIEW_LANGUAGES: 'en' });\n`,
+      body: `${body}\nwindow.__ENV__ = Object.assign(window.__ENV__ || {}, { PREVIEW_LANGUAGES: 'en' });\n`,
     });
   });
 }

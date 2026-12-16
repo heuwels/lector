@@ -3,7 +3,10 @@
 
 import { isValidLanguageCode, LANGUAGES, type LanguageCode } from './registry';
 
-/** English has no pack, but it is always a gloss language. */
+/**
+ * English is always a gloss language. The `en` study pack (#585) is hidden and
+ * needs no gloss preview: every check here tests `en` before the registry.
+ */
 export const DEFAULT_GLOSS_LANGUAGE = 'en' as const;
 
 export type GlossLanguageCode = typeof DEFAULT_GLOSS_LANGUAGE | LanguageCode;

@@ -6,6 +6,7 @@ import {
   previewLanguages,
   selectableLanguages,
 } from './availability';
+import { canGlossIn, isGlossLanguageCode, parsePreviewGlossLanguages } from './gloss';
 import { getAllLanguages, LANGUAGES } from './registry';
 
 // The availability gate (#585). A hidden pack stays in the registry, so every
@@ -59,5 +60,28 @@ describe('pack availability', () => {
     process.env[PREVIEW_LANGUAGES_ENV] = 'en';
     expect(previewLanguages()).toEqual(['en']);
     expect(isLanguageSelectable('en')).toBe(true);
+  });
+});
+
+// English is also the built-in gloss language (#583). The hidden `en` study
+// pack must not change any gloss answer for current users.
+describe('the hidden English pack and the gloss language', () => {
+  it('the English pack can gloss, like the built-in gloss language', () => {
+    expect(LANGUAGES.en.canGloss).toBe(true);
+    expect(isGlossLanguageCode('en')).toBe(true);
+    expect(canGlossIn('en')).toBe(true);
+  });
+
+  it('the gloss preview list never repeats English', () => {
+    expect(parsePreviewGlossLanguages('en,es,EN')).toEqual(['es']);
+  });
+
+  it('the gloss preview does not make the English pack selectable', () => {
+    process.env.LECTOR_PREVIEW_GLOSS_LANGUAGES = 'en,es';
+    try {
+      expect(isLanguageSelectable('en')).toBe(false);
+    } finally {
+      delete process.env.LECTOR_PREVIEW_GLOSS_LANGUAGES;
+    }
   });
 });
