@@ -21,7 +21,7 @@ TOKEN_PATTERN = r"^[a-z]+(?:'[a-z]+)?$"
 
 words = [w for w in wordfreq.top_n_list("en", N) if re.match(TOKEN_PATTERN, w)]
 with open(OUT, "w") as f:
-    f.write("# Coverage corpus for English. build-dictionary.ts has no en profile yet, so no build reads this file.\n")
+    f.write("# Coverage corpus for English. The en-es profile in build-dictionary.ts reads this file.\n")
     f.write(
         f"# Top-{N} wordfreq-en tokens, filtered to [a-z]+(?:'[a-z]+)?. "
         "One per line; '#' = comment.\n"

@@ -5,11 +5,15 @@
  *     npx tsx scripts/build-dictionary.ts            # af (default)
  *     npx tsx scripts/build-dictionary.ts --lang de  # German
  *     npx tsx scripts/build-dictionary.ts --lang it  # Italian
+ *     npx tsx scripts/build-dictionary.ts --lang en --gloss es  # English, Spanish meanings
  *
  * - Streams the download to disk, then the JSONL dump line-by-line.
  * - Caches the download in ./tmp/kaikki-<lang>.jsonl so reruns are fast.
  * - Merges hand-curated frequency ranks from the language's roots JSON (af only).
- * - Writes data/dictionary-<lang>.db (dropped + recreated each run).
+ * - Writes data/dictionary-<lang>.db (dropped + recreated each run). A profile
+ *   with a gloss language other than English writes
+ *   data/dictionary-<lang>-<gloss>.db instead, so two gloss languages of one
+ *   study language can sit side by side (#586).
  * - Verifies ≥85% coverage against a corpus drawn from data/lector.db (vocab.text)
  *   and data/books/*. Exits 1 if coverage is below the threshold.
  *
@@ -55,6 +59,13 @@ const COVERAGE_THRESHOLD = 0.85;
 interface LangProfile {
   /** kaikki.org JSONL dump URLs, tried in order (HEAD-probed). */
   kaikkiUrls: string[];
+  /** The language the glosses are written in (#586). Omitted means English,
+   *  which is every pack read from the English Wiktionary. Any other value
+   *  means the dump comes from that language's own Wiktionary edition, the
+   *  profile key is `<lang>-<gloss>`, and the output is
+   *  data/dictionary-<lang>-<gloss>.db. The English path and its filenames do
+   *  not change. */
+  glossLang?: string;
   /** Inner char class (no brackets) for the coverage tokenizer/letter test. */
   letterClass: string;
   /** Affix-stripping rules for the coverage lookup. Empty arrays = no affix
@@ -288,6 +299,25 @@ interface LangProfile {
    *  records offer (he). An unpointed key is often several words: כלב is
    *  כֶּלֶב kélev and כָּלֵב kalév. */
   hebrewReadings?: boolean;
+}
+
+/** The gloss language of a profile that does not name one. */
+const DEFAULT_GLOSS_LANG = 'en';
+
+/**
+ * Dump URL for one language section of a non-English Wiktionary edition (#586).
+ *
+ * kaikki.org names the section in the language of the edition (the Spanish
+ * edition calls English `Inglés`, the Polish edition `język angielski`). The
+ * directory keeps the name as written. The filename drops its spaces:
+ * `kaikki.org-dictionary-językangielski.jsonl`, not `...-język angielski.jsonl`.
+ * The English-edition profiles below write their URLs out by hand and do not
+ * use this.
+ */
+function kaikkiEditionUrl(edition: string, sectionName: string): string {
+  const dir = encodeURIComponent(sectionName);
+  const file = encodeURIComponent(sectionName.replace(/\s+/g, ''));
+  return `https://kaikki.org/${edition}wiktionary/${dir}/kaikki.org-dictionary-${file}.jsonl`;
 }
 
 const PROFILES: Record<string, LangProfile> = {
@@ -1073,28 +1103,64 @@ const PROFILES: Record<string, LangProfile> = {
     // zh and ja, and it reaches ko through the hanja form rows.
     skipFormPattern: /[\u2FF0-\u2FFB]/u,
   },
+  // English headwords with Spanish glosses, from the Spanish Wiktionary (#586).
+  // The first reverse pair (#499, #588). Build with `--lang en --gloss es`.
+  'en-es': {
+    glossLang: 'es',
+    // The Spanish edition names its English section `Inglés`. Verified
+    // 2026-12-16: HTTP 200, 47.7 MB, 34,649 English senses per #586.
+    kaikkiUrls: [kaikkiEditionUrl('es', 'Inglés')],
+    // a-z plus the accents English keeps in loanwords (café, naïve, façade).
+    // The apostrophe is a word char so contractions (don't, it's) score as one
+    // token, as the en pack's extraJoiners keep them in the reader.
+    letterClass: "a-zàâäçèéêëîïñôöûüA-ZÀÂÄÇÈÉÊËÎÏÑÔÖÛÜ'-",
+    // No hand affix rules. The en pack declares a morphology slice (the
+    // possessive 's clitic), which the coverage lookup applies through
+    // MORPHOLOGY, as the runtime does.
+    prefixes: [],
+    suffixes: [],
+    vowels: 'aeiouy',
+    rootsJsonRel: null,
+    coverageCorpusRel: 'scripts/languages/en/coverage-corpus-en.txt',
+    // Mirrors the en pack's script.foldApostrophes.
+    foldApostrophes: true,
+    glossFilter: true,
+  },
 };
 
-function parseLangArg(): string {
+function parseArg(name: string, fallback: string): string {
   const argv = process.argv.slice(2);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--lang' && argv[i + 1]) return argv[i + 1];
-    const m = a.match(/^--lang=(.+)$/);
+    if (a === `--${name}` && argv[i + 1]) return argv[i + 1];
+    const m = a.match(new RegExp(`^--${name}=(.+)$`));
     if (m) return m[1];
   }
-  return 'af';
+  return fallback;
 }
 
-const LANG = parseLangArg();
-const PROFILE = PROFILES[LANG];
+/** The study language: the headwords. Packs, morphology and the vocab corpus key on it. */
+const LANG = parseArg('lang', 'af');
+/** The language of the glosses. English unless `--gloss` names another (#586). */
+const GLOSS_LANG = parseArg('gloss', DEFAULT_GLOSS_LANG);
+/** `<lang>` for an English gloss, `<lang>-<gloss>` for any other. Keys PROFILES and every file. */
+const PROFILE_KEY = GLOSS_LANG === DEFAULT_GLOSS_LANG ? LANG : `${LANG}-${GLOSS_LANG}`;
+const PROFILE = PROFILES[PROFILE_KEY];
 if (!PROFILE) {
-  console.error(`Unknown --lang "${LANG}". Known: ${Object.keys(PROFILES).join(', ')}`);
+  console.error(
+    `Unknown profile "${PROFILE_KEY}" (--lang ${LANG} --gloss ${GLOSS_LANG}). Known: ${Object.keys(PROFILES).join(', ')}`,
+  );
+  process.exit(1);
+}
+if ((PROFILE.glossLang ?? DEFAULT_GLOSS_LANG) !== GLOSS_LANG) {
+  console.error(
+    `Profile "${PROFILE_KEY}" declares gloss language ${PROFILE.glossLang ?? DEFAULT_GLOSS_LANG}, not ${GLOSS_LANG}.`,
+  );
   process.exit(1);
 }
 
-const CACHE_PATH = path.join(TMP_DIR, `kaikki-${LANG}.jsonl`);
-const DB_PATH = path.join(DATA_DIR, `dictionary-${LANG}.db`);
+const CACHE_PATH = path.join(TMP_DIR, `kaikki-${PROFILE_KEY}.jsonl`);
+const DB_PATH = path.join(DATA_DIR, `dictionary-${PROFILE_KEY}.db`);
 const ROOTS_JSON_PATH = PROFILE.rootsJsonRel ? path.join(PROJECT_ROOT, PROFILE.rootsJsonRel) : null;
 const COVERAGE_CORPUS_PATH = PROFILE.coverageCorpusRel
   ? path.join(PROJECT_ROOT, PROFILE.coverageCorpusRel)
@@ -1225,7 +1291,7 @@ async function ensureDump(): Promise<string> {
     }
   }
 
-  console.error(`\n[!] Could not download the kaikki ${LANG} dump.`);
+  console.error(`\n[!] Could not download the kaikki ${PROFILE_KEY} dump.`);
   console.error('    Tried:');
   for (const u of KAIKKI_URLS) console.error('      -', u);
   console.error(`    Manual fix: download one of those URLs and save it as`);
@@ -1279,6 +1345,9 @@ interface KaikkiLine {
   word?: string;
   pos?: string;
   etymology_text?: string;
+  /** The non-English editions write the etymology as a list of paragraphs
+   *  under this name, and never write `etymology_text` (#586). */
+  etymology_texts?: string[];
   sounds?: KaikkiSound[];
   senses?: KaikkiSense[];
   forms?: KaikkiForm[];
@@ -1632,7 +1701,11 @@ function extractEntry(raw: KaikkiLine): ExtractedEntry | null {
     // reads `undefined === undefined` as a match, which made every one of the
     // 21,924 records with no canonical row claim the lead.
     leads: LEAD_FORMS?.[word] !== undefined && LEAD_FORMS[word] === canonicalForm(raw.forms),
-    etymology: raw.etymology_text,
+    // A non-English edition holds the etymology in `etymology_texts`. Read it
+    // only for those profiles, so no English-edition build can change.
+    etymology: PROFILE.glossLang
+      ? (raw.etymology_text ?? raw.etymology_texts?.join('\n'))
+      : raw.etymology_text,
     senses,
     relatedForms,
     inflections,
@@ -2300,7 +2373,7 @@ function coverageCheck(): { hits: number; total: number; misses: string[] } {
 
 async function main() {
   const t0 = Date.now();
-  console.log(`Building ${LANG} dictionary → ${DB_PATH}`);
+  console.log(`Building ${PROFILE_KEY} dictionary → ${DB_PATH}`);
   const dumpPath = await ensureDump();
   const { entries, inflectionMap } = await parseDump(dumpPath);
   mergeRanks(entries);
