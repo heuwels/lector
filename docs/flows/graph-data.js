@@ -629,6 +629,22 @@
   N("fn:bulkUpdateWordStates", "fn", "bulkUpdateWordStates", { path: "src/lib/data-layer.ts" });
   N("fn:saveVocab", "fn", "saveVocab", { path: "src/lib/data-layer.ts" });
   N("fn:updateVocabState", "fn", "updateVocabState", { path: "src/lib/data-layer.ts" });
+  N("file:offline-queue", "file", "Offline queue", {
+    path: "src/lib/offline/queue.ts",
+    domain: "vocabulary",
+    summary: "IndexedDB queue of word changes made with no connection. Replays in order per account.",
+  });
+  N("file:offline-snapshots", "file", "Offline copies", {
+    path: "src/lib/offline/snapshots.ts",
+    domain: "library",
+    summary: "IndexedDB copies of opened lessons, lesson lists, and the known-word map, keyed by account.",
+  });
+  N("file:service-worker", "file", "Service worker", {
+    path: "public/sw.js",
+    domain: "library",
+    summary: "Caches the app shell. Page HTML is network first. Hashed chunks are cache first.",
+  });
+  N("fn:sendQueuedOp", "fn", "sendQueuedOp", { path: "src/lib/data-layer.ts" });
   N("fn:updateLessonProgress", "fn", "updateLessonProgress", { path: "src/lib/data-layer.ts" });
   N("fn:importEpub", "fn", "importEpub", { path: "src/lib/data-layer.ts" });
   N("fn:createStandaloneLesson", "fn", "createStandaloneLesson", { path: "src/lib/data-layer.ts" });
@@ -1074,6 +1090,16 @@
   edge("route:vocab-post", "table:knownWords", "writes");
   edge("fn:updateVocabState", "file:data-layer", "in");
   edge("fn:updateVocabState", "route:vocab-put", "http");
+  edge("fn:saveVocab", "file:offline-queue", "writes");
+  edge("fn:updateVocabState", "file:offline-queue", "writes");
+  edge("file:offline-queue", "fn:sendQueuedOp", "calls");
+  edge("fn:sendQueuedOp", "file:data-layer", "in");
+  edge("fn:sendQueuedOp", "route:vocab-post", "http");
+  edge("fn:sendQueuedOp", "route:vocab-put", "http");
+  edge("fn:getLesson", "file:offline-snapshots", "reads");
+  edge("fn:getKnownWordsMap", "file:offline-snapshots", "reads");
+  edge("fn:getKnownWordsMap", "file:offline-queue", "reads");
+  edge("file:layout", "file:service-worker", "uses");
   edge("route:vocab-put", "table:vocab", "writes");
   edge("route:vocab-put", "table:knownWords", "writes");
   edge("file:translation-drawer", "fn:applyReaderWordState", "calls");

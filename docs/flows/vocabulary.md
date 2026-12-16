@@ -39,6 +39,19 @@ Ignore does not write the translation cache. Known and levels do, for single wor
 
 Practice mastery 100 calls `updateWordState` in `persistReview`. That is `POST /api/known-words`.
 
+### No connection
+
+The reader passes `queueOffline`. If the API is out of reach, `saveVocab` and `updateVocabState` put the change in the IndexedDB queue (`src/lib/offline/queue.ts`). They report it as saved. If older changes still wait in the queue, a new change goes into the queue too, so the order stays the same.
+
+`startOfflineSync` sends the queue on start, on reconnect, and after each new change. `sendQueuedOp` looks up a new word by text first. If the server has a row, it sends `PUT /api/vocab/:id`. Else it sends `POST /api/vocab`.
+
+- After a write, later items of the same word point at the server row. A `vocab.state` item with the client id then goes to the row that the server had.
+- An item older than `stateUpdatedAt` of the server row is stale. The replay drops it, so a newer change from another device stays. The check skips rows that this replay wrote.
+- A network error, a 5xx, a 401, a 402, or a rate limit stops the replay. The loop tries again after 5 seconds, and doubles the wait up to 5 minutes.
+- Any other 4xx, and a plan limit, moves the item aside. The banner shows the word until the learner dismisses it.
+- The loop sends only the queue of the account that the server confirmed in this page.
+- A server error (5xx) on a direct write does not go into the queue. The reader rolls back as before.
+
 ### Word states
 
 `new`, `level1`, `level2`, `level3`, `level4`, `known`, `ignored`.

@@ -746,7 +746,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     const rollbackReaderState = applyReaderWordState(wordPanel.word, entry.state);
 
     // A failed save must not paint the word as saved (#232).
-    if (!(await saveVocab(entry))) {
+    if (!(await saveVocab(entry, { queueOffline: true }))) {
       rollbackReaderState();
       toast.error('Could not save the word — check your connection and try again.');
       return;
@@ -795,14 +795,19 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         createdAt: new Date(),
         pushedToAnki: false,
       };
-      if (!(await saveVocab(entry))) {
+      if (!(await saveVocab(entry, { queueOffline: true }))) {
         rollbackReaderState();
         toast.error('Could not mark the word as known — check your connection.');
         return;
       }
       trackedEntry = entry;
     } else {
-      if (!(await updateVocabState(existing.id, 'known'))) {
+      if (
+        !(await updateVocabState(existing.id, 'known', {
+          queueOffline: true,
+          text: foldWord(existing.text, activeLang),
+        }))
+      ) {
         rollbackReaderState();
         toast.error('Could not mark the word as known — check your connection.');
         return;
@@ -851,14 +856,19 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         createdAt: new Date(),
         pushedToAnki: false,
       };
-      if (!(await saveVocab(entry))) {
+      if (!(await saveVocab(entry, { queueOffline: true }))) {
         rollbackReaderState();
         toast.error('Could not ignore the word — check your connection.');
         return;
       }
       trackedEntry = entry;
     } else {
-      if (!(await updateVocabState(existing.id, 'ignored'))) {
+      if (
+        !(await updateVocabState(existing.id, 'ignored', {
+          queueOffline: true,
+          text: foldWord(existing.text, activeLang),
+        }))
+      ) {
         rollbackReaderState();
         toast.error('Could not ignore the word — check your connection.');
         return;
@@ -908,7 +918,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
           createdAt: new Date(),
           pushedToAnki: false,
         };
-        if (!(await saveVocab(entry))) {
+        if (!(await saveVocab(entry, { queueOffline: true }))) {
           rollbackReaderState();
           toast.error('Could not set the word level — check your connection.');
           return;
@@ -917,7 +927,12 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         setWordPanel((prev) => ({ ...prev, existingEntry: entry }));
         trackedEntry = entry;
       } else {
-        if (!(await updateVocabState(existing.id, state))) {
+        if (
+          !(await updateVocabState(existing.id, state, {
+            queueOffline: true,
+            text: foldWord(existing.text, activeLang),
+          }))
+        ) {
           rollbackReaderState();
           toast.error('Could not set the word level — check your connection.');
           return;
@@ -1005,7 +1020,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       pushedToAnki: false,
     };
     const rollbackReaderState = applyReaderWordState(wordPanel.word, entry.state);
-    if (!(await saveVocab(entry))) {
+    if (!(await saveVocab(entry, { queueOffline: true }))) {
       rollbackReaderState();
       throw new Error('Could not save the word — check your connection.');
     }

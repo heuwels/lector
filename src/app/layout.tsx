@@ -6,6 +6,8 @@ import Analytics from '@/components/Analytics';
 import AuthGuard from '@/components/AuthGuard';
 import BillingGuard from '@/components/BillingGuard';
 import ChatWidget from '@/components/ChatWidget';
+import OfflineSync from '@/components/OfflineSync';
+import ServiceWorker from '@/components/ServiceWorker';
 import SetupGuard from '@/components/SetupGuard';
 import './globals.css';
 import NavHeader from '@/components/NavHeader';
@@ -70,11 +72,15 @@ export default function RootLayout({
               API calls. */}
           <AuthGuard>
             <BillingGuard>
-              <SetupGuard>{children}</SetupGuard>
+              <SetupGuard>
+                <OfflineSync />
+                {children}
+              </SetupGuard>
             </BillingGuard>
           </AuthGuard>
         </div>
         <ChatWidget />
+        <ServiceWorker />
         {/* Spacer for mobile bottom nav — invisible on sm+ */}
         <div className="h-16 sm:hidden print:hidden" aria-hidden="true" />
         {/* Move Sonner's focus hotkey off its Alt+T default — Alt+T toggles the

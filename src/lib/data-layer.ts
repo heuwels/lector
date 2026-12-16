@@ -16,6 +16,24 @@ import {
 import { apiFetch, apiUrl } from './api-base';
 import { activeTenantId, readLanguageCache } from './language-cache';
 import { cachedQuery, clearTenantQueries, invalidateQueries, type QueryKey } from './query-cache';
+import {
+  classifyResponse,
+  enqueue,
+  pendingItems,
+  pendingWordStates,
+  type QueueItem,
+  type QueuedOp,
+  type SendOutcome,
+} from './offline/queue';
+import {
+  deleteSnapshot,
+  loadSnapshot,
+  patchKnownWordsSnapshot,
+  saveSnapshot,
+  type SnapshotKey,
+  type SnapshotKind,
+} from './offline/snapshots';
+import { isNetworkFailure } from './offline/status';
 
 // Active language helper — reads the tenant-keyed cache (#281), falls back
 // to the default (SSR, cloud pre-session, or simply nothing cached yet).
@@ -97,6 +115,56 @@ async function requireOk(res: Response, fallback: string): Promise<void> {
   if (!res.ok) throw await apiError(res, fallback);
 }
 
+// ============================================================================
+// On-device copies (#682)
+// ============================================================================
+
+/** The API is out of reach and the device has no saved copy of the data. */
+export class OfflineDataError extends Error {
+  constructor(message = 'You are offline, and this page is not saved on this device.') {
+    super(message);
+    this.name = 'OfflineDataError';
+  }
+}
+
+function snapshotKey(kind: SnapshotKind, id: string): SnapshotKey | null {
+  const tenant = activeTenantId();
+  return tenant === null ? null : { tenant, kind, id };
+}
+
+function rememberSnapshot(key: SnapshotKey | null, value: unknown): void {
+  if (key) void saveSnapshot(key, value).catch(() => {});
+}
+
+async function savedSnapshot<T>(key: SnapshotKey | null): Promise<T | undefined> {
+  if (!key) return undefined;
+  return loadSnapshot<T>(key).catch(() => undefined);
+}
+
+/**
+ * GET `path` and keep a copy on the device. When the API is out of reach or
+ * answers 5xx, return the saved copy. `whenMissing` gives the result for a 4xx,
+ * or when there is no copy.
+ */
+async function getWithSnapshot<T>(
+  key: SnapshotKey | null,
+  path: string,
+  whenMissing: (res: Response) => T,
+): Promise<T> {
+  const res = await apiFetch(path);
+  if (isNetworkFailure(res) || res.status >= 500) {
+    const saved = await savedSnapshot<T>(key);
+    return saved !== undefined ? saved : whenMissing(res);
+  }
+  if (!res.ok) {
+    if (res.status === 404 && key) void deleteSnapshot(key).catch(() => {});
+    return whenMissing(res);
+  }
+  const value = (await res.json()) as T;
+  rememberSnapshot(key, value);
+  return value;
+}
+
 // Re-export the shared domain types for convenience
 export type {
   WordState,
@@ -141,15 +209,21 @@ import type {
 
 export async function getAllCollections(): Promise<Collection[]> {
   return cachedQuery(activeLanguageQueryKey(COLLECTIONS_QUERY_SCOPE), async () => {
-    const res = await apiFetch(`/api/collections${langParam()}`);
-    return res.json();
+    const language = getActiveLanguage();
+    return getWithSnapshot<Collection[]>(
+      snapshotKey('collections', language),
+      `/api/collections?language=${language}`,
+      () => [],
+    );
   });
 }
 
 export async function getCollection(id: string): Promise<Collection | undefined> {
-  const res = await apiFetch(`/api/collections/${id}`);
-  if (!res.ok) return undefined;
-  return res.json();
+  return getWithSnapshot<Collection | undefined>(
+    snapshotKey('collection', id),
+    `/api/collections/${id}`,
+    () => undefined,
+  );
 }
 
 export async function createCollection(data: {
@@ -205,8 +279,7 @@ export async function updateCollection(
 // ============================================================================
 
 export async function getAllGroups(): Promise<CollectionGroup[]> {
-  const res = await apiFetch('/api/groups');
-  return res.json();
+  return getWithSnapshot<CollectionGroup[]>(snapshotKey('groups', 'all'), '/api/groups', () => []);
 }
 
 export async function createGroup(name: string): Promise<string> {
@@ -244,14 +317,25 @@ export async function deleteGroup(id: string): Promise<void> {
 // ============================================================================
 
 export async function getLessonsForCollection(collectionId: string): Promise<LessonSummary[]> {
-  const res = await apiFetch(`/api/collections/${collectionId}/lessons`);
-  return res.json();
+  return getWithSnapshot<LessonSummary[]>(
+    snapshotKey('collection-lessons', collectionId),
+    `/api/collections/${collectionId}/lessons`,
+    () => [],
+  );
 }
 
+/** Throws OfflineDataError when the API is out of reach and the lesson is not on the device. */
 export async function getLesson(id: string): Promise<Lesson | undefined> {
-  const res = await apiFetch(`/api/lessons/${id}`);
-  if (!res.ok) return undefined;
-  return res.json();
+  return getWithSnapshot<Lesson | undefined>(
+    snapshotKey('lesson', id),
+    `/api/lessons/${id}`,
+    (res) => {
+      if (isNetworkFailure(res)) {
+        throw new OfflineDataError('You are offline, and this lesson is not saved on this device.');
+      }
+      return undefined;
+    },
+  );
 }
 
 export async function addLessonToCollection(
@@ -553,45 +637,200 @@ export async function getVocabEntry(id: string): Promise<VocabEntry | undefined>
 export async function getVocabByText(text: string): Promise<VocabEntry | undefined> {
   // The server filters by exact text (#240) — newest row first, so [0] matches
   // what the old client-side `.find()` over the DESC-ordered list returned.
-  return cachedQuery(activeLanguageQueryKey(VOCAB_QUERY_SCOPE, ['text', text]), async () => {
-    const res = await apiFetch(`/api/vocab${langParam()}&text=${encodeURIComponent(text)}`);
-    const vocab = await res.json();
-    const match = vocab[0];
-    if (!match) return undefined;
-    return {
-      ...match,
-      stateUpdatedAt: new Date(match.stateUpdatedAt),
-      createdAt: new Date(match.createdAt),
-    };
-  });
+  try {
+    return await cachedQuery(
+      activeLanguageQueryKey(VOCAB_QUERY_SCOPE, ['text', text]),
+      async () => {
+        const res = await apiFetch(`/api/vocab${langParam()}&text=${encodeURIComponent(text)}`);
+        // Thrown, not returned, so the cache does not keep "no entry" for a lookup that never ran.
+        if (isNetworkFailure(res)) throw new OfflineDataError();
+        const vocab = await res.json();
+        const match = Array.isArray(vocab) ? vocab[0] : undefined;
+        if (!match) return undefined;
+        return {
+          ...match,
+          stateUpdatedAt: new Date(match.stateUpdatedAt),
+          createdAt: new Date(match.createdAt),
+        };
+      },
+    );
+  } catch (error) {
+    if (error instanceof OfflineDataError) return undefined;
+    throw error;
+  }
 }
 
-export async function saveVocab(entry: VocabEntry): Promise<string | null> {
+/**
+ * `queueOffline`: when the API is out of reach, or older changes still wait in
+ * the queue, put this change in the on-device queue and report it as saved.
+ */
+export interface WordWriteOptions {
+  queueOffline?: boolean;
+}
+
+async function hasQueuedChanges(tenant: string): Promise<boolean> {
+  return (await pendingItems(tenant).catch(() => [])).length > 0;
+}
+
+/** False when the device cannot store the change either. */
+async function queueWordChange(tenant: string, op: QueuedOp): Promise<boolean> {
+  try {
+    await enqueue(tenant, op);
+  } catch {
+    return false;
+  }
+  invalidateVocab();
+  return true;
+}
+
+function rememberWordState(language: string, text: string, state: WordState): void {
+  const tenant = activeTenantId();
+  if (tenant === null) return;
+  void patchKnownWordsSnapshot(tenant, language, { [text]: state }).catch(() => {});
+}
+
+export async function saveVocab(
+  entry: VocabEntry,
+  options: WordWriteOptions = {},
+): Promise<string | null> {
+  const language = getActiveLanguage();
+  const tenant = activeTenantId();
+  const op: QueuedOp = { type: 'vocab.upsert', language, entry };
+  if (options.queueOffline && tenant !== null && (await hasQueuedChanges(tenant))) {
+    return (await queueWordChange(tenant, op)) ? entry.id : null;
+  }
+
   const res = await apiFetch('/api/vocab', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...entry, language: getActiveLanguage() }),
+    body: JSON.stringify({ ...entry, language }),
   });
+  if (options.queueOffline && tenant !== null && isNetworkFailure(res)) {
+    return (await queueWordChange(tenant, op)) ? entry.id : null;
+  }
   // null = not persisted (#232) — the reader's word-save handlers gate their
   // optimistic UI on this.
   if (!res.ok) return null;
   invalidateVocab();
   invalidateFluencyStats();
+  rememberWordState(language, entry.text, entry.state);
   const { id } = await res.json();
   return id;
 }
 
-export async function updateVocabState(id: string, state: WordState): Promise<boolean> {
+/** `text` is the folded word key. The queue needs it to show the state before the server has it. */
+export async function updateVocabState(
+  id: string,
+  state: WordState,
+  options: WordWriteOptions & { text?: string } = {},
+): Promise<boolean> {
+  const language = getActiveLanguage();
+  const tenant = activeTenantId();
+  const canQueue = options.queueOffline && options.text !== undefined && tenant !== null;
+  const op: QueuedOp = { type: 'vocab.state', language, id, text: options.text ?? '', state };
+  if (canQueue && (await hasQueuedChanges(tenant))) return queueWordChange(tenant, op);
+
   const res = await apiFetch(`/api/vocab/${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ state }),
   });
+  if (canQueue && isNetworkFailure(res)) return queueWordChange(tenant, op);
   if (res.ok) {
     invalidateVocab();
     invalidateFluencyStats();
+    if (options.text !== undefined) rememberWordState(language, options.text, state);
   }
   return res.ok;
+}
+
+async function sendResponseOutcome(res: Response): Promise<SendOutcome> {
+  let planLimit = false;
+  if (res.status === 429) {
+    const body = (await res
+      .clone()
+      .json()
+      .catch(() => ({}))) as { error?: unknown };
+    planLimit = body.error === 'plan_limit';
+  }
+  return classifyResponse({
+    status: res.status,
+    networkFailure: isNetworkFailure(res),
+    planLimit,
+  });
+}
+
+function changedAfter(row: { stateUpdatedAt?: unknown } | undefined, item: QueueItem): boolean {
+  if (!row || item.afterOwnWrite || typeof row.stateUpdatedAt !== 'string') return false;
+  const serverTime = Date.parse(row.stateUpdatedAt);
+  return Number.isFinite(serverTime) && serverTime > item.createdAt;
+}
+
+function putState(id: string, state: WordState): Promise<Response> {
+  return apiFetch(`/api/vocab/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ state }),
+  });
+}
+
+/**
+ * Replay one queued change.
+ *
+ * A new word looks up the server row by text first: the offline device could
+ * not see a row that already existed, and a second row for one word is a
+ * duplicate. A change older than the last state change of the server row is
+ * stale. `stateUpdatedAt` is server time and `createdAt` is device time.
+ */
+export async function sendQueuedOp(item: QueueItem): Promise<SendOutcome> {
+  const op = item.op;
+  let res: Response;
+  let rowId: string;
+  if (op.type === 'vocab.upsert') {
+    const lookup = await apiFetch(
+      `/api/vocab?language=${op.language}&text=${encodeURIComponent(op.entry.text)}`,
+    );
+    const lookupOutcome = await sendResponseOutcome(lookup);
+    if (lookupOutcome.kind !== 'done') return lookupOutcome;
+    const rows = (await lookup.json()) as unknown;
+    const existing = Array.isArray(rows)
+      ? (rows[0] as { id?: string; stateUpdatedAt?: unknown } | undefined)
+      : undefined;
+    if (changedAfter(existing, item)) return { kind: 'stale' };
+    if (existing?.id && existing.id !== op.entry.id) {
+      rowId = existing.id;
+      res = await putState(rowId, op.entry.state);
+    } else {
+      rowId = op.entry.id;
+      res = await apiFetch('/api/vocab', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...op.entry, language: op.language }),
+      });
+    }
+  } else {
+    rowId = op.id;
+    if (!item.afterOwnWrite) {
+      const current = await apiFetch(`/api/vocab/${op.id}`);
+      const currentOutcome = await sendResponseOutcome(current);
+      if (currentOutcome.kind !== 'done') return currentOutcome;
+      if (changedAfter((await current.json()) as { stateUpdatedAt?: unknown }, item)) {
+        return { kind: 'stale' };
+      }
+    }
+    res = await putState(op.id, op.state);
+  }
+
+  const outcome = await sendResponseOutcome(res);
+  if (outcome.kind === 'done') {
+    invalidateVocab();
+    invalidateFluencyStats();
+    const text = op.type === 'vocab.upsert' ? op.entry.text : op.text;
+    const state = op.type === 'vocab.upsert' ? op.entry.state : op.state;
+    rememberWordState(op.language, text, state);
+    return { kind: 'done', rowId };
+  }
+  return outcome;
 }
 
 /** Persist the editable fields exposed by the vocab detail modal in one write. */
@@ -713,10 +952,23 @@ export async function updateWordState(word: string, state: WordState): Promise<b
   return res.ok;
 }
 
+/**
+ * The server map, or the saved copy when the API is out of reach. Queued
+ * changes that the server does not have yet are applied on top.
+ */
 export async function getKnownWordsMap(): Promise<Map<string, WordState>> {
-  const res = await apiFetch(`/api/known-words${langParam()}`);
-  const data = await res.json();
-  return new Map(Object.entries(data) as [string, WordState][]);
+  const language = getActiveLanguage();
+  const data = await getWithSnapshot<Record<string, WordState>>(
+    snapshotKey('known-words', language),
+    `/api/known-words?language=${language}`,
+    () => ({}),
+  );
+  const map = new Map(Object.entries(data) as [string, WordState][]);
+  const tenant = activeTenantId();
+  if (tenant === null) return map;
+  const queued = await pendingItems(tenant).catch(() => []);
+  for (const [word, state] of pendingWordStates(queued, language)) map.set(word, state);
+  return map;
 }
 
 // ============================================================================
