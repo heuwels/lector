@@ -375,6 +375,11 @@ test.describe('Journal', () => {
     const editor = (page: import('@playwright/test').Page) =>
       page.getByPlaceholder(/journal entry in/i);
 
+    /** Attach a screenshot to the HTML report as proof of the state. */
+    async function proof(page: import('@playwright/test').Page, name: string) {
+      await test.info().attach(name, { body: await page.screenshot(), contentType: 'image/png' });
+    }
+
     async function entriesWith(page: import('@playwright/test').Page, marker: string) {
       const res = await page.request.get(apiUrl('/api/journal?limit=200'));
       const all = (await res.json()) as Entry[];
@@ -422,6 +427,7 @@ test.describe('Journal', () => {
           timeout: 10_000,
         })
         .toEqual([`Hallo ${marker} wêreld`]);
+      await proof(page, 'race: one entry with the full text');
       await cleanUp(page, marker);
     });
 
@@ -443,6 +449,7 @@ test.describe('Journal', () => {
       // Within the 3-second autosave delay: click the same page on the timeline.
       await timeline.getByText(`Eerste reël ${marker}`).click();
       await expect(editor(page)).toHaveValue(newer);
+      await proof(page, 'click on the open draft: newer text kept');
 
       await expect(page.getByText('Draft saved')).toBeVisible({ timeout: 15_000 });
       await expect
@@ -476,6 +483,7 @@ test.describe('Journal', () => {
         timeout: 15_000,
       });
       await expect(editor(page)).toHaveValue(early);
+      await proof(page, 'typed before the list loaded: text kept');
 
       await expect(page.getByText('Draft saved')).toBeVisible({ timeout: 15_000 });
       await expect
@@ -537,6 +545,7 @@ test.describe('Journal', () => {
       await expect(page.getByTestId('journal-restored-notice')).toBeVisible({ timeout: 15_000 });
       await expect(editor(page)).toHaveValue(text);
       await expect(page.getByText('Draft saved')).toBeVisible({ timeout: 15_000 });
+      await proof(page, 'device copy restored with a notice');
       const saved = await entriesWith(page, marker);
       expect(saved.map((e) => [e.id, e.body])).toEqual([[id, text]]);
 
@@ -581,6 +590,7 @@ test.describe('Journal', () => {
         await expect(failure).toContainText('The text stays on this device');
         await expect(editor(page)).toHaveValue(text);
         expect(new URL(page.url()).pathname).toBe('/journal');
+        await proof(page, `${status} on autosave: text kept, reason shown`);
 
         // The session comes back: the next edit saves everything.
         refuse = false;
@@ -664,6 +674,7 @@ test.describe('Journal', () => {
         `Gedeel ${marker} van A`,
       ]);
       await expect(editor(tabB)).toHaveValue(`Gedeel ${marker} van B`);
+      await proof(tabB, 'two tabs: conflict in the older tab');
 
       await tabB.getByRole('button', { name: 'Keep my text' }).click();
       await expect(tabB.getByText('Draft saved')).toBeVisible({ timeout: 15_000 });
