@@ -16,6 +16,11 @@ import { esperantoIpa } from '../../../languages/eo/ipa';
 import { stemCandidates } from '../../../languages/morphology';
 import { analyseJapanese } from './ja-morphology';
 import { acceptedDictionaryContentBytes } from './storage-limits';
+import {
+  DEFAULT_GLOSS_LANGUAGE,
+  glossCachesUsable,
+  type GlossLanguageCode,
+} from './gloss-language';
 
 // x-system fold (#307 §3.4): learners without an Esperanto keyboard type
 // cx/gx/hx/jx/sx/ux for the supersignoj (ĉ ĝ ĥ ĵ ŝ ŭ). Folded at the lookup
@@ -68,12 +73,28 @@ export function dictionaryDir(): string {
   return process.env.DICT_DIR || process.env.DATA_DIR || '../data';
 }
 
-export function dictionaryPath(language: string): string {
-  return path.join(dictionaryDir(), `dictionary-${language}.db`);
+/**
+ * The name of the curated dictionary for one pair (#586). An English gloss keeps
+ * the study language alone (`es`), so every existing file keeps its name. Any
+ * other gloss language appends it (`en-es` for English with Spanish meanings).
+ */
+export function dictionaryKey(
+  language: string,
+  glossLanguage: GlossLanguageCode = DEFAULT_GLOSS_LANGUAGE,
+): string {
+  return glossLanguage === DEFAULT_GLOSS_LANGUAGE ? language : `${language}-${glossLanguage}`;
 }
 
-function getDbPath(language: string): string {
-  return dictionaryPath(language);
+export function dictionaryPath(
+  language: string,
+  glossLanguage: GlossLanguageCode = DEFAULT_GLOSS_LANGUAGE,
+): string {
+  return path.join(dictionaryDir(), `dictionary-${dictionaryKey(language, glossLanguage)}.db`);
+}
+
+/** `key` is a `dictionaryKey`, so it names the file and the cache slot. */
+function getDbPath(key: string): string {
+  return path.join(dictionaryDir(), `dictionary-${key}.db`);
 }
 
 // ---------------------------------------------------------------------------
@@ -894,12 +915,20 @@ export function storedAcceptedCacheContentBytes(
 // lookupWord — exact → inflections → prefix → suffix → affix-strip → AI cache
 // ---------------------------------------------------------------------------
 
+/**
+ * `glossLanguage` picks the curated dictionary by the pair (#586). English, the
+ * default, reads `dictionary-<language>.db` and then the AI cache, as before.
+ * Another gloss language reads only `dictionary-<language>-<gloss>.db`. It
+ * never reads the AI cache, because the cache holds English meanings. With no
+ * pair dictionary the result is a miss.
+ */
 export function lookupWord(
   userId: string,
   word: string,
   language: string,
+  glossLanguage: GlossLanguageCode = DEFAULT_GLOSS_LANGUAGE,
 ): ExpandedDictionaryEntry | undefined {
-  const entry = resolveWord(userId, word, language);
+  const entry = resolveWord(userId, word, language, glossLanguage);
 
   // Esperanto pronunciation is a pure function of the spelling (the pack's
   // `gloss: 'ipa'` capability, #307 §3.2b), so every hit carries the rule IPA
@@ -1004,9 +1033,10 @@ function resolveWord(
   userId: string,
   word: string,
   language: string,
+  glossLanguage: GlossLanguageCode = DEFAULT_GLOSS_LANGUAGE,
 ): ExpandedDictionaryEntry | undefined {
   const lower = foldKey(word, language);
-  const stmts = getStmts(language);
+  const stmts = getStmts(dictionaryKey(language, glossLanguage));
 
   if (stmts) {
     // 1. Exact match
@@ -1143,7 +1173,7 @@ function resolveWord(
       if (language === 'hbo' && lower.includes('\u05BE')) {
         const parts = lower.split('\u05BE').filter((part) => part.length > 0);
         for (const part of parts.reverse()) {
-          const host = resolveWord(userId, part, language);
+          const host = resolveWord(userId, part, language, glossLanguage);
           if (host) return host;
         }
       }
@@ -1272,6 +1302,8 @@ function resolveWord(
   }
 
   // 5. AI cache fallthrough — user-accepted translations persisted in lector.db.
+  // The cache holds English meanings, so a pair dictionary stops here (#586).
+  if (!glossCachesUsable({ code: glossLanguage })) return undefined;
   const cached = lookupCached(userId, lower, language);
   if (cached) return cached;
 
