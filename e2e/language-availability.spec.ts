@@ -6,6 +6,11 @@ import { apiUrl } from './api';
 // gate is for the interface only. An account that already uses English, set
 // through the API, keeps working in it.
 
+// A screenshot in the HTML report, as proof of what the picker offers.
+async function attachProof(page: Page, name: string) {
+  await test.info().attach(name, { body: await page.screenshot(), contentType: 'image/png' });
+}
+
 async function resetToAfrikaans(page: Page) {
   await page.request.put(apiUrl('/api/settings/targetLanguage'), { data: { value: 'af' } });
   await page.request.put(apiUrl('/api/settings/enabledLanguages'), { data: { value: ['af'] } });
@@ -67,24 +72,30 @@ test.describe('Hidden language packs', () => {
     await openSetup(page);
     await expect(page.getByTestId('setup-language-de')).toBeVisible();
     await expect(page.getByTestId('setup-language-en')).toHaveCount(0);
+    await attachProof(page, 'setup-default');
   });
 
   test('the setup page offers English under the preview override', async ({ page }) => {
     await previewEnglish(page);
     await openSetup(page);
     await expect(page.getByTestId('setup-language-en')).toBeVisible();
+    await page.getByTestId('setup-language-en').scrollIntoViewIfNeeded();
+    await attachProof(page, 'setup-preview');
   });
 
   test('the language selector does not offer English by default', async ({ page }) => {
     await openSidebarPicker(page);
     await expect(page.getByTestId('language-add-option-en')).toHaveCount(0);
     await expect(page.getByTestId('language-option-en')).toHaveCount(0);
+    await attachProof(page, 'selector-default');
   });
 
   test('the language selector offers English under the preview override', async ({ page }) => {
     await previewEnglish(page);
     await openSidebarPicker(page);
     await expect(page.getByTestId('language-add-option-en').first()).toBeVisible();
+    await page.getByTestId('language-add-option-en').first().scrollIntoViewIfNeeded();
+    await attachProof(page, 'selector-preview');
   });
 
   test('an account that opted into English through the API keeps it listed', async ({ page }) => {
