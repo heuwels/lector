@@ -73,6 +73,13 @@ export default function TwoFactorSettings() {
         toast.error(error.status === 400 ? 'Wrong password.' : (error.message ?? 'Could not start setup.'));
         return;
       }
+      // better-auth 1.7 types this response as a union with the OTP method.
+      // Lector configures TOTP only (api/src/lib/accounts.ts).
+      if (!('totpURI' in data)) {
+        setSubmitting(false);
+        toast.error('Could not start setup.');
+        return;
+      }
       setTotpURI(data.totpURI);
       setBackupCodes(data.backupCodes);
       resetForms();

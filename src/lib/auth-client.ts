@@ -9,7 +9,7 @@
  * CORS pins origins + allows credentials (api/src/index.ts).
  */
 import { createAuthClient } from 'better-auth/react';
-import { genericOAuthClient, twoFactorClient } from 'better-auth/client/plugins';
+import { twoFactorClient } from 'better-auth/client/plugins';
 import { apiBase } from './api-base';
 
 export const authClient = createAuthClient({
@@ -17,12 +17,14 @@ export const authClient = createAuthClient({
   fetchOptions: {
     credentials: 'include',
   },
-  // signIn.oauth2 for the BYO OIDC provider (#218) — server-side twin in
+  // The BYO OIDC provider (#218) signs in through signIn.social with provider
+  // 'oidc'. better-auth 1.7 registers a genericOAuth provider as a social
+  // provider, so it needs no client plugin. The server half is in
   // api/src/lib/accounts.ts (genericOAuth, providerId 'oidc').
   // twoFactorClient types the twoFactor.* methods and the twoFactorRedirect
   // sign-in response; the login page owns the actual /two-factor routing (no
   // onTwoFactorRedirect here — it would force a full page reload).
-  plugins: [genericOAuthClient(), twoFactorClient()],
+  plugins: [twoFactorClient()],
 });
 
 // Route helpers live in api-base (this module imports it; the reverse would
