@@ -268,12 +268,24 @@ def reviews_by_day(col) -> list:
     except Exception:
         rollover = 4
     try:
+        basic_model = col.models.by_name(BASIC_MODEL)
+        cloze_model = col.models.by_name(CLOZE_MODEL)
+        model_ids = [model["id"] for model in (basic_model, cloze_model) if model]
+        if not model_ids:
+            return []
         return [
             list(row)
             for row in col.db.all(
                 "select cast(strftime('%Y-%m-%d', id/1000 - ?, 'unixepoch', 'localtime') as text) as day,"
-                " count() from revlog group by day order by day desc limit 365",
+                " count() from revlog"
+                " join cards on cards.id = revlog.cid"
+                " join notes on notes.id = cards.nid"
+                f" where notes.mid in ({', '.join('?' for _ in model_ids)})"
+                " and (substr(notes.flds, 1, instr(notes.flds, char(31)) - 1) != ''"
+                " or instr(' ' || notes.tags || ' ', ' lector ') > 0)"
+                " group by day order by day desc limit 365",
                 rollover * 3600,
+                *model_ids,
             )
         ]
     except Exception:
