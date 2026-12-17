@@ -1,8 +1,8 @@
 # Staging and production promotion
 
 Lector uses trunk-based deployment. A `pull request` must pass every required
-CI check. The e2e-docker job builds the amd64 image and tests it. The
-docker-arm64 job builds the arm64 image. Each image has a tag that names
+CI check. The docker-amd64 job builds the amd64 image. The e2e-docker shards
+test that image. The docker-arm64 job builds the arm64 image. Each image has a tag that names
 its git tree.
 
 When you merge the `pull request` to master, the publish workflow does not
@@ -14,7 +14,7 @@ image.
 ```text
 pull request
   → required CI
-  → e2e-docker pushes tree-<tree>-amd64
+  → docker-amd64 pushes tree-<tree>-amd64
   → docker-arm64 pushes tree-<tree>-arm64
 merge to master
   → retag those images as sha-<commit>
