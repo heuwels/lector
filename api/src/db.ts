@@ -184,9 +184,12 @@ function getDb(): Database {
 
     CREATE TABLE IF NOT EXISTS journal_entries (
       id TEXT PRIMARY KEY,
+      title TEXT,
       body TEXT NOT NULL DEFAULT '',
       correctedBody TEXT,
       corrections TEXT,
+      revision TEXT,
+      critique TEXT,
       status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'submitted')),
       wordCount INTEGER DEFAULT 0,
       entryDate TEXT NOT NULL,
@@ -512,6 +515,8 @@ function getDb(): Database {
   if (!chatCols.some((c) => c.name === 'language')) {
     _db.exec("ALTER TABLE chat_messages ADD COLUMN language TEXT NOT NULL DEFAULT 'af'");
   }
+
+  migrateJournalColumns(_db);
 
   // Drop the legacy UNIQUE constraint on journal_entries.entryDate (multiple
   // entries per day are allowed). Mirrors src/lib/server/database.ts.
@@ -1002,7 +1007,25 @@ function migrateAddUserIdColumn(database: Database) {
  * Same discipline as the other rebuilds: guarded on the current PK shape,
  * transactional per table, idempotent. Exported for the migration tests.
  */
+/**
+ * Revision text and the LLM critique (#556) and the optional learner title
+ * (#616) live on the entry row. Plain nullable ADD COLUMNs, each guarded, so a
+ * restart after a crash between two of them finishes the set. Exported for
+ * the migration tests; migrateCompositeTenantKeys also calls it, because its
+ * journal rebuild copies these columns by name.
+ */
+export function migrateJournalColumns(database: Database) {
+  const cols = database.prepare('PRAGMA table_info(journal_entries)').all() as { name: string }[];
+  if (cols.length === 0) return;
+  for (const column of ['revision', 'critique', 'title']) {
+    if (!cols.some((c) => c.name === column)) {
+      database.exec(`ALTER TABLE journal_entries ADD COLUMN ${column} TEXT`);
+    }
+  }
+}
+
 export function migrateCompositeTenantKeys(database: Database) {
+  migrateJournalColumns(database);
   const REBUILDS: { table: string; createSql: string; columns: string[]; indexSql: string[] }[] = [
     {
       table: 'collection_groups',
@@ -1227,9 +1250,12 @@ export function migrateCompositeTenantKeys(database: Database) {
         CREATE TABLE journal_entries_new (
           userId TEXT NOT NULL DEFAULT 'local',
           id TEXT NOT NULL,
+          title TEXT,
           body TEXT NOT NULL DEFAULT '',
           correctedBody TEXT,
           corrections TEXT,
+          revision TEXT,
+          critique TEXT,
           status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'submitted')),
           wordCount INTEGER DEFAULT 0,
           language TEXT NOT NULL DEFAULT 'af',
@@ -1241,9 +1267,12 @@ export function migrateCompositeTenantKeys(database: Database) {
       columns: [
         'userId',
         'id',
+        'title',
         'body',
         'correctedBody',
         'corrections',
+        'revision',
+        'critique',
         'status',
         'wordCount',
         'language',
@@ -1780,9 +1809,12 @@ export type JournalStatus = 'draft' | 'submitted';
 export interface JournalEntryRow {
   userId: string;
   id: string;
+  title: string | null;
   body: string;
   correctedBody: string | null;
   corrections: string | null;
+  revision: string | null;
+  critique: string | null;
   status: JournalStatus;
   wordCount: number;
   language: string;

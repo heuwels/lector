@@ -137,6 +137,7 @@ export const sv = {
   // af/de/es/cs use. sv-SE has Standard A–D.
   ttsVoice: 'sv-SE-Standard-A',
   tatoebaCode: 'swe',
+  canGloss: true,
   fallbackTts: ['sv', 'sv-SE'],
   avoidWords: AVOID_WORDS,
   testPhrase: 'Hej! Hur mår du?',

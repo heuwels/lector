@@ -134,6 +134,7 @@ export const fi = {
   // fi-FI has one Standard voice. The issue names it.
   ttsVoice: 'fi-FI-Standard-B',
   tatoebaCode: 'fin',
+  canGloss: true,
   fallbackTts: ['fi', 'fi-FI'],
   avoidWords: AVOID_WORDS,
   testPhrase: 'Hei! Mitä kuuluu?',

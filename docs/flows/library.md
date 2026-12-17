@@ -72,6 +72,10 @@ sequenceDiagram
 - Spaced languages use the regex tokenizer. `segmentWords` is null.
 - If the collection does not exist, the app sends the user back to `/`.
 - If the lesson id is for another language, `resolveLanguage` returns 404.
+- Each successful read keeps a copy in IndexedDB, keyed by account (`src/lib/offline/snapshots.ts`). If the API is out of reach, or answers 5xx, the read returns that copy.
+- `getKnownWordsMap` applies the queued word changes on top of the map. See [vocabulary.md](vocabulary.md#save-vocab-and-set-word-state).
+- With no connection and no copy, `getLesson` throws `OfflineDataError`. The reader shows its message.
+- `public/sw.js` keeps the page HTML and the `/_next/static/` files. A reload with no connection then opens a lesson that the learner opened before.
 
 ### Tables
 

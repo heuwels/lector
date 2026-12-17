@@ -101,6 +101,10 @@ export const tags = [
   { name: 'Chat', description: 'Conversation practice with the language model.' },
   { name: 'Onboarding', description: 'Guided first-run state and starter content.' },
   { name: 'Service', description: 'Health and deployment information.' },
+  {
+    name: 'Assistants',
+    description: 'The Model Context Protocol (MCP) endpoint for AI assistants.',
+  },
 ];
 
 /** Reusable parameters. `sharedParams` entries name one of these. */
@@ -411,6 +415,18 @@ export const schemas: Record<string, JsonSchema> = {
         description: 'The corrections. Null before a correction runs.',
         items: { $ref: '#/components/schemas/Correction' },
       },
+      revision: {
+        ...NULLABLE_STRING,
+        description: 'The learner revision after a correction. No model call.',
+      },
+      critique: {
+        type: ['object', 'null'],
+        description: 'Strengths and weak points from the correction pass.',
+        properties: {
+          strengths: { type: 'array', items: { type: 'string' } },
+          weaknesses: { type: 'array', items: { type: 'string' } },
+        },
+      },
       status: { type: 'string', enum: ['draft', 'submitted'] },
       wordCount: { type: 'integer' },
       language: { type: 'string' },
@@ -553,6 +569,11 @@ export const schemas: Record<string, JsonSchema> = {
         ...NULLABLE_STRING,
         description: 'The corrections, as a JSON string.',
       },
+      revision: NULLABLE_STRING,
+      critique: {
+        ...NULLABLE_STRING,
+        description: 'The critique, as a JSON string.',
+      },
       status: { type: 'string', enum: ['draft', 'submitted'] },
       wordCount: { type: 'integer' },
       language: { type: 'string' },
@@ -599,7 +620,7 @@ export const schemas: Record<string, JsonSchema> = {
       settings: {
         type: 'array',
         description:
-          'Only the portable preferences: `enabledLanguages`, `targetLanguage` and `timezone`.',
+          'Only the portable preferences: `enabledLanguages`, `glossLanguage`, `glossLanguageOverrides`, `targetLanguage` and `timezone`. A restore skips a gloss setting that this server does not offer.',
         items: {
           type: 'object',
           properties: { key: { type: 'string' }, value: { type: 'string' } },
@@ -1170,6 +1191,8 @@ const vocabOps: Record<string, OperationDoc> = {
   },
   'POST /api/known-words': {
     summary: 'Update word knowledge states in bulk',
+    description:
+      'Set `onlyNew` to true to write only the words that have no state or the state `new`. The route then keeps every other state. `count` gives the number of words it wrote, and `words` lists their folded keys.',
     tag: 'Vocabulary',
     requestBody: {
       required: true,
@@ -1177,6 +1200,7 @@ const vocabOps: Record<string, OperationDoc> = {
         type: 'object',
         properties: {
           language: { type: 'string' },
+          onlyNew: { type: 'boolean' },
           updates: {
             type: 'array',
             items: {
@@ -1194,7 +1218,11 @@ const vocabOps: Record<string, OperationDoc> = {
         description: 'The states are stored.',
         schema: {
           type: 'object',
-          properties: { success: { type: 'boolean' }, count: { type: 'integer' } },
+          properties: {
+            success: { type: 'boolean' },
+            count: { type: 'integer' },
+            words: { type: 'array', items: { type: 'string' } },
+          },
         },
       },
     },
@@ -1489,7 +1517,7 @@ const dictionaryOps: Record<string, OperationDoc> = {
   'GET /api/dictionary/lookup': {
     summary: 'Look up a word',
     description:
-      'Searches the built-in dictionary, its inflection tables, and the translations you accepted. A miss answers `200` with a null entry, so fall back to `POST /api/translate`.',
+      'Searches the built-in dictionary, its inflection tables, and the translations you accepted. A miss answers `200` with a null entry, so fall back to `POST /api/translate`. Both sources hold English meanings. When the study language has a different gloss language, only a dictionary for that pair can answer. With no such dictionary, every lookup is a miss.',
     tag: 'Dictionary',
     sharedParams: LANG,
     query: [
@@ -1514,7 +1542,7 @@ const dictionaryOps: Record<string, OperationDoc> = {
   'POST /api/dictionary/cache': {
     summary: 'Accept a translation into the dictionary',
     description:
-      'Stores a machine translation the user accepted. Later lookups of the word answer from the cache, at no cost.',
+      'Stores a machine translation the user accepted. Later lookups of the word answer from the cache, at no cost. When the study language has a gloss language other than English, the API stores nothing and answers `cached: false`.',
     tag: 'Dictionary',
     requestBody: {
       required: true,
@@ -1543,7 +1571,13 @@ const dictionaryOps: Record<string, OperationDoc> = {
         description: 'The entry is cached.',
         schema: {
           type: 'object',
-          properties: { word: { type: 'string', description: 'The stored word key.' } },
+          properties: {
+            word: { type: 'string', description: 'The stored word key.' },
+            cached: {
+              type: 'boolean',
+              description: 'If the API did not store the entry, this field is present and false.',
+            },
+          },
         },
       },
     },
@@ -1727,7 +1761,8 @@ const languageHelpOps: Record<string, OperationDoc> = {
   },
   'GET /api/tatoeba': {
     summary: 'Search example sentences',
-    description: 'Reads the Tatoeba corpus and returns sentences with an English translation.',
+    description:
+      'Reads the Tatoeba corpus and returns sentences with a translation in the gloss language of the study language. The default gloss language is English.',
     tag: 'Language help',
     sharedParams: LANG,
     query: [
@@ -1794,6 +1829,25 @@ const journalOps: Record<string, OperationDoc> = {
     ],
     responses: { '200': { description: 'Matching entries.', schema: arrayOf('JournalEntry') } },
   },
+  'GET /api/journal/stats': {
+    summary: 'Count words in saved journal entries',
+    tag: 'Journal',
+    sharedParams: LANG,
+    responses: {
+      '200': {
+        description: 'Word counts for submitted entries in the open language.',
+        schema: {
+          type: 'object',
+          properties: {
+            month: { type: 'integer' },
+            year: { type: 'integer' },
+            lifetime: { type: 'integer' },
+          },
+          required: ['month', 'year', 'lifetime'],
+        },
+      },
+    },
+  },
   'POST /api/journal': {
     summary: 'Create a journal entry',
     tag: 'Journal',
@@ -1802,7 +1856,13 @@ const journalOps: Record<string, OperationDoc> = {
       schema: {
         type: 'object',
         properties: {
+          id: {
+            type: 'string',
+            description:
+              'Optional id that the client chose (8 to 64 letters, digits or hyphens). A second create with the same id returns the row that has it and changes nothing.',
+          },
           body: { type: 'string', description: 'The text of the entry.' },
+          title: { type: 'string', description: 'Optional title. The API trims it. Maximum 120.' },
           entryDate: ISO_DATE,
           language: { type: 'string' },
         },
@@ -1811,10 +1871,23 @@ const journalOps: Record<string, OperationDoc> = {
     },
     responses: {
       '200': {
-        description: 'The new entry.',
+        description:
+          'The new entry. When the id was already in use, `existing` holds the text of that row.',
         schema: {
           type: 'object',
-          properties: { id: { type: 'string' }, entryDate: ISO_DATE },
+          properties: {
+            id: { type: 'string' },
+            entryDate: ISO_DATE,
+            updatedAt: ISO_DATE_TIME,
+            existing: {
+              type: 'object',
+              properties: {
+                body: { type: 'string' },
+                title: { type: ['string', 'null'] },
+                status: { type: 'string', enum: ['draft', 'submitted'] },
+              },
+            },
+          },
         },
       },
     },
@@ -1835,13 +1908,48 @@ const journalOps: Record<string, OperationDoc> = {
     pathParams: { id: 'Entry identifier.' },
     requestBody: {
       required: true,
-      schema: { type: 'object', properties: { body: { type: 'string' } }, required: ['body'] },
+      schema: {
+        type: 'object',
+        properties: {
+          body: { type: 'string' },
+          title: { type: 'string', description: 'The API trims it. Maximum 120. Blank clears it.' },
+          status: { type: 'string', enum: ['draft', 'submitted'] },
+          revision: { type: 'string' },
+          baseUpdatedAt: {
+            type: 'string',
+            description:
+              'The `updatedAt` that the client last saw. When the row is newer, the API returns 409 and changes nothing.',
+          },
+        },
+      },
     },
     responses: {
-      '200': { description: 'The entry is updated.', schema: ref('Success') },
+      '200': {
+        description: 'The entry is updated.',
+        schema: {
+          type: 'object',
+          properties: {
+            success: { type: 'boolean' },
+            updatedAt: ISO_DATE_TIME,
+          },
+        },
+      },
       '400': {
-        description: 'The entry is already submitted, so the text is locked.',
+        description:
+          'The body is locked (submitted, or the entry has a correction), or the revision is not allowed yet.',
         schema: ref('Error'),
+      },
+      '409': {
+        description:
+          'The row changed after `baseUpdatedAt`. `entry` is the current row. Nothing changed.',
+        schema: {
+          type: 'object',
+          properties: {
+            error: { type: 'string' },
+            code: { type: 'string', enum: ['journal_conflict'] },
+            entry: ref('JournalEntry'),
+          },
+        },
       },
     },
   },
@@ -1857,7 +1965,7 @@ const journalOps: Record<string, OperationDoc> = {
     notFound: true,
     summary: 'Correct a journal entry',
     description:
-      'Runs the language model over the entry, stores the corrected text, and sets the status to `submitted`.',
+      'Runs the language model over the entry. Stores the corrected text and a critique. Sets the status to `submitted`.',
     tag: 'Journal',
     sharedParams: LANG,
     pathParams: { id: 'Entry identifier.' },
@@ -1869,6 +1977,13 @@ const journalOps: Record<string, OperationDoc> = {
           properties: {
             correctedBody: NULLABLE_STRING,
             corrections: { type: 'array', items: ref('Correction') },
+            critique: {
+              type: ['object', 'null'],
+              properties: {
+                strengths: { type: 'array', items: { type: 'string' } },
+                weaknesses: { type: 'array', items: { type: 'string' } },
+              },
+            },
           },
         },
       },
@@ -2306,6 +2421,8 @@ const ankiOps: Record<string, OperationDoc> = {
 const SETTING_KEYS = [
   'targetLanguage',
   'enabledLanguages',
+  'glossLanguage',
+  'glossLanguageOverrides',
   'timezone',
   'llmProvider',
   'openaiPreset',
@@ -2333,6 +2450,64 @@ const settingsOps: Record<string, OperationDoc> = {
     tag: 'Settings',
     responses: {
       '200': { description: 'The settings of the account.', schema: { type: 'object' } },
+    },
+  },
+  'GET /api/settings/gloss-languages': {
+    summary: 'Get the gloss languages',
+    description:
+      'The gloss language is the language of meanings, translations and tutor explanations. This call returns the gloss languages that this server offers, the account default, and the gloss language that each study language of the account uses. English is the default. When the server does not offer the gloss language of a study language, that study language falls back to English. It also falls back when its gloss language equals the study language.',
+    tag: 'Settings',
+    responses: {
+      '200': {
+        description: 'The gloss languages of the account.',
+        schema: {
+          type: 'object',
+          properties: {
+            offered: {
+              type: 'array',
+              description: 'English first, then the languages in `LECTOR_PREVIEW_GLOSS_LANGUAGES`.',
+              items: {
+                type: 'object',
+                properties: {
+                  code: { type: 'string' },
+                  name: { type: 'string' },
+                  native: { type: 'string' },
+                },
+                required: ['code', 'name', 'native'],
+              },
+            },
+            default: { type: 'string', description: 'The stored account default.' },
+            overrides: {
+              type: 'object',
+              description: 'Every stored override, keyed by study language.',
+              additionalProperties: { type: 'string' },
+            },
+            languages: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  language: { type: 'string', description: 'The study language.' },
+                  override: { type: ['string', 'null'] },
+                  requested: {
+                    type: ['string', 'null'],
+                    description: 'The override, else the account default, else `en`.',
+                  },
+                  effective: { type: 'string', description: 'The gloss language in use.' },
+                  fallbackReason: {
+                    oneOf: [
+                      { type: 'string', enum: ['not-offered', 'same-as-study'] },
+                      { type: 'null' },
+                    ],
+                  },
+                },
+                required: ['language', 'override', 'requested', 'effective', 'fallbackReason'],
+              },
+            },
+          },
+          required: ['offered', 'default', 'overrides', 'languages'],
+        },
+      },
     },
   },
   'PUT /api/settings': {
@@ -2873,6 +3048,47 @@ const internalOps: Record<string, OperationDoc> = {
   'GET /api/impersonation/status': { summary: 'Read the active read-only view', tag: 'Service' },
 };
 
+const assistantOps: Record<string, OperationDoc> = {
+  'POST /api/mcp': {
+    summary: 'Send one MCP message',
+    description:
+      'The Model Context Protocol endpoint, on the Streamable HTTP transport with no sessions. The body is one JSON-RPC message. The endpoint supports protocol versions `2026-07-28`, `2025-11-25`, `2025-06-18` and `2025-03-26`. A bearer token is necessary, also in selfhost mode. The token must have `vocab:read` to connect. Each tool then checks its own scope: `get_progress` and `list_words` need `vocab:read`, `mark_words` needs `vocab:write`, `list_lessons` and `get_lesson` need `collections:read`, and `create_lesson` needs `collections:write`.',
+    tag: 'Assistants',
+    requestBody: {
+      required: true,
+      schema: {
+        type: 'object',
+        properties: {
+          jsonrpc: { type: 'string', enum: ['2.0'] },
+          id: { type: ['string', 'integer'] },
+          method: { type: 'string', examples: ['tools/list', 'tools/call', 'initialize'] },
+          params: { type: 'object' },
+        },
+        required: ['jsonrpc', 'method'],
+      },
+    },
+    responses: {
+      '200': {
+        description: 'The JSON-RPC answer.',
+        schema: { type: 'object' },
+      },
+      '202': { description: 'The server accepted a notification. The body is empty.' },
+    },
+  },
+  'GET /api/mcp': {
+    summary: 'Not supported',
+    description: 'Answers `405`. The endpoint has no event stream to open.',
+    tag: 'Assistants',
+    visibility: 'internal',
+  },
+  'DELETE /api/mcp': {
+    summary: 'Not supported',
+    description: 'Answers `405`. The endpoint has no sessions to end.',
+    tag: 'Assistants',
+    visibility: 'internal',
+  },
+};
+
 export const operations: Record<string, OperationDoc> = {
   ...libraryOps,
   ...importOps,
@@ -2888,6 +3104,7 @@ export const operations: Record<string, OperationDoc> = {
   ...chatOps,
   ...onboardingOps,
   ...serviceOps,
+  ...assistantOps,
   ...internalOps,
 };
 

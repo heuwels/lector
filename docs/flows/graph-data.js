@@ -91,7 +91,7 @@
     md: "practice.md",
   });
   N("domain:journal", "domain", "Journal", {
-    summary: "Learner text in the target language, then tutor correction.",
+    summary: "A log of learner text. Correction, critique, and revision are extra.",
     md: "journal.md",
   });
   N("domain:tutor", "domain", "Tutor", {
@@ -232,14 +232,27 @@
   N("flow:vocab-list", "flow", "Vocab list", {
     domain: "vocabulary",
     md: "vocabulary.md#vocab-list",
-    summary: "Filter, search, and page in memory. GET /api/vocab has no limit.",
-    steps: ["file:vocab-page", "route:vocab-get", "table:vocab"],
+    summary: "Filter, search, and page in memory. GET /api/vocab has no limit. Learning, Known and Ignored tiles count knownWords.",
+    steps: ["file:vocab-page", "route:vocab-get", "table:vocab", "route:stats-fluency", "table:knownWords"],
   });
   N("flow:known-word-import", "flow", "Known-word import", {
     domain: "vocabulary",
     md: "vocabulary.md#known-word-import",
     summary: "Plain list writes knownWords only. A LingQ CSV also writes vocab.",
     steps: ["file:known-words-import", "route:known-words-post", "table:knownWords"],
+  });
+  N("flow:mark-remaining-known", "flow", "Mark remaining as known", {
+    domain: "vocabulary",
+    md: "vocabulary.md#mark-remaining-known",
+    summary: "Reader or listen-along control. Marks every new lesson word known, with Undo. Writes knownWords only, with onlyNew.",
+    steps: [
+      "file:mark-remaining-known",
+      "fn:remainingNewWords",
+      "fn:read-markRemainingKnown",
+      "fn:bulkUpdateWordStates",
+      "route:known-words-post",
+      "table:knownWords",
+    ],
   });
   N("flow:practice-word", "flow", "Practice word", {
     domain: "practice",
@@ -266,14 +279,24 @@
     summary: "Row stays in the table. Due queries exclude it.",
     steps: ["file:practice-page", "route:cloze-put", "table:clozeSentences"],
   });
-  N("flow:journal-submit", "flow", "Submit journal for correction", {
+  N("flow:journal-save", "flow", "Save a journal entry", {
     domain: "journal",
-    md: "journal.md#submit-journal-for-correction",
-    summary: "Create or update a draft, then POST /api/journal/:id/correct. LLM returns correctedBody and corrections.",
+    md: "journal.md#save-a-journal-entry",
+    summary: "Save writes the body and sets status to submitted. No model call.",
     steps: [
-      "fn:journal-handleSubmit",
+      "fn:journal-handleSave",
       "fn:createJournalEntry",
       "route:journal-create",
+      "fn:saveJournalEntry",
+      "route:journal-put",
+    ],
+  });
+  N("flow:journal-submit", "flow", "Ask for a correction", {
+    domain: "journal",
+    md: "journal.md#ask-for-a-correction",
+    summary: "Get AI correction runs POST /api/journal/:id/correct. LLM returns correctedBody, corrections, and critique.",
+    steps: [
+      "fn:journal-handleCorrect",
       "fn:submitJournalForCorrection",
       "route:journal-correct",
       "fn:correctJournalText",
@@ -284,6 +307,12 @@
     md: "journal.md#save-journal-draft",
     summary: "Save Draft writes the row. No LLM call. After first create, a 3 second timer also writes.",
     steps: ["file:journal-page", "fn:createJournalEntry", "route:journal-create", "fn:updateJournalDraft", "route:journal-put"],
+  });
+  N("flow:journal-revision", "flow", "Add a revision", {
+    domain: "journal",
+    md: "journal.md#add-a-revision",
+    summary: "After a correction, the learner writes a revision. No model call.",
+    steps: ["fn:journal-handleSaveRevision", "fn:updateJournalRevision", "route:journal-put"],
   });
   N("flow:tutor-chat", "flow", "Tutor chat", {
     domain: "tutor",
@@ -400,6 +429,18 @@
     summary: "Personal access token for CLI or script use. The raw token shows once.",
     steps: ["file:api-tokens", "fn:createApiToken", "route:tokens-post", "table:api_tokens"],
   });
+  N("flow:mcp-assistant", "flow", "MCP assistant", {
+    domain: "settings",
+    md: "settings.md#mcp-assistant",
+    summary: "An AI assistant calls /api/mcp with a token. It reads known words and saves lessons.",
+    steps: ["file:connect-assistant", "route:mcp-post", "file:mcp-tools", "table:knownWords", "table:lessons"],
+  });
+  N("flow:gloss-language", "flow", "Gloss language", {
+    domain: "settings",
+    md: "settings.md#gloss-language",
+    summary: "One resolver selects the language of meanings for each study language. An environment variable on the server sets the languages beside English.",
+    steps: ["file:gloss-language-settings", "route:settings-gloss-get", "fn:resolveGlossLanguage", "fn:setSetting", "table:settings"],
+  });
   N("flow:delete-account", "flow", "Delete account", {
     domain: "settings",
     md: "settings.md#delete-account",
@@ -477,6 +518,11 @@
   N("file:claude", "file", "claude.ts", { path: "src/lib/claude.ts", domain: "translation" });
   N("file:languages-client", "file", "languages.ts (client)", { path: "src/lib/languages.ts" });
   N("file:pack-registry", "file", "languages/registry.ts", { path: "languages/registry.ts" });
+  N("file:pack-availability", "file", "languages/availability.ts", {
+    path: "languages/availability.ts",
+    domain: "onboarding",
+    summary: "Decides which packs the pickers offer. A hidden pack is offered only under LECTOR_PREVIEW_LANGUAGES. Interface only.",
+  });
   N("file:words", "file", "words.ts", { path: "src/lib/words.ts" });
   N("file:tts", "file", "tts.ts", { path: "src/lib/tts.ts", domain: "listen" });
   N("file:optimistic-state", "file", "optimistic-word-state.ts", { path: "src/components/MarkdownReader/optimistic-word-state.ts", domain: "vocabulary" });
@@ -491,6 +537,8 @@
   N("file:vocab-page", "file", "Vocab page", { path: "src/app/vocab/page.tsx", domain: "vocabulary" });
   N("file:known-words-import", "file", "KnownWordsImport", { path: "src/app/settings/components/KnownWordsImport/index.tsx", domain: "vocabulary" });
   N("file:listen-along", "file", "ListenAlong", { path: "src/components/ListenAlong/index.tsx", domain: "listen" });
+  N("file:mark-remaining-known", "file", "MarkRemainingKnown", { path: "src/components/MarkRemainingKnown/index.tsx", domain: "vocabulary" });
+  N("file:remaining-words", "file", "remaining-words.ts", { path: "src/components/MarkdownReader/remaining-words.ts", domain: "vocabulary" });
   N("file:youtube-player", "file", "YouTubePlayer", { path: "src/components/YouTubePlayer/index.tsx", domain: "listen" });
   N("file:anki-client", "file", "anki.ts", { path: "src/lib/anki.ts", domain: "anki" });
   N("file:anki-queue", "file", "anki-queue.ts", { path: "src/lib/anki-queue.ts", domain: "anki" });
@@ -519,6 +567,10 @@
   N("file:llm-settings", "file", "LLMSettings", { path: "src/app/settings/components/LLMSettings/index.tsx", domain: "settings" });
   N("file:byok-settings", "file", "BYOKSettings", { path: "src/app/settings/components/BYOKSettings.tsx", domain: "settings" });
   N("file:api-tokens", "file", "APITokens", { path: "src/app/settings/components/APITokens/index.tsx", domain: "settings" });
+  N("file:connect-assistant", "file", "ConnectAssistant", { path: "src/app/settings/components/APITokens/components/ConnectAssistant/index.tsx", domain: "settings" });
+  N("file:mcp-tools", "file", "mcp/tools.ts", { path: "api/src/lib/mcp/tools.ts", domain: "settings" });
+  N("file:gloss-language-settings", "file", "GlossLanguageSettings", { path: "src/app/settings/components/GlossLanguageSettings/index.tsx", domain: "settings" });
+  N("file:gloss-language", "file", "gloss-language.ts", { path: "api/src/lib/gloss-language.ts", domain: "settings" });
   N("file:delete-account", "file", "DeleteAccount", { path: "src/app/settings/components/DeleteAccount/index.tsx", domain: "settings" });
   N("file:data-management", "file", "DataManagement", { path: "src/app/settings/components/DataManagement/index.tsx", domain: "data" });
   N("file:cloud-plan-settings", "file", "CloudPlanSettings", { path: "src/app/settings/components/CloudPlanSettings.tsx", domain: "billing" });
@@ -609,8 +661,27 @@
   N("fn:findNestedWordRef", "fn", "findNestedWordRef", { path: "src/lib/definition-links.ts" });
   N("fn:applyReaderWordState", "fn", "applyReaderWordState", { path: "src/app/read/[bookId]/page.tsx" });
   N("fn:patchWordState", "fn", "patchWordState", { path: "src/components/MarkdownReader/optimistic-word-state.ts" });
+  N("fn:read-markRemainingKnown", "fn", "ReadPage.markRemainingKnown", { path: "src/app/read/[bookId]/page.tsx" });
+  N("fn:remainingNewWords", "fn", "remainingNewWords", { path: "src/components/MarkdownReader/remaining-words.ts" });
+  N("fn:bulkUpdateWordStates", "fn", "bulkUpdateWordStates", { path: "src/lib/data-layer.ts" });
   N("fn:saveVocab", "fn", "saveVocab", { path: "src/lib/data-layer.ts" });
   N("fn:updateVocabState", "fn", "updateVocabState", { path: "src/lib/data-layer.ts" });
+  N("file:offline-queue", "file", "Offline queue", {
+    path: "src/lib/offline/queue.ts",
+    domain: "vocabulary",
+    summary: "IndexedDB queue of word changes made with no connection. Replays in order per account.",
+  });
+  N("file:offline-snapshots", "file", "Offline copies", {
+    path: "src/lib/offline/snapshots.ts",
+    domain: "library",
+    summary: "IndexedDB copies of opened lessons, lesson lists, and the known-word map, keyed by account.",
+  });
+  N("file:service-worker", "file", "Service worker", {
+    path: "public/sw.js",
+    domain: "library",
+    summary: "Caches the app shell. Page HTML is network first. Hashed chunks are cache first.",
+  });
+  N("fn:sendQueuedOp", "fn", "sendQueuedOp", { path: "src/lib/data-layer.ts" });
   N("fn:updateLessonProgress", "fn", "updateLessonProgress", { path: "src/lib/data-layer.ts" });
   N("fn:importEpub", "fn", "importEpub", { path: "src/lib/data-layer.ts" });
   N("fn:createStandaloneLesson", "fn", "createStandaloneLesson", { path: "src/lib/data-layer.ts" });
@@ -623,10 +694,15 @@
   N("fn:commitRoundReview", "fn", "commitRoundReview", { path: "src/app/practice/use-cloze-round.ts" });
   N("fn:persistReview", "fn", "persistReview", { path: "src/app/practice/persist-review.ts" });
   N("fn:updateClozeAfterReview", "fn", "updateClozeAfterReview", { path: "src/lib/data-layer.ts" });
-  N("fn:journal-handleSubmit", "fn", "JournalPage.handleSubmit", { path: "src/app/journal/page.tsx" });
+  N("fn:journal-handleSave", "fn", "JournalPage.handleSave", { path: "src/app/journal/page.tsx" });
+  N("fn:journal-handleCorrect", "fn", "JournalPage.handleCorrect", { path: "src/app/journal/page.tsx" });
+  N("fn:journal-handleSaveRevision", "fn", "JournalPage.handleSaveRevision", { path: "src/app/journal/page.tsx" });
   N("fn:createJournalEntry", "fn", "createJournalEntry", { path: "src/lib/data-layer.ts" });
   N("fn:updateJournalDraft", "fn", "updateJournalDraft", { path: "src/lib/data-layer.ts" });
+  N("fn:saveJournalEntry", "fn", "saveJournalEntry", { path: "src/lib/data-layer.ts" });
+  N("fn:updateJournalRevision", "fn", "updateJournalRevision", { path: "src/lib/data-layer.ts" });
   N("fn:submitJournalForCorrection", "fn", "submitJournalForCorrection", { path: "src/lib/data-layer.ts" });
+  N("fn:resolveGlossLanguage", "fn", "resolveGlossLanguage", { path: "api/src/lib/gloss-language.ts" });
   N("fn:correctJournalText", "fn", "correctJournalText", { path: "api/src/lib/journal-correct.ts" });
   N("fn:getProvider", "fn", "getProvider", { path: "api/src/lib/llm/index.ts" });
   N("fn:completeJson", "fn", "completeJson", { path: "api/src/lib/llm/complete-json.ts" });
@@ -679,6 +755,7 @@
   N("route:lessons-progress", "route", "PUT /api/lessons/:id/progress", { path: "api/src/routes/lessons.ts" });
   N("route:lessons-segments", "route", "GET /api/lessons/:id/segments", { path: "api/src/routes/lessons.ts" });
   N("route:lessons-audio", "route", "GET /api/lessons/:id/audio", { path: "api/src/routes/lessons.ts" });
+  N("route:mcp-post", "route", "POST /api/mcp", { path: "api/src/routes/mcp.ts" });
   N("route:known-words-get", "route", "GET /api/known-words", { path: "api/src/routes/known-words.ts" });
   N("route:known-words-post", "route", "POST /api/known-words", { path: "api/src/routes/known-words.ts" });
   N("route:import-epub", "route", "POST /api/import/epub", { path: "api/src/routes/import.ts" });
@@ -699,6 +776,7 @@
   N("route:cloze-review", "route", "POST /api/cloze/:id/review", { path: "api/src/routes/cloze.ts" });
   N("route:cloze-put", "route", "PUT /api/cloze/:id", { path: "api/src/routes/cloze.ts" });
   N("route:journal-list", "route", "GET /api/journal", { path: "api/src/routes/journal.ts" });
+  N("route:journal-stats", "route", "GET /api/journal/stats", { path: "api/src/routes/journal.ts" });
   N("route:journal-create", "route", "POST /api/journal", { path: "api/src/routes/journal.ts" });
   N("route:journal-put", "route", "PUT /api/journal/:id", { path: "api/src/routes/journal.ts" });
   N("route:journal-correct", "route", "POST /api/journal/:id/correct", { path: "api/src/routes/journal.ts" });
@@ -718,6 +796,7 @@
   N("route:auth-handler", "route", "/api/auth/*", { path: "api/src/index.ts" });
   N("route:settings-get", "route", "GET /api/settings/:key", { path: "api/src/routes/settings.ts" });
   N("route:settings-put", "route", "PUT /api/settings/:key", { path: "api/src/routes/settings.ts" });
+  N("route:settings-gloss-get", "route", "GET /api/settings/gloss-languages", { path: "api/src/routes/settings.ts" });
   N("route:tokens-post", "route", "POST /api/tokens", { path: "api/src/routes/tokens.ts" });
   N("route:tokens-list", "route", "GET /api/tokens", { path: "api/src/routes/tokens.ts" });
   N("route:byok-put", "route", "PUT /api/byok", { path: "api/src/routes/byok.ts" });
@@ -830,16 +909,21 @@
     "flow:enrich-nested",
     "flow:cache-translation",
   ]);
-  domainFlows("vocabulary", ["flow:save-vocab", "flow:vocab-list", "flow:known-word-import"]);
+  domainFlows("vocabulary", [
+    "flow:save-vocab",
+    "flow:vocab-list",
+    "flow:known-word-import",
+    "flow:mark-remaining-known",
+  ]);
   domainFlows("practice", ["flow:practice-word", "flow:dictation", "flow:blacklist"]);
-  domainFlows("journal", ["flow:journal-submit", "flow:journal-draft"]);
+  domainFlows("journal", ["flow:journal-save", "flow:journal-draft", "flow:journal-submit", "flow:journal-revision"]);
   domainFlows("tutor", ["flow:tutor-chat", "flow:cloze-explain"]);
   domainFlows("listen", ["flow:speak-word", "flow:listen-along", "flow:youtube-captions"]);
   domainFlows("anki", ["flow:anki-push", "flow:anki-sync"]);
   domainFlows("onboarding", ["flow:language-setup", "flow:add-language"]);
   domainFlows("stats", ["flow:daily-stats", "flow:fluency-radar"]);
   domainFlows("auth", ["flow:sign-in", "flow:sign-up", "flow:lifecycle-email", "flow:session-gate"]);
-  domainFlows("settings", ["flow:save-settings", "flow:configure-llm", "flow:api-tokens", "flow:delete-account"]);
+  domainFlows("settings", ["flow:save-settings", "flow:configure-llm", "flow:gloss-language", "flow:api-tokens", "flow:mcp-assistant", "flow:delete-account"]);
   domainFlows("data", ["flow:export-data", "flow:restore-data"]);
   domainFlows("billing", ["flow:subscribe", "flow:entitlements", "flow:plan-change"]);
   domainFlows("admin", ["flow:admin-list", "flow:admin-support", "flow:impersonate"]);
@@ -859,7 +943,9 @@
   edge("flow:language-setup", "flow:practice-word", "then");
   edge("flow:cache-translation", "flow:translate-word", "then");
   edge("flow:phrase-selection", "flow:save-vocab", "then");
-  edge("flow:journal-draft", "flow:journal-submit", "then");
+  edge("flow:journal-draft", "flow:journal-save", "then");
+  edge("flow:journal-save", "flow:journal-submit", "then");
+  edge("flow:journal-submit", "flow:journal-revision", "then");
 
   // ── Load library item ─────────────────────────────────────────────────────
 
@@ -984,6 +1070,10 @@
   edge("fn:translateGloss", "fn:streamWordGloss", "calls");
   edge("fn:foldWord", "file:pack-registry", "in");
   edge("file:languages-client", "file:pack-registry", "uses");
+  edge("file:pack-availability", "file:pack-registry", "uses");
+  edge("file:setup-page", "file:pack-availability", "uses");
+  edge("file:language-selector", "file:pack-availability", "uses");
+  edge("file:languages-settings", "file:pack-availability", "uses");
   edge("layer:client", "file:languages-client", "uses");
   edge("fn:incrementDailyStat", "file:data-layer", "in");
   edge("fn:incrementDailyStat", "route:stats-today", "http");
@@ -1051,6 +1141,16 @@
   edge("route:vocab-post", "table:knownWords", "writes");
   edge("fn:updateVocabState", "file:data-layer", "in");
   edge("fn:updateVocabState", "route:vocab-put", "http");
+  edge("fn:saveVocab", "file:offline-queue", "writes");
+  edge("fn:updateVocabState", "file:offline-queue", "writes");
+  edge("file:offline-queue", "fn:sendQueuedOp", "calls");
+  edge("fn:sendQueuedOp", "file:data-layer", "in");
+  edge("fn:sendQueuedOp", "route:vocab-post", "http");
+  edge("fn:sendQueuedOp", "route:vocab-put", "http");
+  edge("fn:getLesson", "file:offline-snapshots", "reads");
+  edge("fn:getKnownWordsMap", "file:offline-snapshots", "reads");
+  edge("fn:getKnownWordsMap", "file:offline-queue", "reads");
+  edge("file:layout", "file:service-worker", "uses");
   edge("route:vocab-put", "table:vocab", "writes");
   edge("route:vocab-put", "table:knownWords", "writes");
   edge("file:translation-drawer", "fn:applyReaderWordState", "calls");
@@ -1060,6 +1160,19 @@
   edge("flow:known-word-import", "file:known-words-import", "starts");
   edge("file:known-words-import", "route:known-words-post", "http");
   edge("route:known-words-post", "table:knownWords", "writes");
+
+  edge("flow:mark-remaining-known", "file:mark-remaining-known", "starts");
+  edge("file:markdown-reader", "file:mark-remaining-known", "uses");
+  edge("file:listen-along", "file:mark-remaining-known", "uses");
+  edge("file:markdown-reader", "fn:remainingNewWords", "calls");
+  edge("file:listen-along", "fn:remainingNewWords", "calls");
+  edge("fn:remainingNewWords", "file:remaining-words", "in");
+  edge("file:mark-remaining-known", "fn:read-markRemainingKnown", "calls");
+  edge("fn:read-markRemainingKnown", "file:read-page", "in");
+  edge("fn:read-markRemainingKnown", "fn:bulkUpdateWordStates", "calls");
+  edge("fn:read-markRemainingKnown", "fn:incrementDailyStat", "calls");
+  edge("fn:bulkUpdateWordStates", "file:data-layer", "in");
+  edge("fn:bulkUpdateWordStates", "route:known-words-post", "http");
 
   // ── Practice ──────────────────────────────────────────────────────────────
 
@@ -1098,11 +1211,15 @@
 
   // ── Journal ───────────────────────────────────────────────────────────────
 
-  edge("flow:journal-submit", "fn:journal-handleSubmit", "starts");
-  edge("fn:journal-handleSubmit", "file:journal-page", "in");
-  edge("fn:journal-handleSubmit", "fn:createJournalEntry", "calls");
-  edge("fn:journal-handleSubmit", "fn:updateJournalDraft", "calls");
-  edge("fn:journal-handleSubmit", "fn:submitJournalForCorrection", "calls");
+  edge("flow:journal-save", "fn:journal-handleSave", "starts");
+  edge("fn:journal-handleSave", "file:journal-page", "in");
+  edge("fn:journal-handleSave", "fn:createJournalEntry", "calls");
+  edge("fn:journal-handleSave", "fn:saveJournalEntry", "calls");
+  edge("fn:saveJournalEntry", "file:data-layer", "in");
+  edge("fn:saveJournalEntry", "route:journal-put", "http");
+  edge("flow:journal-submit", "fn:journal-handleCorrect", "starts");
+  edge("fn:journal-handleCorrect", "file:journal-page", "in");
+  edge("fn:journal-handleCorrect", "fn:submitJournalForCorrection", "calls");
   edge("fn:createJournalEntry", "file:data-layer", "in");
   edge("fn:createJournalEntry", "route:journal-create", "http");
   edge("route:journal-create", "file:route-journal", "in");
@@ -1118,8 +1235,15 @@
   edge("route:journal-correct", "file:entitlements", "meters");
   edge("file:journal-page", "file:correction-view", "opens");
   edge("route:journal-list", "table:journal_entries", "reads");
+  edge("route:journal-stats", "file:route-journal", "in");
+  edge("route:journal-stats", "table:journal_entries", "reads");
   edge("flow:journal-draft", "fn:createJournalEntry", "calls");
   edge("flow:journal-draft", "fn:updateJournalDraft", "calls");
+  edge("flow:journal-revision", "fn:journal-handleSaveRevision", "starts");
+  edge("fn:journal-handleSaveRevision", "file:journal-page", "in");
+  edge("fn:journal-handleSaveRevision", "fn:updateJournalRevision", "calls");
+  edge("fn:updateJournalRevision", "file:data-layer", "in");
+  edge("fn:updateJournalRevision", "route:journal-put", "http");
   edge("fn:completeJson", "file:llm", "in");
 
   // ── Tutor ─────────────────────────────────────────────────────────────────
@@ -1214,6 +1338,8 @@
   edge("file:classify-worker", "file:word-classifier", "uses");
   edge("file:classify-worker", "table:knownWords", "writes");
   edge("file:stats-page", "route:stats-fluency", "http");
+  edge("file:vocab-page", "route:stats-fluency", "http");
+  edge("route:stats-fluency", "table:knownWords", "reads");
   edge("route:stats-fluency", "fn:deriveDomainFluency", "calls");
   edge("fn:deriveDomainFluency", "file:domains-lib", "in");
   edge("file:entitlements", "table:usage_counters", "writes");
@@ -1277,6 +1403,22 @@
   edge("route:settings-put", "table:settings", "writes");
   edge("route:settings-get", "file:route-settings", "in");
   edge("route:settings-get", "table:settings", "reads");
+  edge("flow:gloss-language", "file:gloss-language-settings", "starts");
+  edge("file:languages-settings", "file:gloss-language-settings", "opens");
+  edge("file:gloss-language-settings", "route:settings-gloss-get", "http");
+  edge("file:gloss-language-settings", "fn:setSetting", "calls");
+  edge("route:settings-gloss-get", "file:route-settings", "in");
+  edge("route:settings-gloss-get", "fn:resolveGlossLanguage", "calls");
+  edge("fn:resolveGlossLanguage", "file:gloss-language", "in");
+  edge("fn:resolveGlossLanguage", "table:settings", "reads");
+  edge("route:dict-lookup", "fn:resolveGlossLanguage", "calls");
+  edge("route:dict-cache", "fn:resolveGlossLanguage", "calls");
+  edge("route:translate-gloss", "fn:resolveGlossLanguage", "calls");
+  edge("route:translate-enrich", "fn:resolveGlossLanguage", "calls");
+  edge("route:translate-post", "fn:resolveGlossLanguage", "calls");
+  edge("route:chat-post", "fn:resolveGlossLanguage", "calls");
+  edge("route:explain-post", "fn:resolveGlossLanguage", "calls");
+  edge("fn:correctJournalText", "fn:resolveGlossLanguage", "calls");
   edge("flow:configure-llm", "file:llm-settings", "starts");
   edge("file:settings-page", "file:llm-settings", "opens");
   edge("file:settings-page", "file:byok-settings", "opens");
@@ -1294,6 +1436,13 @@
   edge("fn:createApiToken", "route:tokens-post", "http");
   edge("route:tokens-post", "file:route-tokens", "in");
   edge("route:tokens-post", "table:api_tokens", "writes");
+  edge("flow:api-tokens", "flow:mcp-assistant", "then");
+  edge("flow:mcp-assistant", "file:connect-assistant", "starts");
+  edge("file:api-tokens", "file:connect-assistant", "opens");
+  edge("file:connect-assistant", "route:mcp-post", "http");
+  edge("route:mcp-post", "file:mcp-tools", "calls");
+  edge("file:mcp-tools", "table:knownWords", "reads");
+  edge("file:mcp-tools", "table:lessons", "writes");
   edge("route:tokens-list", "file:route-tokens", "in");
   edge("route:tokens-list", "table:api_tokens", "reads");
   edge("flow:delete-account", "file:delete-account", "starts");

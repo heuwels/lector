@@ -42,10 +42,18 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   workers: 1,
-  reporter: 'html',
+  // CI also prints each test with its duration and writes a JSON result file.
+  // scripts/ci/e2e-timings.mjs reads that file for the time of each spec.
+  reporter: process.env.CI
+    ? [['list'], ['html', { open: 'never' }], ['json', { outputFile: 'test-results/results.json' }]]
+    : 'html',
   use: {
     baseURL: uiOrigin,
     trace: 'on-first-retry',
+    // The production image registers a service worker (#682). Its fetches skip
+    // page.route, which many specs use to stub /__env.js and the API.
+    // offline.spec.ts opts back in.
+    serviceWorkers: 'block',
     // Set language in localStorage so SetupGuard doesn't redirect tests to
     // /setup. Selfhost only: the app migrates this legacy key onto the
     // tenant-keyed cache (#281); cloud-mode specs ignore it by design — their
@@ -109,6 +117,9 @@ export default defineConfig({
             // YouTube transcript import (#334): serve fixtures instead of live
             // YouTube so the import path is exercised deterministically in CI.
             LECTOR_YOUTUBE_FIXTURE: '../e2e/fixtures/youtube-transcript.json',
+            // Gloss languages beside English (#583). gloss-language.spec.ts stubs
+            // /__env.js per test, so the Settings block shows only where a spec asks.
+            LECTOR_PREVIEW_GLOSS_LANGUAGES: 'es,fr',
           },
         },
         {

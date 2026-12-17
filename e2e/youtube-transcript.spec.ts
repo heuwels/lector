@@ -94,6 +94,83 @@ test.describe('YouTube transcript import', () => {
     await expect(page.getByTestId('translation-drawer')).toBeVisible();
   });
 
+  test('a drag selection across cues leaves the timestamps out of the selected text', async ({
+    page,
+  }, testInfo) => {
+    // Stub the LLM and record what the reader asks it to translate. That body is
+    // the phrase the app acts on, which is what #629 is about: the native
+    // selection can be clean while the looked-up phrase still carries "0:03".
+    const translated: string[] = [];
+    await page.route('**/api/translate', async (route) => {
+      const body = JSON.parse(route.request().postData() || '{}');
+      translated.push(String(body.word ?? ''));
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          translation: `[translated: ${body.word}]`,
+          partOfSpeech: body.type === 'phrase' ? 'phrase' : 'noun',
+        }),
+      });
+    });
+
+    const res = await page.request.post(apiUrl('/api/import/youtube'), {
+      data: { url: VIDEO_URL, languageCode: 'af', kind: 'standard', language: 'af' },
+    });
+    const { lessonId } = await res.json();
+
+    await page.goto(`/read/${lessonId}`);
+    await expect(page.getByTestId('transcript-reader')).toBeVisible({ timeout: 15000 });
+
+    const labels = await page.getByTestId('transcript-timestamp').allInnerTexts();
+    expect(labels.length).toBeGreaterThanOrEqual(2);
+
+    const firstText = page.getByTestId('transcript-segment').nth(0).locator('p');
+    const secondText = page.getByTestId('transcript-segment').nth(1).locator('p');
+    const from = await firstText.boundingBox();
+    const to = await secondText.boundingBox();
+    expect(from).not.toBeNull();
+    expect(to).not.toBeNull();
+
+    await page.mouse.move(from!.x + 2, from!.y + from!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to!.x + to!.width - 2, to!.y + to!.height / 2, { steps: 12 });
+
+    // The native selection, read before mouseup: the reader clears it once it
+    // takes the phrase.
+    const selected = await page.evaluate(() => window.getSelection()?.toString() ?? '');
+    await page.mouse.up();
+    expect(selected.trim().length).toBeGreaterThan(0);
+    for (const label of labels) {
+      expect(selected).not.toContain(label.trim());
+    }
+
+    // The phrase the reader looked up: cue 1 ("Eendag was daar n dogtertjie")
+    // then cue 2 ("met die rooi kappie"), with a word break between the cues and
+    // no timestamp label. Before the fix this read "dogtertjie0:03met".
+    const expected = 'Eendag was daar n dogtertjie met die rooi kappie';
+    const drawer = page.getByTestId('translation-drawer');
+    await expect(drawer).toHaveClass(/translate-x-0/, { timeout: 5000 });
+    const heading = drawer.getByRole('heading').first();
+    await expect(heading).toHaveText(/\S/);
+    await expect.poll(() => translated.length).toBeGreaterThan(0);
+    await testInfo.attach('transcript-phrase-across-cues', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    await testInfo.attach('transcript-phrase-across-cues.txt', {
+      body: `selection: ${JSON.stringify(selected)}\ndrawer heading: ${JSON.stringify(
+        await heading.textContent(),
+      )}\ntranslate request word: ${JSON.stringify(translated)}\n`,
+      contentType: 'text/plain',
+    });
+    await expect(heading).toHaveText(expected);
+    expect(translated).toContain(expected);
+    for (const label of labels) {
+      expect(translated.join('|')).not.toContain(label.trim());
+    }
+  });
+
   test('pre-seeded known words highlight in the transcript', async ({ page }) => {
     // Seed "die" as known before importing (active-language rules apply).
     await page.request.post(apiUrl('/api/vocab'), {

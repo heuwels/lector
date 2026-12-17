@@ -32,7 +32,28 @@ const ELEMENT_NODE = 1;
 const TEXT_NODE = 3;
 
 /**
- * The text of a DOM subtree, excluding ruby annotations.
+ * Marks reader chrome that sits inside the reading flow but is not content —
+ * today the per-cue timestamp button in a transcript (#629). Every text read
+ * leaves it out, the same way it leaves out ruby annotations.
+ *
+ * Unlike an annotation, such a control sits BETWEEN two runs of content (the
+ * end of one cue and the start of the next), and nothing else separates them in
+ * the DOM. Dropping it outright would join "dogtertjie" and "met" into one
+ * word, so it reads as a single space instead. `user-select: none` keeps it out
+ * of the native selection and copy, but not out of a Range walk — see
+ * `readableRangeText`.
+ */
+export const READER_SKIP_ATTRIBUTE = 'data-reader-skip';
+
+function isReaderSkip(element: Element): boolean {
+  // `hasAttribute` is guarded because the node-environment unit tests walk
+  // DOM-shaped stubs, not real elements.
+  return typeof element.hasAttribute === 'function' && element.hasAttribute(READER_SKIP_ATTRIBUTE);
+}
+
+/**
+ * The text of a DOM subtree, excluding ruby annotations and reader chrome
+ * marked with `READER_SKIP_ATTRIBUTE` (which reads as one space).
  *
  * `textContent` interleaves them. Measured in Chromium on
  * `<ruby>我<rt>wǒ</rt></ruby><ruby>喜欢<rt>xǐhuan</rt></ruby>`, `textContent`
@@ -43,8 +64,10 @@ const TEXT_NODE = 3;
  */
 export function readableText(node: Node): string {
   if (node.nodeType === TEXT_NODE) return node.textContent ?? '';
-  if (node.nodeType === ELEMENT_NODE && ANNOTATION_TAGS.has((node as Element).tagName)) {
-    return '';
+  if (node.nodeType === ELEMENT_NODE) {
+    const element = node as Element;
+    if (ANNOTATION_TAGS.has(element.tagName)) return '';
+    if (isReaderSkip(element)) return ' ';
   }
   let out = '';
   for (const child of Array.from(node.childNodes)) out += readableText(child);
@@ -52,7 +75,7 @@ export function readableText(node: Node): string {
 }
 
 /**
- * A Range's text, excluding ruby annotations.
+ * A Range's text, excluding ruby annotations and marked reader chrome.
  *
  * `range.toString()` cannot be used: unlike a selection it ignores
  * `user-select: none`, so the CSS guard that keeps annotations out of a copy

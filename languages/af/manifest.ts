@@ -50,6 +50,7 @@ export const af = {
   ttsCode: 'af-ZA',
   ttsVoice: 'af-ZA-Standard-A',
   tatoebaCode: 'afr',
+  canGloss: true,
   fallbackTts: ['af', 'nl-NL', 'nl'],
   avoidWords: AVOID_WORDS,
   testPhrase: 'Hallo, hoe gaan dit met jou?',

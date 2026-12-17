@@ -210,6 +210,7 @@ export const bn = {
   // the tier and gender af/ar/de/es/pt/ru/pl/tr/zh use.
   ttsVoice: 'bn-IN-Standard-A',
   tatoebaCode: 'ben',
+  canGloss: true,
   fallbackTts: ['bn-IN', 'bn-BD', 'bn'],
   avoidWords: AVOID_WORDS,
   testPhrase: 'নমস্কার! আপনি কেমন আছেন?',

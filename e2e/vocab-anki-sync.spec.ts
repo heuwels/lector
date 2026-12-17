@@ -200,7 +200,7 @@ test.describe('Vocab → Sync with Anki back-sync', () => {
     // Wait for the connection check and the initial load (stats) to settle so the
     // sync sees the seeded entry and doesn't re-import it as a new word.
     await expect(page.getByText('Anki Connected')).toBeVisible({ timeout: 10000 });
-    await expect(page.getByText('Total Words')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId('vocab-tile-saved')).toBeVisible({ timeout: 10000 });
     await page.getByRole('button', { name: /Sync with Anki/ }).click();
 
     // upgraded 0 — the ignored entry must be left exactly as it was.

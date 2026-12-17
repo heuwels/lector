@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Correction } from '@/lib/data-layer';
 import CorrectionBadge from './CorrectionBadge';
 
@@ -10,6 +10,28 @@ export default function HighlightedText({
   corrections: Correction[];
 }) {
   const [activeIdx, setActiveIdx] = useState<number | null>(null);
+
+  // Close the open popover on a press outside it, and on Escape. A press on a
+  // marked word or inside the popover stays with the handlers below.
+  useEffect(() => {
+    if (activeIdx === null) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target instanceof Element ? e.target : null;
+      if (!target?.closest('[data-correction-anchor]')) setActiveIdx(null);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      // Keep Escape from also closing a dialog that holds this text.
+      e.stopPropagation();
+      setActiveIdx(null);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [activeIdx]);
 
   if (corrections.length === 0) {
     return <span>{body}</span>;
@@ -41,18 +63,21 @@ export default function HighlightedText({
     const c = corrections[span.correctionIdx];
     const isActive = activeIdx === span.correctionIdx;
     segments.push(
-      <span key={`c-${span.correctionIdx}`} className="relative inline">
+      <span key={`c-${span.correctionIdx}`} data-correction-anchor className="relative inline">
         <button
-          onClick={(e) => {
-            e.stopPropagation();
-            setActiveIdx(isActive ? null : span.correctionIdx);
-          }}
+          type="button"
+          aria-expanded={isActive}
+          onClick={() => setActiveIdx(isActive ? null : span.correctionIdx)}
           className="-mx-0.5 cursor-pointer rounded px-0.5 text-destructive underline decoration-destructive decoration-wavy underline-offset-4 transition-colors hover:bg-[color-mix(in_srgb,var(--destructive)_12%,var(--card))]"
         >
           {body.slice(span.start, span.end)}
         </button>
         {isActive && (
-          <span className="absolute top-full left-0 z-10 mt-1 w-64 rounded-lg border border-border bg-popover p-3 text-left shadow-lg">
+          <span
+            role="tooltip"
+            data-testid="correction-popover"
+            className="absolute top-full left-0 z-10 mt-1 w-64 rounded-lg border border-border bg-popover p-3 text-left shadow-lg"
+          >
             <span className="mb-1 flex items-center gap-2">
               <CorrectionBadge type={c.type} />
             </span>
@@ -72,5 +97,5 @@ export default function HighlightedText({
     segments.push(<span key={`t-${cursor}`}>{body.slice(cursor)}</span>);
   }
 
-  return <span onClick={() => setActiveIdx(null)}>{segments}</span>;
+  return <span>{segments}</span>;
 }

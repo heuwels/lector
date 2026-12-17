@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { getAllLanguages, LANGUAGES } from './registry';
+import { getAllLanguages, isValidLanguageCode, LANGUAGES } from './registry';
+import { foldWord } from './text';
 
 // Pronunciation-capability conformance (#307 §3.2). The type system can't
 // express "ttsCode is required iff the pack declares the google engine", so
@@ -68,13 +69,13 @@ describe('registry pronunciation conformance', () => {
   // (elision) and af (plural, #430) declare it; fr/nl still split. Every
   // variant the fold maps must also join, or a curly-apostrophe word would
   // tokenize as two words and then key as one.
-  it('Afrikaans, Italian, Ukrainian and Scottish Gaelic join and fold the apostrophe; French and Dutch do not', () => {
+  it('Afrikaans, English, Italian, Ukrainian and Scottish Gaelic join and fold the apostrophe; French and Dutch do not', () => {
     const withJoiners = getAllLanguages().filter((lang) => lang.script.extraJoiners);
-    expect(withJoiners.map((lang) => lang.code)).toEqual(['af', 'gd', 'hbo', 'he', 'it', 'uk']);
+    expect(withJoiners.map((lang) => lang.code)).toEqual(['af', 'en', 'gd', 'hbo', 'he', 'it', 'uk']);
     const withFold = getAllLanguages().filter((lang) => lang.script.foldApostrophes);
-    expect(withFold.map((lang) => lang.code)).toEqual(['af', 'gd', 'it', 'uk']);
+    expect(withFold.map((lang) => lang.code)).toEqual(['af', 'en', 'gd', 'it', 'uk']);
 
-    for (const code of ['af', 'gd', 'it', 'uk'] as const) {
+    for (const code of ['af', 'en', 'gd', 'it', 'uk'] as const) {
       const joiners = LANGUAGES[code].script.extraJoiners;
       expect(joiners).toContain("'");
       for (const variant of ['‘', '’', 'ʼ', 'ʹ', '`', '´']) {
@@ -225,5 +226,69 @@ describe('registry pronunciation conformance', () => {
     // nothing accidentally routes it at a Google or browser voice.
     expect(eo.ttsCode).toBeUndefined();
     expect(eo.ttsVoice).toBeUndefined();
+  });
+
+  it('English declares Google en-US voice, eng Tatoeba code, and apostrophe joining', () => {
+    const en = LANGUAGES.en;
+    expect(en.name).toBe('English');
+    expect(en.native).toBe('English');
+    expect(en.code).toBe('en');
+    expect(en.tatoebaCode).toBe('eng');
+    expect(en.ttsCode).toBe('en-US');
+    expect(en.ttsVoice).toBe('en-US-Standard-C');
+    expect(en.pronunciation.audio).toEqual(['google']);
+    expect(en.script.bcp47).toBe('en');
+    expect(en.script.direction).toBe('ltr');
+    expect(en.script.kind).toBe('alpha-spaced');
+    expect(en.script.hasCase).toBe(true);
+    expect(en.script.foldApostrophes).toBe(true);
+    expect(en.morphology?.clitics).toEqual(["'s"]);
+  });
+});
+
+describe('gloss capability (#583)', () => {
+  it('only the classical and constructed packs cannot gloss', () => {
+    const cannot = getAllLanguages()
+      .filter((lang) => !lang.canGloss)
+      .map((lang) => lang.code)
+      .sort();
+    expect(cannot).toEqual(['eo', 'grc', 'hbo', 'la']);
+  });
+});
+
+// A hidden pack (#585) is still a full registry pack. Rows stored in it must
+// tokenize, export and restore, so only the pickers leave it out.
+describe('registry with a hidden pack', () => {
+  it('keeps the hidden English pack in the registry', () => {
+    expect(LANGUAGES.en.availability).toBe('hidden');
+    expect(isValidLanguageCode('en')).toBe(true);
+    expect(getAllLanguages().map((lang) => lang.code)).toContain('en');
+  });
+
+  it('marks no other pack hidden', () => {
+    for (const lang of getAllLanguages()) {
+      if (lang.code === 'en') continue;
+      expect(lang.availability ?? 'live', lang.code).toBe('live');
+    }
+  });
+});
+
+describe('English pack fixes', () => {
+  it('the flag names the same variant as the voice', () => {
+    expect(LANGUAGES.en.ttsCode).toBe('en-US');
+    expect(LANGUAGES.en.flag).toBe('\u{1F1FA}\u{1F1F8}');
+  });
+
+  it('every stop word is already a folded key, contractions included', () => {
+    for (const word of LANGUAGES.en.avoidWords) {
+      expect(foldWord(word, LANGUAGES.en), word).toBe(word);
+    }
+    for (const word of ["can't", "won't", "i'm", "they're", "isn't", "let's"]) {
+      expect(LANGUAGES.en.avoidWords.has(word), word).toBe(true);
+    }
+  });
+
+  it('a curly-apostrophe contraction folds onto its stop word', () => {
+    expect(LANGUAGES.en.avoidWords.has(foldWord('Can’t', LANGUAGES.en))).toBe(true);
   });
 });

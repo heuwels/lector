@@ -97,6 +97,7 @@ export const hu = {
   // hu-HU has one Standard voice. The issue names it.
   ttsVoice: 'hu-HU-Standard-B',
   tatoebaCode: 'hun',
+  canGloss: true,
   fallbackTts: ['hu', 'hu-HU'],
   avoidWords: AVOID_WORDS,
   testPhrase: 'Szia! Hogy vagy?',

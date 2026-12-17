@@ -85,7 +85,9 @@ Blacklisted rows stay out. Order is random.
 - Word-state and daily-stat writes are best effort after a saved review.
 - Punctuation after the word sits outside the blank. The grade step strips it. The known-word write also strips it.
 - The seed step copies rows from Tatoeba in the JSON bank. The seed step also copies mined rows.
-- Live `GET /api/tatoeba` is not on this path.
+- Live `GET /api/tatoeba` is not on this path. That route asks Tatoeba for pairs in the gloss language of the study language. See [Gloss language](settings.md#gloss-language).
+- The sentence bank holds English pairs only. A different gloss language does not change the seeded rows.
+- `POST /api/explain` writes its breakdown in the gloss language of the study language.
 - The UI collections are:
   - `top500`
   - `top1000`

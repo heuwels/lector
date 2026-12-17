@@ -9,6 +9,16 @@ _Scan for hardcoded Afrikaans assumptions that bypass the active-language abstra
 > of scope here): the data-partitioning items (`dailyStats` Next routes, `collection_groups`)
 > and all non-Afrikaans **content** (de/es dictionaries, per-language sentence banks).
 
+## Gloss language (#583)
+
+The gloss language is the language of meanings, translations and tutor explanations. It is a setting now, not a constant. The default is English, so current accounts see no change.
+
+- One resolver, `resolveGlossLanguage`, picks it for each study language. See [Settings: Gloss language](flows/settings.md#gloss-language).
+- The prompts, the journal tutor, the chat tutor, the sentence breakdown and the Tatoeba route all use it.
+- `LECTOR_PREVIEW_GLOSS_LANGUAGES` controls every language beside English. The gate stays off until the gloss caches have a gloss language in their key (#584).
+- The sentence banks hold English meanings only. The curated dictionaries hold English meanings, with one exception. The build can write a pair dictionary from a non-English Wiktionary edition (#586). `dictionary-en-es.db` holds English words with Spanish meanings. When the gloss language for English is Spanish, the lookup reads it.
+- `vocab.translation` does not record its gloss language. The classifier therefore does not label the language of that text.
+
 ## Verdict
 
 **The data/wiring path is genuinely multi-language ready; the gaps are concentrated in (a) a handful of code paths that still hardcode `af`/`afr`/`af-ZA`, and (b) the absence of content for any language other than Afrikaans.**
@@ -18,6 +28,18 @@ Switching language already works end-to-end: `LanguageSelector` writes both the 
 **Single biggest blocker:** there is no content for de/es. The curated dictionary is a hardcoded `dictionary-af.db`, and the cloze **sentence bank is Afrikaans-only with no language field** — yet the seeder stamps each sentence with the *active* language, so seeding under German would fill the German deck with Afrikaans sentences mislabeled `de`. De-hardcoding the strings is the easy half; producing per-language dictionaries and sentence banks is the real work.
 
 ---
+
+## Hidden packs (#585)
+
+A pack that is not ready for learners can ship hidden. Set `availability: 'hidden'` in its manifest. Leave the field out for a live pack.
+
+- The setup page and the add choices do not show a hidden pack.
+- The gate is for the interface only. The API accepts a hidden pack. A hidden pack stays a full registry pack, so its rows tokenize, export and restore.
+- An account that already uses a hidden pack keeps it. The app does not change to another language.
+- Set `LECTOR_PREVIEW_LANGUAGES=en` on a test deployment to show a hidden pack in the pickers. The browser reads it from `/__env.js`.
+- English (`en`) is hidden until a gloss pair works. It has no dictionary and no cloze bank yet.
+
+To add a pack, follow the steps at the top of `languages/registry.ts`. Start the pack as hidden. When the pack has a dictionary and a gloss path, change it to live.
 
 ## Already done (the abstraction exists and is used)
 

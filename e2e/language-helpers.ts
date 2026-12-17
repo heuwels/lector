@@ -18,12 +18,16 @@ export async function pickLanguage(page: Page, code: string) {
     | null;
   const listed = new Set([...(enabled ?? []), active]);
 
+  // A pick saves the language, then reloads the page. A goto before that
+  // reload lands is cut off by it, so wait for the new document.
+  const reloaded = page.waitForEvent('load');
   if (listed.has(code)) {
     await page.getByTestId(`language-option-${code}`).first().click();
-    return;
+  } else {
+    await page.getByTestId('language-add-toggle').first().click();
+    await page.getByTestId(`language-add-option-${code}`).first().click();
   }
-  await page.getByTestId('language-add-toggle').first().click();
-  await page.getByTestId(`language-add-option-${code}`).first().click();
+  await reloaded;
 }
 
 /**

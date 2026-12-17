@@ -14,8 +14,33 @@ import {
   lookupByVocabKeys,
 } from './languages';
 import { apiFetch, apiUrl } from './api-base';
+import { dateStringInTimeZone } from './dates';
 import { activeTenantId, readLanguageCache } from './language-cache';
-import { cachedQuery, clearTenantQueries, invalidateQueries, type QueryKey } from './query-cache';
+import {
+  cachedQuery,
+  clearTenantQueries,
+  invalidateQueries,
+  subscribeInvalidation,
+  type QueryKey,
+} from './query-cache';
+import {
+  classifyResponse,
+  enqueue,
+  pendingItems,
+  pendingWordStates,
+  type QueueItem,
+  type QueuedOp,
+  type SendOutcome,
+} from './offline/queue';
+import {
+  deleteSnapshot,
+  loadSnapshot,
+  patchKnownWordsSnapshot,
+  saveSnapshot,
+  type SnapshotKey,
+  type SnapshotKind,
+} from './offline/snapshots';
+import { isNetworkFailure } from './offline/status';
 
 // Active language helper — reads the tenant-keyed cache (#281), falls back
 // to the default (SSR, cloud pre-session, or simply nothing cached yet).
@@ -81,16 +106,70 @@ function invalidateReadingStats(): void {
   invalidateActiveScope(READING_STATS_QUERY_SCOPE);
 }
 
-async function apiError(res: Response, fallback: string): Promise<Error> {
+/** The error a failed write throws. `status` is the HTTP status of the response. */
+export type ApiError = Error & { status: number };
+
+async function apiError(res: Response, fallback: string): Promise<ApiError> {
   const body = (await res
     .clone()
     .json()
     .catch(() => ({}))) as { error?: unknown };
-  return new Error(typeof body.error === 'string' ? body.error : fallback);
+  const message = typeof body.error === 'string' ? body.error : fallback;
+  return Object.assign(new Error(message), { status: res.status });
 }
 
 async function requireOk(res: Response, fallback: string): Promise<void> {
   if (!res.ok) throw await apiError(res, fallback);
+}
+
+// ============================================================================
+// On-device copies (#682)
+// ============================================================================
+
+/** The API is out of reach and the device has no saved copy of the data. */
+export class OfflineDataError extends Error {
+  constructor(message = 'You are offline, and this page is not saved on this device.') {
+    super(message);
+    this.name = 'OfflineDataError';
+  }
+}
+
+function snapshotKey(kind: SnapshotKind, id: string): SnapshotKey | null {
+  const tenant = activeTenantId();
+  return tenant === null ? null : { tenant, kind, id };
+}
+
+function rememberSnapshot(key: SnapshotKey | null, value: unknown): void {
+  if (key) void saveSnapshot(key, value).catch(() => {});
+}
+
+async function savedSnapshot<T>(key: SnapshotKey | null): Promise<T | undefined> {
+  if (!key) return undefined;
+  return loadSnapshot<T>(key).catch(() => undefined);
+}
+
+/**
+ * GET `path` and keep a copy on the device. When the API is out of reach or
+ * answers 5xx, return the saved copy. `whenMissing` gives the result for a 4xx,
+ * or when there is no copy.
+ */
+async function getWithSnapshot<T>(
+  key: SnapshotKey | null,
+  path: string,
+  whenMissing: (res: Response) => T,
+): Promise<T> {
+  const res = await apiFetch(path);
+  if (isNetworkFailure(res) || res.status >= 500) {
+    const saved = await savedSnapshot<T>(key);
+    return saved !== undefined ? saved : whenMissing(res);
+  }
+  if (!res.ok) {
+    if (res.status === 404 && key) void deleteSnapshot(key).catch(() => {});
+    return whenMissing(res);
+  }
+  const value = (await res.json()) as T;
+  rememberSnapshot(key, value);
+  return value;
 }
 
 // Re-export the shared domain types for convenience
@@ -137,15 +216,21 @@ import type {
 
 export async function getAllCollections(): Promise<Collection[]> {
   return cachedQuery(activeLanguageQueryKey(COLLECTIONS_QUERY_SCOPE), async () => {
-    const res = await apiFetch(`/api/collections${langParam()}`);
-    return res.json();
+    const language = getActiveLanguage();
+    return getWithSnapshot<Collection[]>(
+      snapshotKey('collections', language),
+      `/api/collections?language=${language}`,
+      () => [],
+    );
   });
 }
 
 export async function getCollection(id: string): Promise<Collection | undefined> {
-  const res = await apiFetch(`/api/collections/${id}`);
-  if (!res.ok) return undefined;
-  return res.json();
+  return getWithSnapshot<Collection | undefined>(
+    snapshotKey('collection', id),
+    `/api/collections/${id}`,
+    () => undefined,
+  );
 }
 
 export async function createCollection(data: {
@@ -201,8 +286,7 @@ export async function updateCollection(
 // ============================================================================
 
 export async function getAllGroups(): Promise<CollectionGroup[]> {
-  const res = await apiFetch('/api/groups');
-  return res.json();
+  return getWithSnapshot<CollectionGroup[]>(snapshotKey('groups', 'all'), '/api/groups', () => []);
 }
 
 export async function createGroup(name: string): Promise<string> {
@@ -240,14 +324,25 @@ export async function deleteGroup(id: string): Promise<void> {
 // ============================================================================
 
 export async function getLessonsForCollection(collectionId: string): Promise<LessonSummary[]> {
-  const res = await apiFetch(`/api/collections/${collectionId}/lessons`);
-  return res.json();
+  return getWithSnapshot<LessonSummary[]>(
+    snapshotKey('collection-lessons', collectionId),
+    `/api/collections/${collectionId}/lessons`,
+    () => [],
+  );
 }
 
+/** Throws OfflineDataError when the API is out of reach and the lesson is not on the device. */
 export async function getLesson(id: string): Promise<Lesson | undefined> {
-  const res = await apiFetch(`/api/lessons/${id}`);
-  if (!res.ok) return undefined;
-  return res.json();
+  return getWithSnapshot<Lesson | undefined>(
+    snapshotKey('lesson', id),
+    `/api/lessons/${id}`,
+    (res) => {
+      if (isNetworkFailure(res)) {
+        throw new OfflineDataError('You are offline, and this lesson is not saved on this device.');
+      }
+      return undefined;
+    },
+  );
 }
 
 export async function addLessonToCollection(
@@ -549,45 +644,200 @@ export async function getVocabEntry(id: string): Promise<VocabEntry | undefined>
 export async function getVocabByText(text: string): Promise<VocabEntry | undefined> {
   // The server filters by exact text (#240) — newest row first, so [0] matches
   // what the old client-side `.find()` over the DESC-ordered list returned.
-  return cachedQuery(activeLanguageQueryKey(VOCAB_QUERY_SCOPE, ['text', text]), async () => {
-    const res = await apiFetch(`/api/vocab${langParam()}&text=${encodeURIComponent(text)}`);
-    const vocab = await res.json();
-    const match = vocab[0];
-    if (!match) return undefined;
-    return {
-      ...match,
-      stateUpdatedAt: new Date(match.stateUpdatedAt),
-      createdAt: new Date(match.createdAt),
-    };
-  });
+  try {
+    return await cachedQuery(
+      activeLanguageQueryKey(VOCAB_QUERY_SCOPE, ['text', text]),
+      async () => {
+        const res = await apiFetch(`/api/vocab${langParam()}&text=${encodeURIComponent(text)}`);
+        // Thrown, not returned, so the cache does not keep "no entry" for a lookup that never ran.
+        if (isNetworkFailure(res)) throw new OfflineDataError();
+        const vocab = await res.json();
+        const match = Array.isArray(vocab) ? vocab[0] : undefined;
+        if (!match) return undefined;
+        return {
+          ...match,
+          stateUpdatedAt: new Date(match.stateUpdatedAt),
+          createdAt: new Date(match.createdAt),
+        };
+      },
+    );
+  } catch (error) {
+    if (error instanceof OfflineDataError) return undefined;
+    throw error;
+  }
 }
 
-export async function saveVocab(entry: VocabEntry): Promise<string | null> {
+/**
+ * `queueOffline`: when the API is out of reach, or older changes still wait in
+ * the queue, put this change in the on-device queue and report it as saved.
+ */
+export interface WordWriteOptions {
+  queueOffline?: boolean;
+}
+
+async function hasQueuedChanges(tenant: string): Promise<boolean> {
+  return (await pendingItems(tenant).catch(() => [])).length > 0;
+}
+
+/** False when the device cannot store the change either. */
+async function queueWordChange(tenant: string, op: QueuedOp): Promise<boolean> {
+  try {
+    await enqueue(tenant, op);
+  } catch {
+    return false;
+  }
+  invalidateVocab();
+  return true;
+}
+
+function rememberWordState(language: string, text: string, state: WordState): void {
+  const tenant = activeTenantId();
+  if (tenant === null) return;
+  void patchKnownWordsSnapshot(tenant, language, { [text]: state }).catch(() => {});
+}
+
+export async function saveVocab(
+  entry: VocabEntry,
+  options: WordWriteOptions = {},
+): Promise<string | null> {
+  const language = getActiveLanguage();
+  const tenant = activeTenantId();
+  const op: QueuedOp = { type: 'vocab.upsert', language, entry };
+  if (options.queueOffline && tenant !== null && (await hasQueuedChanges(tenant))) {
+    return (await queueWordChange(tenant, op)) ? entry.id : null;
+  }
+
   const res = await apiFetch('/api/vocab', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...entry, language: getActiveLanguage() }),
+    body: JSON.stringify({ ...entry, language }),
   });
+  if (options.queueOffline && tenant !== null && isNetworkFailure(res)) {
+    return (await queueWordChange(tenant, op)) ? entry.id : null;
+  }
   // null = not persisted (#232) — the reader's word-save handlers gate their
   // optimistic UI on this.
   if (!res.ok) return null;
   invalidateVocab();
   invalidateFluencyStats();
+  rememberWordState(language, entry.text, entry.state);
   const { id } = await res.json();
   return id;
 }
 
-export async function updateVocabState(id: string, state: WordState): Promise<boolean> {
+/** `text` is the folded word key. The queue needs it to show the state before the server has it. */
+export async function updateVocabState(
+  id: string,
+  state: WordState,
+  options: WordWriteOptions & { text?: string } = {},
+): Promise<boolean> {
+  const language = getActiveLanguage();
+  const tenant = activeTenantId();
+  const canQueue = options.queueOffline && options.text !== undefined && tenant !== null;
+  const op: QueuedOp = { type: 'vocab.state', language, id, text: options.text ?? '', state };
+  if (canQueue && (await hasQueuedChanges(tenant))) return queueWordChange(tenant, op);
+
   const res = await apiFetch(`/api/vocab/${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ state }),
   });
+  if (canQueue && isNetworkFailure(res)) return queueWordChange(tenant, op);
   if (res.ok) {
     invalidateVocab();
     invalidateFluencyStats();
+    if (options.text !== undefined) rememberWordState(language, options.text, state);
   }
   return res.ok;
+}
+
+async function sendResponseOutcome(res: Response): Promise<SendOutcome> {
+  let planLimit = false;
+  if (res.status === 429) {
+    const body = (await res
+      .clone()
+      .json()
+      .catch(() => ({}))) as { error?: unknown };
+    planLimit = body.error === 'plan_limit';
+  }
+  return classifyResponse({
+    status: res.status,
+    networkFailure: isNetworkFailure(res),
+    planLimit,
+  });
+}
+
+function changedAfter(row: { stateUpdatedAt?: unknown } | undefined, item: QueueItem): boolean {
+  if (!row || item.afterOwnWrite || typeof row.stateUpdatedAt !== 'string') return false;
+  const serverTime = Date.parse(row.stateUpdatedAt);
+  return Number.isFinite(serverTime) && serverTime > item.createdAt;
+}
+
+function putState(id: string, state: WordState): Promise<Response> {
+  return apiFetch(`/api/vocab/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ state }),
+  });
+}
+
+/**
+ * Replay one queued change.
+ *
+ * A new word looks up the server row by text first: the offline device could
+ * not see a row that already existed, and a second row for one word is a
+ * duplicate. A change older than the last state change of the server row is
+ * stale. `stateUpdatedAt` is server time and `createdAt` is device time.
+ */
+export async function sendQueuedOp(item: QueueItem): Promise<SendOutcome> {
+  const op = item.op;
+  let res: Response;
+  let rowId: string;
+  if (op.type === 'vocab.upsert') {
+    const lookup = await apiFetch(
+      `/api/vocab?language=${op.language}&text=${encodeURIComponent(op.entry.text)}`,
+    );
+    const lookupOutcome = await sendResponseOutcome(lookup);
+    if (lookupOutcome.kind !== 'done') return lookupOutcome;
+    const rows = (await lookup.json()) as unknown;
+    const existing = Array.isArray(rows)
+      ? (rows[0] as { id?: string; stateUpdatedAt?: unknown } | undefined)
+      : undefined;
+    if (changedAfter(existing, item)) return { kind: 'stale' };
+    if (existing?.id && existing.id !== op.entry.id) {
+      rowId = existing.id;
+      res = await putState(rowId, op.entry.state);
+    } else {
+      rowId = op.entry.id;
+      res = await apiFetch('/api/vocab', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...op.entry, language: op.language }),
+      });
+    }
+  } else {
+    rowId = op.id;
+    if (!item.afterOwnWrite) {
+      const current = await apiFetch(`/api/vocab/${op.id}`);
+      const currentOutcome = await sendResponseOutcome(current);
+      if (currentOutcome.kind !== 'done') return currentOutcome;
+      if (changedAfter((await current.json()) as { stateUpdatedAt?: unknown }, item)) {
+        return { kind: 'stale' };
+      }
+    }
+    res = await putState(op.id, op.state);
+  }
+
+  const outcome = await sendResponseOutcome(res);
+  if (outcome.kind === 'done') {
+    invalidateVocab();
+    invalidateFluencyStats();
+    const text = op.type === 'vocab.upsert' ? op.entry.text : op.text;
+    const state = op.type === 'vocab.upsert' ? op.entry.state : op.state;
+    rememberWordState(op.language, text, state);
+    return { kind: 'done', rowId };
+  }
+  return outcome;
 }
 
 /** Persist the editable fields exposed by the vocab detail modal in one write. */
@@ -709,10 +959,23 @@ export async function updateWordState(word: string, state: WordState): Promise<b
   return res.ok;
 }
 
+/**
+ * The server map, or the saved copy when the API is out of reach. Queued
+ * changes that the server does not have yet are applied on top.
+ */
 export async function getKnownWordsMap(): Promise<Map<string, WordState>> {
-  const res = await apiFetch(`/api/known-words${langParam()}`);
-  const data = await res.json();
-  return new Map(Object.entries(data) as [string, WordState][]);
+  const language = getActiveLanguage();
+  const data = await getWithSnapshot<Record<string, WordState>>(
+    snapshotKey('known-words', language),
+    `/api/known-words?language=${language}`,
+    () => ({}),
+  );
+  const map = new Map(Object.entries(data) as [string, WordState][]);
+  const tenant = activeTenantId();
+  if (tenant === null) return map;
+  const queued = await pendingItems(tenant).catch(() => []);
+  for (const [word, state] of pendingWordStates(queued, language)) map.set(word, state);
+  return map;
 }
 
 // ============================================================================
@@ -769,16 +1032,27 @@ export async function getAllKnownWords(): Promise<KnownWord[]> {
   return Object.entries(data).map(([word, state]) => ({ word, state: state as WordState }));
 }
 
+/**
+ * Resolves to the folded keys that the API wrote. With `onlyNew`, the API
+ * skips every word that already has a state other than `new`.
+ */
 export async function bulkUpdateWordStates(
   updates: Array<{ word: string; state: WordState }>,
-): Promise<void> {
+  options: { onlyNew?: boolean; language?: string } = {},
+): Promise<string[]> {
   const res = await apiFetch('/api/known-words', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ updates, language: getActiveLanguage() }),
+    body: JSON.stringify({
+      updates,
+      language: options.language ?? getActiveLanguage(),
+      ...(options.onlyNew ? { onlyNew: true } : {}),
+    }),
   });
   await requireOk(res, 'Could not update known words');
   invalidateFluencyStats();
+  const data = (await res.json().catch(() => null)) as { words?: unknown } | null;
+  return Array.isArray(data?.words) ? (data.words as string[]) : updates.map((u) => u.word);
 }
 
 // ============================================================================
@@ -1024,9 +1298,21 @@ export async function getFluencyStats(
     async () => {
       const params = new URLSearchParams({ language });
       const res = await apiFetch(`/api/stats/fluency?${params}`);
+      // A failed read must not be cached as stats: callers fall back instead.
+      await requireOk(res, 'Could not load the word counts');
       return res.json();
     },
   );
+}
+
+/**
+ * Calls `listener` when the cached fluency stats may be out of date: after a
+ * word-state write, a language switch, or an account change.
+ */
+export function onFluencyStatsChange(listener: () => void): () => void {
+  return subscribeInvalidation((match) => {
+    if (match.scope === undefined || match.scope === FLUENCY_STATS_QUERY_SCOPE) listener();
+  });
 }
 
 export async function getReadingStats(): Promise<import('./stats-derive').ReadingStats> {
@@ -1052,11 +1338,26 @@ export interface Correction {
   type: 'grammar' | 'spelling' | 'word_choice' | 'word_order' | 'missing_word' | 'extra_word';
 }
 
+export interface JournalCritique {
+  strengths: string[];
+  weaknesses: string[];
+}
+
+export interface JournalWordStats {
+  month: number;
+  year: number;
+  lifetime: number;
+}
+
 export interface JournalEntry {
   id: string;
+  /** Learner-written title. The UI falls back to the first line of the body. */
+  title: string | null;
   body: string;
   correctedBody: string | null;
   corrections: Correction[] | null;
+  revision: string | null;
+  critique: JournalCritique | null;
   status: 'draft' | 'submitted';
   wordCount: number;
   entryDate: string;
@@ -1083,31 +1384,117 @@ export async function getJournalEntry(id: string): Promise<JournalEntry | undefi
   return res.json();
 }
 
-export function createJournalEntry(body: string): Promise<Response> {
-  const entryDate = new Date().toISOString().split('T')[0];
-
-  return apiFetch('/api/journal', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ body, entryDate, language: getActiveLanguage() }),
-  });
+export interface JournalWriteOptions {
+  /** Let the request outlive the page (pagehide, hidden tab). */
+  keepalive?: boolean;
+  /** False: no hard redirect on 401 / 402 (the autosave keeps its text first). */
+  authRedirect?: boolean;
 }
 
-export function updateJournalDraft(id: string, body: string): Promise<Response> {
+// Browsers cap the body of all keepalive requests in flight at 64 KiB.
+const KEEPALIVE_MAX_BODY = 60_000;
+
+function journalFetch(path: string, init: RequestInit, options?: JournalWriteOptions) {
+  if (!options) return apiFetch(path, init);
+  const keepalive =
+    options.keepalive && typeof init.body === 'string' && init.body.length < KEEPALIVE_MAX_BODY;
+  return apiFetch(
+    path,
+    { ...init, ...(keepalive ? { keepalive: true } : {}) },
+    { authRedirect: options.authRedirect },
+  );
+}
+
+export function createJournalEntry(
+  body: string,
+  title?: string,
+  options?: JournalWriteOptions & {
+    /** The id the editor chose for the page. A resend finds the same row (#616). */
+    id?: string;
+  },
+): Promise<Response> {
+  // The learner's calendar day, not UTC: an evening entry in Melbourne is still today.
+  const entryDate = dateStringInTimeZone(
+    new Date(),
+    Intl.DateTimeFormat().resolvedOptions().timeZone,
+  );
+
+  return journalFetch(
+    '/api/journal',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...(options?.id ? { id: options.id } : {}),
+        body,
+        title,
+        entryDate,
+        language: getActiveLanguage(),
+      }),
+    },
+    options,
+  );
+}
+
+export function updateJournalDraft(
+  id: string,
+  body: string,
+  title?: string,
+  options?: JournalWriteOptions & {
+    /** The updatedAt the editor last saw. An older one gets 409 (#616). */
+    baseUpdatedAt?: string | null;
+    /** Also mark the entry finished. */
+    submit?: boolean;
+  },
+): Promise<Response> {
+  return journalFetch(
+    `/api/journal/${id}`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        body,
+        title,
+        ...(options?.baseUpdatedAt ? { baseUpdatedAt: options.baseUpdatedAt } : {}),
+        ...(options?.submit ? { status: 'submitted' } : {}),
+      }),
+    },
+    options,
+  );
+}
+
+export function saveJournalEntry(id: string, body: string, title?: string): Promise<Response> {
   return apiFetch(`/api/journal/${id}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ body }),
+    body: JSON.stringify({ body, title, status: 'submitted' }),
   });
 }
 
-export async function submitJournalForCorrection(
-  id: string,
-): Promise<{ correctedBody: string; corrections: Correction[] }> {
+export function updateJournalRevision(id: string, revision: string): Promise<Response> {
+  return apiFetch(`/api/journal/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ revision }),
+  });
+}
+
+export async function getJournalWordStats(): Promise<JournalWordStats> {
+  const res = await apiFetch(`/api/journal/stats${langParam('?')}`);
+  if (!res.ok) return { month: 0, year: 0, lifetime: 0 };
+  return res.json();
+}
+
+export async function submitJournalForCorrection(id: string): Promise<{
+  correctedBody: string;
+  corrections: Correction[];
+  critique: JournalCritique | null;
+}> {
   const res = await apiFetch(`/api/journal/${id}/correct`, { method: 'POST' });
   if (!res.ok) {
-    const err = await res.json();
-    throw new Error(err.error || 'Correction failed');
+    const err = (await res.json().catch(() => ({}))) as { error?: string };
+    // The status rides along so a 429 caller can defer to the plan-limit toast.
+    throw Object.assign(new Error(err.error || 'Correction failed'), { status: res.status });
   }
   return res.json();
 }

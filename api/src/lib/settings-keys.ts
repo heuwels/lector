@@ -17,6 +17,17 @@
  * the key on the next LLM call.
  */
 import { isValidLanguageCode, LANGUAGES } from './languages';
+import {
+  GLOSS_LANGUAGE_KEY,
+  GLOSS_LANGUAGE_OVERRIDES_KEY,
+  glossLanguageShapeError,
+  glossOverridesShapeError,
+  glossSettingPolicyError,
+} from './gloss-language';
+
+const LONGEST_GLOSS_CODE = ['en', ...Object.keys(LANGUAGES)].reduce((a, b) =>
+  b.length > a.length ? b : a,
+);
 
 export const SENSITIVE_KEYS = new Set([
   'anthropicApiKey',
@@ -38,6 +49,12 @@ const SETTING_VALUE_BYTE_LIMITS: Record<string, number> = {
   // A list of registry codes with no repeats, so the whole registry is the most
   // it can hold.
   enabledLanguages: Buffer.byteLength(JSON.stringify(Object.keys(LANGUAGES)), 'utf8'),
+  glossLanguage: 16,
+  // One entry per registry code, each mapped to the longest gloss code.
+  glossLanguageOverrides: Buffer.byteLength(
+    JSON.stringify(Object.fromEntries(Object.keys(LANGUAGES).map((c) => [c, LONGEST_GLOSS_CODE]))),
+    'utf8',
+  ),
 };
 
 export function settingValueByteLimit(key: string): number {
@@ -50,6 +67,8 @@ export const KNOWN_SETTING_KEYS = new Set([
   // Core
   'targetLanguage',
   'enabledLanguages',
+  'glossLanguage',
+  'glossLanguageOverrides',
   'timezone',
   // LLM provider config (Settings → AI, setup)
   'llmProvider',
@@ -83,6 +102,21 @@ export const KNOWN_SETTING_KEYS = new Set([
  */
 const ANKI_TRANSPORTS = new Set(['ankiconnect', 'addon']);
 
+function settingShapeError(key: string, value: unknown): string | null {
+  if (key === GLOSS_LANGUAGE_KEY) return glossLanguageShapeError(value);
+  if (key === GLOSS_LANGUAGE_OVERRIDES_KEY) return glossOverridesShapeError(value);
+  return null;
+}
+
+/**
+ * True when a well-formed gloss setting fails only on what this deployment allows.
+ * A restore skips such a row instead of rejecting the whole backup.
+ */
+export function isGlossPolicyRejection(key: string, value: unknown): boolean {
+  if (key !== GLOSS_LANGUAGE_KEY && key !== GLOSS_LANGUAGE_OVERRIDES_KEY) return false;
+  return settingShapeError(key, value) === null && glossSettingPolicyError(key, value) !== null;
+}
+
 export function validateSettingWrite(key: string, value: unknown): string | null {
   if (!KNOWN_SETTING_KEYS.has(key)) return `Unknown setting key: ${key}`;
   let serialized: string | undefined;
@@ -99,6 +133,10 @@ export function validateSettingWrite(key: string, value: unknown): string | null
   if (key === 'targetLanguage' && (typeof value !== 'string' || !isValidLanguageCode(value))) {
     return 'targetLanguage must be a supported language';
   }
+  const glossShapeError = settingShapeError(key, value);
+  if (glossShapeError) return glossShapeError;
+  const glossPolicyError = glossSettingPolicyError(key, value);
+  if (glossPolicyError) return glossPolicyError;
   if (key === 'enabledLanguages') {
     if (!Array.isArray(value)) return 'enabledLanguages must be an array of language codes';
     if (value.length === 0) return 'enabledLanguages must list at least one language';

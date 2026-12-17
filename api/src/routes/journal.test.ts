@@ -1,6 +1,8 @@
 import '../test-guard';
 import { describe, test, expect, beforeEach, afterEach, mock } from 'bun:test';
-import { db } from '../db';
+import { db, type JournalEntryRow } from '../db';
+import { getTodayDate } from '../lib/dates';
+import { LOCAL_USER_ID } from '../lib/user';
 import {
   makeEntitlements,
   NO_STORAGE_LIMITS,
@@ -13,6 +15,10 @@ mock.module('../lib/journal-correct', () => ({
   correctJournalText: async () => ({
     correctedBody: 'Reggestelde teks.',
     corrections: [{ original: 'fout', corrected: 'reg', explanation: 'x', type: 'spelling' }],
+    critique: {
+      strengths: ['Clear sentence rhythm.'],
+      weaknesses: ['Verb agreement needs work.'],
+    },
   }),
 }));
 
@@ -86,6 +92,55 @@ describe('journal route', () => {
     >;
     expect(row.status).toBe('draft');
     expect(row.wordCount).toBe(3);
+  });
+
+  test('POST / and PUT /:id store a trimmed title, and blank clears it', async () => {
+    const created = await app.request('/?language=af', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        body: 'Dag een',
+        title: '  My eerste dag  ',
+        entryDate: '2026-01-01',
+      }),
+    });
+    expect(created.status).toBe(200);
+    const { id } = (await created.json()) as { id: string };
+
+    let res = await app.request(`/${id}?language=af`);
+    expect(((await res.json()) as { title: string | null }).title).toBe('My eerste dag');
+
+    // A saved entry locks its body but still takes a title.
+    res = await app.request(`/${id}?language=af`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'submitted' }),
+    });
+    expect(res.status).toBe(200);
+    res = await app.request(`/${id}?language=af`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Later titel' }),
+    });
+    expect(res.status).toBe(200);
+    res = await app.request(`/${id}?language=af`);
+    expect(((await res.json()) as { title: string | null }).title).toBe('Later titel');
+
+    res = await app.request(`/${id}?language=af`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: '   ' }),
+    });
+    expect(res.status).toBe(200);
+    res = await app.request(`/${id}?language=af`);
+    expect(((await res.json()) as { title: string | null }).title).toBeNull();
+
+    res = await app.request(`/${id}?language=af`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'x'.repeat(121) }),
+    });
+    expect(res.status).toBe(400);
   });
 
   test('GET /:id returns 404 for a missing entry', async () => {
@@ -181,5 +236,225 @@ describe('journal route', () => {
 
   test('POST /:id/correct 404s for a missing entry', async () => {
     expect((await app.request('/nope/correct', { method: 'POST' })).status).toBe(404);
+  });
+
+  test('PUT /:id can submit a draft without a correction run', async () => {
+    insertEntry('save-1', 'Vandag was stil.', '2026-09-01', 'draft');
+    const res = await app.request('/save-1', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ body: 'Vandag was stil.', status: 'submitted' }),
+    });
+    expect(res.status).toBe(200);
+    const row = db.prepare('SELECT * FROM journal_entries WHERE id = ?').get('save-1') as Record<
+      string,
+      unknown
+    >;
+    expect(row.status).toBe('submitted');
+    expect(row.corrections).toBeNull();
+    expect(row.body).toBe('Vandag was stil.');
+  });
+
+  test('GET /:id treats null corrections as no run and [] as a clean result', async () => {
+    insertEntry('null-c', 'Geen toets nog.', '2026-09-01', 'submitted');
+    const unread = await app.request('/null-c?language=af');
+    expect(unread.status).toBe(200);
+    expect(((await unread.json()) as { corrections: unknown }).corrections).toBeNull();
+
+    db.prepare("UPDATE journal_entries SET corrections = '[]' WHERE id = 'null-c'").run();
+    const clean = await app.request('/null-c?language=af');
+    expect(((await clean.json()) as { corrections: unknown }).corrections).toEqual([]);
+  });
+
+  test('PUT /:id stores a revision after a correction and does not call the model', async () => {
+    insertEntry('rev-1', 'Ek het fout gemaak.', '2026-09-01', 'draft');
+    const correct = await app.request('/rev-1/correct', { method: 'POST' });
+    expect(correct.status).toBe(200);
+
+    const res = await app.request('/rev-1', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ revision: 'Ek het dit reg gemaak.' }),
+    });
+    expect(res.status).toBe(200);
+    const row = db
+      .prepare('SELECT revision, status FROM journal_entries WHERE id = ?')
+      .get('rev-1') as { revision: string; status: string };
+    expect(row.revision).toBe('Ek het dit reg gemaak.');
+    expect(row.status).toBe('submitted');
+  });
+
+  test('PUT /:id rejects a revision before a correction run', async () => {
+    insertEntry('rev-early', 'Wag nog.', '2026-09-01', 'submitted');
+    const res = await app.request('/rev-early', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ revision: 'Te vroeg.' }),
+    });
+    expect(res.status).toBe(400);
+  });
+
+  test('POST /:id/correct stores critique and refuses a second run', async () => {
+    insertEntry('crit-1', 'Ek het fout gemaak.', '2026-09-01', 'submitted');
+    const first = await app.request('/crit-1/correct', { method: 'POST' });
+    expect(first.status).toBe(200);
+    const payload = (await first.json()) as {
+      critique: { strengths: string[]; weaknesses: string[] };
+    };
+    expect(payload.critique.strengths).toHaveLength(1);
+    const row = db.prepare('SELECT critique FROM journal_entries WHERE id = ?').get('crit-1') as {
+      critique: string;
+    };
+    expect(JSON.parse(row.critique).weaknesses[0]).toContain('Verb agreement');
+
+    const second = await app.request('/crit-1/correct', { method: 'POST' });
+    expect(second.status).toBe(400);
+  });
+
+  test('GET /stats counts submitted words only', async () => {
+    const today = getTodayDate(LOCAL_USER_ID);
+    const thisMonth = `${today.slice(0, 7)}-15`;
+    const lastYear = `${Number(today.slice(0, 4)) - 1}-06-15`;
+    insertEntry('w-month', 'one two three', thisMonth, 'submitted');
+    insertEntry('w-old', 'four five', lastYear, 'submitted');
+    insertEntry('w-draft', 'draft words here', thisMonth, 'draft');
+
+    const res = await app.request('/stats?language=af');
+    expect(res.status).toBe(200);
+    const data = (await res.json()) as { month: number; year: number; lifetime: number };
+    expect(data.month).toBe(3);
+    expect(data.year).toBe(3);
+    expect(data.lifetime).toBe(5);
+  });
+});
+
+describe('journal data safety (#616)', () => {
+  beforeEach(() => {
+    reset();
+    setLang('af');
+  });
+  afterEach(reset);
+
+  const put = (id: string, payload: unknown) =>
+    app.request(`/${id}?language=af`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  const stored = (id: string) =>
+    db.prepare('SELECT * FROM journal_entries WHERE id = ?').get(id) as JournalEntryRow;
+
+  test('create and update return the updatedAt the server stored', async () => {
+    const created = await app.request('/?language=af', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ body: 'Een', language: 'af' }),
+    });
+    const { id, updatedAt } = (await created.json()) as { id: string; updatedAt: string };
+    expect(updatedAt).toBe(stored(id).updatedAt);
+
+    const res = await put(id, { body: 'Een twee', baseUpdatedAt: updatedAt });
+    expect(res.status).toBe(200);
+    const next = (await res.json()) as { updatedAt: string };
+    expect(next.updatedAt).toBe(stored(id).updatedAt);
+  });
+
+  test('a write based on an old updatedAt gets 409 and changes nothing', async () => {
+    insertEntry('e1', 'Eerste weergawe', '2026-03-15', 'draft', '2026-03-15T10:00:00.000Z');
+    // Another tab saved since this tab last read the row.
+    db.prepare("UPDATE journal_entries SET body = 'Nuwer teks', updatedAt = ? WHERE id = 'e1'").run(
+      '2026-03-15T10:05:00.000Z',
+    );
+
+    const res = await put('e1', {
+      body: 'Ou oortjie se teks',
+      title: 'Ou titel',
+      baseUpdatedAt: '2026-03-15T10:00:00.000Z',
+    });
+    expect(res.status).toBe(409);
+    const payload = (await res.json()) as {
+      code: string;
+      entry: { body: string; updatedAt: string };
+    };
+    expect(payload.code).toBe('journal_conflict');
+    expect(payload.entry).toMatchObject({
+      body: 'Nuwer teks',
+      updatedAt: '2026-03-15T10:05:00.000Z',
+    });
+    expect(stored('e1')).toMatchObject({ body: 'Nuwer teks', title: null });
+  });
+
+  test('the current updatedAt passes, and a write without one still works', async () => {
+    insertEntry('e1', 'Teks', '2026-03-15', 'draft', '2026-03-15T10:00:00.000Z');
+    let res = await put('e1', { body: 'Teks een', baseUpdatedAt: '2026-03-15T10:00:00.000Z' });
+    expect(res.status).toBe(200);
+    res = await put('e1', { body: 'Teks twee' });
+    expect(res.status).toBe(200);
+    expect(stored('e1').body).toBe('Teks twee');
+    res = await put('e1', { body: 'x', baseUpdatedAt: 5 });
+    expect(res.status).toBe(400);
+  });
+
+  test('one row with unreadable JSON does not fail the list or the entry', async () => {
+    insertEntry('good', 'Goed', '2026-03-15', 'submitted');
+    insertEntry('bad', 'Sleg', '2026-03-16', 'submitted');
+    db.prepare(
+      "UPDATE journal_entries SET corrections = 'not json', critique = '{broken' WHERE id = 'bad'",
+    ).run();
+    db.prepare(`UPDATE journal_entries SET corrections = '[]', critique = ? WHERE id = 'good'`).run(
+      JSON.stringify({ strengths: ['Mooi'], weaknesses: [] }),
+    );
+
+    const list = await app.request('/?language=af');
+    expect(list.status).toBe(200);
+    const rows = (await list.json()) as Array<{
+      id: string;
+      corrections: unknown;
+      critique: unknown;
+    }>;
+    expect(rows.find((r) => r.id === 'bad')).toMatchObject({ corrections: null, critique: null });
+    expect(rows.find((r) => r.id === 'good')).toMatchObject({
+      corrections: [],
+      critique: { strengths: ['Mooi'], weaknesses: [] },
+    });
+
+    const one = await app.request('/bad?language=af');
+    expect(one.status).toBe(200);
+  });
+
+  test('a draft that already has a correction keeps its text', async () => {
+    insertEntry('d1', 'Ek is moeg', '2026-03-15', 'draft');
+    db.prepare(
+      "UPDATE journal_entries SET corrections = '[]', correctedBody = 'Ek is moeg.' WHERE id = 'd1'",
+    ).run();
+    const res = await put('d1', { body: 'Heeltemal nuwe teks' });
+    expect(res.status).toBe(400);
+    expect(stored('d1')).toMatchObject({ body: 'Ek is moeg', corrections: '[]' });
+    // The title is metadata and can still change.
+    expect((await put('d1', { title: 'Titel' })).status).toBe(200);
+  });
+
+  test('a create with a client id is idempotent: the second send finds the same row', async () => {
+    const send = (body: string) =>
+      app.request('/?language=af', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: 'page-1234abcd', body, language: 'af' }),
+      });
+    const first = await send('Hallo');
+    expect(first.status).toBe(200);
+    const again = await send('Hallo wereld');
+    expect(again.status).toBe(200);
+    const payload = (await again.json()) as { id: string; existing: { body: string } };
+    expect(payload.id).toBe('page-1234abcd');
+    expect(payload.existing.body).toBe('Hallo');
+    expect(db.prepare('SELECT COUNT(*) AS n FROM journal_entries').get()).toEqual({ n: 1 });
+
+    const bad = await app.request('/?language=af', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: 'x y', body: 'a', language: 'af' }),
+    });
+    expect(bad.status).toBe(400);
   });
 });

@@ -306,6 +306,11 @@ export interface LanguageConfig {
   ttsVoice?: string;
   /** Tatoeba 3-letter code, e.g. "deu". */
   tatoebaCode: string;
+  /**
+   * True when Lector can write meanings in this language for a learner of another one.
+   * False for a classical or constructed language that has no native readers to gloss for.
+   */
+  canGloss: boolean;
   /** Browser-TTS fallback locales, most-specific first. Only meaningful for 'google' languages. */
   fallbackTts?: string[];
   /** Cloze stop-words — function words never worth blanking. */
@@ -318,4 +323,18 @@ export interface LanguageConfig {
   script: ScriptConfig;
   /** How the lookup reaches a key when the written form is not one (ko). */
   morphology?: MorphologyConfig;
+  /**
+   * Who can select this pack (#585). Absent means 'live'.
+   *
+   * 'hidden' keeps a pack in the registry but out of the interface pickers.
+   * Use it for a pack that is not ready for learners yet. The gate is for the
+   * interface only: the API accepts a hidden pack like any other pack, and an
+   * account that already uses one keeps working in it. A deployment can offer
+   * a hidden pack in the pickers for testing: list its code in
+   * LECTOR_PREVIEW_LANGUAGES. See `languages/availability.ts`.
+   */
+  availability?: LanguageAvailability;
 }
+
+/** Read `LanguageConfig.availability`. */
+export type LanguageAvailability = 'live' | 'hidden';

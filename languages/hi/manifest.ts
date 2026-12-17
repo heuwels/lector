@@ -181,6 +181,7 @@ export const hi = {
   // af/de/es/pt/ru/pl use. Verified against Google's supported-voices list.
   ttsVoice: 'hi-IN-Standard-A',
   tatoebaCode: 'hin',
+  canGloss: true,
   fallbackTts: ['hi', 'hi-IN'],
   avoidWords: AVOID_WORDS,
   testPhrase: 'नमस्ते! आप कैसे हैं?',

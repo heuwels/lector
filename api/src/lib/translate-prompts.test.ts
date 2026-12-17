@@ -94,3 +94,25 @@ describe('buildPhrasePrompt (keeps spelreels for af)', () => {
     expect(prompt).not.toContain(SPELREELS_MARKER);
   });
 });
+
+describe('gloss language parameter', () => {
+  test('all five prompt builders request Spanish when glossLangName is Spanish', () => {
+    const prompts = [
+      buildGlossPrompt('German', 'Hund', 'Der Hund schläft.', 'Spanish'),
+      buildSimplePhrasePrompt('German', 'guten Tag', 'Guten Tag, wie geht es?', 'Spanish'),
+      buildSimpleContextPrompt('German', 'Bank', 'Ich sitze auf der Bank.', 'Spanish'),
+      buildWordEntryPrompt('German', 'Hund', 'Der Hund schläft.', 'Spanish'),
+      buildPhrasePrompt('German', '', 'guten Tag', 'Guten Tag, wie geht es?', 'Spanish'),
+    ];
+    for (const prompt of prompts) {
+      expect(prompt).toContain('Spanish');
+      expect(prompt).not.toContain('English');
+    }
+    expect(prompts[3]).toContain(
+      'Write all learner-facing text (gloss, etymology, relatedForms relation) in Spanish.',
+    );
+    expect(prompts[4]).toContain(
+      'Write every explanation field (translation, literalBreakdown, idiomaticMeaning, usageNotes) in Spanish.',
+    );
+  });
+});

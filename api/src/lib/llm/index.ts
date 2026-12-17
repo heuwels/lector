@@ -44,6 +44,45 @@ function getSetting(key: string): string | null {
   }
 }
 
+const ANTHROPIC_CREDENTIAL_SETTINGS = ['anthropicApiKey', 'claudeOauthToken'];
+const ANTHROPIC_CREDENTIAL_ENV = [
+  'ANTHROPIC_API_KEY',
+  'CLAUDE_CODE_OAUTH_TOKEN',
+  'CLAUDE_OAUTH_TOKEN',
+  'ANTHROPIC_AUTH_TOKEN',
+];
+const OPENAI_CONFIG_SETTINGS = ['openaiUrl', 'openaiModel', 'openaiApiKey'];
+const OPENAI_CONFIG_ENV = [
+  'OPENAI_COMPAT_URL',
+  'OPENAI_COMPAT_MODEL',
+  'OPENAI_COMPAT_API_KEY',
+  'OLLAMA_URL',
+  'OLLAMA_MODEL',
+  'APFEL_URL',
+  'APFEL_MODEL',
+  'LMSTUDIO_URL',
+  'LMSTUDIO_MODEL',
+  'LMSTUDIO_API_KEY',
+];
+
+// Mirrors the Settings page, which shows the OpenAI-compatible panel while no
+// `llmProvider` is saved and saves that key only when the dropdown changes.
+export function resolveProviderName(
+  setting: (key: string) => string | null,
+  env: Record<string, string | undefined> = process.env,
+): 'anthropic' | 'openai' {
+  const saved = setting('llmProvider');
+  if (saved) return saved === 'anthropic' ? 'anthropic' : 'openai';
+  if (env.LLM_PROVIDER && env.LLM_PROVIDER !== 'anthropic') return 'openai';
+  const hasAnthropicCredential =
+    ANTHROPIC_CREDENTIAL_SETTINGS.some((key) => setting(key)) ||
+    ANTHROPIC_CREDENTIAL_ENV.some((key) => env[key]);
+  if (hasAnthropicCredential) return 'anthropic';
+  const hasOpenaiConfig =
+    OPENAI_CONFIG_SETTINGS.some((key) => setting(key)) || OPENAI_CONFIG_ENV.some((key) => env[key]);
+  return hasOpenaiConfig ? 'openai' : 'anthropic';
+}
+
 function hostedFreeUsesDeploymentConfig(): boolean {
   return process.env.LECTOR_MODE === 'cloud' && process.env.LECTOR_FREE_TIER === 'true';
 }
@@ -93,10 +132,7 @@ export function getProvider(
   }
   const deploymentOnly = hostedFreeUsesDeploymentConfig();
   const providerSetting = (key: string) => (deploymentOnly ? null : getSetting(key));
-  const raw = providerSetting('llmProvider') || process.env.LLM_PROVIDER || 'anthropic';
-  // 'ollama' / 'apfel' / 'lmstudio' were separate providers; they are now one
-  // OpenAI-compatible backend. Map any legacy or unknown value onto it.
-  const name = raw === 'anthropic' ? 'anthropic' : 'openai';
+  const name = resolveProviderName(providerSetting);
 
   let cacheKey: string;
   if (name === 'anthropic') {

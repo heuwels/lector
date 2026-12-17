@@ -47,6 +47,7 @@ sequenceDiagram
 | Cloze | `api/src/routes/cloze.ts` | `POST /onboarding`, `GET /onboarding` |
 | Content | `api/src/lib/starter-content.ts` | `loadStarterContent`, `hasStarterContent` |
 | Packs | `languages/<code>/content/starter/` | markdown plus `manifest.json` |
+| Availability | `languages/availability.ts` | `selectableLanguages` |
 
 ### Branches
 
@@ -97,6 +98,7 @@ sequenceDiagram
 | Settings | `src/app/settings/components/LanguagesSettings/index.tsx` | `LanguagesSettings` |
 | Hook | `src/utils/hooks.ts` | `useEnabledLanguages` |
 | Shared list | `languages/enabled.ts` | `normalizeEnabledLanguages`, `availableLanguages` |
+| Availability | `languages/availability.ts` | `isLanguageSelectable`, `selectableLanguages` |
 | API | `api/src/lib/enabled-languages.ts` | `readEnabledLanguages`, `ensureLanguageEnabled` |
 | Backfill | `api/src/db.ts` | `migrateEnabledLanguages` |
 
@@ -107,6 +109,7 @@ sequenceDiagram
 - Settings, then Languages, adds a language without a switch.
 - The same section removes a language from the list.
 - Remove keeps the words, texts and cards of that language.
+- A hidden pack is not in the add choices. Read [Hidden packs](#hidden-packs).
 - An account from before this flow gets a list at boot. The list holds its target language plus every language its rows carry.
 
 ### Tables
@@ -116,3 +119,29 @@ sequenceDiagram
 ### Tests
 
 `e2e/language-opt-in.spec.ts`, `api/src/db-enabled-languages.test.ts`, `api/src/routes/settings.test.ts`, `languages/enabled.test.ts`.
+
+## Hidden packs
+
+**App domain:** Onboarding
+
+A pack manifest can set `availability: 'hidden'`. The setup page does not show a hidden pack. The add choices in the picker and in Settings do not show it. Today only English (`en`) is hidden.
+
+The gate is for the interface only. The owner made this decision. The API accepts a hidden pack like any other registry code. An account can set a hidden pack through the API.
+
+An account that uses a hidden pack keeps it. The picker lists it as the active language or as an opted-in language. The app does not change to another language.
+
+`LECTOR_PREVIEW_LANGUAGES` makes hidden packs selectable on one deployment. The value is a list of codes with commas, for example `en`. `docker-entrypoint.sh` writes it into `/__env.js`. The browser reads it from `window.__ENV__`. The API does not read it.
+
+### Key files
+
+| Role | Path | Function |
+| --- | --- | --- |
+| Status field | `languages/types.ts` | `LanguageConfig.availability` |
+| Gate | `languages/availability.ts` | `isLanguageSelectable`, `selectableLanguages`, `previewLanguages` |
+| Add choices | `languages/enabled.ts` | `availableLanguages` |
+| Setup | `src/app/setup/page.tsx` | `languageCards` |
+| Runtime config | `docker-entrypoint.sh` | writes `/__env.js` |
+
+### Tests
+
+`languages/availability.test.ts`, `languages/enabled.test.ts`, `languages/registry.test.ts`, `api/src/routes/settings.test.ts`, `e2e/language-availability.spec.ts`.

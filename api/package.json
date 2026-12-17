@@ -20,7 +20,7 @@
     "@sentry/bun": "^10.64.0",
     "@sglkc/kuromoji": "1.1.0",
     "adm-zip": "^0.5.17",
-    "better-auth": "^1.6.23",
+    "better-auth": "^1.7.27",
     "hono": "^4.12.25",
     "jsonrepair": "^3.14.0",
     "linkedom": "^0.18.12",

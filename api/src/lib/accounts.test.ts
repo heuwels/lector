@@ -416,6 +416,59 @@ describe('BYO OIDC (#218, when configured)', () => {
     expect((engine.options.plugins ?? []).map((p) => p.id)).not.toContain('generic-oauth');
   });
 
+  test('sign-in goes through signIn.social and uses the callback/oidc redirect URI', async () => {
+    // A local server stands in for the discovery document of the IdP.
+    const idp = Bun.serve({
+      port: 0,
+      fetch(req) {
+        const origin = new URL(req.url).origin;
+        return Response.json({
+          issuer: origin,
+          authorization_endpoint: `${origin}/authorize`,
+          token_endpoint: `${origin}/token`,
+          userinfo_endpoint: `${origin}/userinfo`,
+          jwks_uri: `${origin}/jwks`,
+        });
+      },
+    });
+    try {
+      const issuer = `http://localhost:${idp.port}`;
+      const withOidc = createAuthEngine({
+        database: new Database(':memory:'),
+        baseURL: BASE,
+        secret: 'test-secret-000000000000000000000000',
+        trustedOrigins: [BASE],
+        oidc: { issuer, clientId: 'lector', clientSecret: 'shh' },
+      });
+      await runAuthMigrations(withOidc);
+      const res = await withOidc.handler(
+        new Request(`${BASE}/api/auth/sign-in/social`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Origin: BASE },
+          body: JSON.stringify({ provider: 'oidc', callbackURL: `${BASE}/` }),
+        }),
+      );
+      expect(res.status).toBe(200);
+      const { url } = (await res.json()) as { url: string };
+      const target = new URL(url);
+      expect(`${target.origin}${target.pathname}`).toBe(`${issuer}/authorize`);
+      expect(target.searchParams.get('client_id')).toBe('lector');
+      expect(target.searchParams.get('redirect_uri')).toBe(`${BASE}/api/auth/callback/oidc`);
+
+      // The 1.6 plugin endpoint is gone.
+      const old = await withOidc.handler(
+        new Request(`${BASE}/api/auth/sign-in/oauth2`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Origin: BASE },
+          body: JSON.stringify({ providerId: 'oidc', callbackURL: `${BASE}/` }),
+        }),
+      );
+      expect(old.status).toBe(404);
+    } finally {
+      idp.stop(true);
+    }
+  });
+
   test('oidcDiscoveryUrl takes an issuer origin (trailing slash or not) or a pasted discovery URL', () => {
     const want = 'https://idp.example.com/.well-known/openid-configuration';
     expect(oidcDiscoveryUrl('https://idp.example.com')).toBe(want);

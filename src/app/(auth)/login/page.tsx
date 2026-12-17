@@ -10,6 +10,8 @@ import { Label } from '@/components/ui/label';
 import TurnstileWidget, { turnstileSiteKey } from '@/components/TurnstileWidget';
 import { authClient } from '@/lib/auth-client';
 import { authHref, sanitizeAuthReturnPath } from '@/lib/auth-return';
+import { rememberedSessionUser } from '@/lib/offline/session';
+import { clearDeviceDataForSignOut } from '@/lib/offline/sign-out';
 import { useGithubLogin, useOidcLogin, useOidcProviderName } from '@/lib/use-env';
 
 export default function LoginPage() {
@@ -38,6 +40,11 @@ function LoginForm() {
   const [captchaRound, setCaptchaRound] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
+
+  const accountDeleted = params.get('deleted') === '1';
+  useEffect(() => {
+    if (accountDeleted) void clearDeviceDataForSignOut(rememberedSessionUser());
+  }, [accountDeleted]);
 
   // Signed in already (or just now) → the requested plan, or into the app.
   useEffect(() => {
@@ -102,8 +109,8 @@ function LoginForm() {
 
   async function handleOidc() {
     // BYO OIDC (#218) — providerId 'oidc' is fixed server-side (accounts.ts).
-    await authClient.signIn.oauth2({
-      providerId: 'oidc',
+    await authClient.signIn.social({
+      provider: 'oidc',
       callbackURL: `${window.location.origin}${destination}`,
     });
   }

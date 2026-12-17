@@ -3,7 +3,9 @@
 // tokenization/folding/grapheme helpers live alongside it (#289).
 export * from '../../languages/registry';
 export * from '../../languages/enabled';
+export * from '../../languages/availability';
 export * from '../../languages/text';
 export * from '../../languages/graphemes';
 export * from '../../languages/tokenizer';
 export * from '../../languages/morphology';
+export * from '../../languages/gloss';

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Check, Sparkles } from 'lucide-react';
 import { seedStarterContent } from '@/lib/data-layer';
-import { LANGUAGES, type LanguageCode } from '@/lib/languages';
+import { LANGUAGES, selectableLanguages, type LanguageCode } from '@/lib/languages';
 import {
   getOnboardingSnapshot,
   skipOnboarding,
@@ -15,15 +15,16 @@ import {
 import { setLanguageInStorage } from '@/utils/storage';
 import { Button } from '@/components/ui/button';
 
-// Registry-derived (#307): every language in LANGUAGES gets a setup card —
-// no hand-kept mirror to forget when a pack lands.
-const languageCards: { code: LanguageCode; flag: string; native: string; name: string }[] =
-  Object.values(LANGUAGES).map((lang) => ({
-    code: lang.code,
-    flag: lang.flag,
-    native: lang.native,
-    name: lang.name,
-  }));
+// Registry-derived (#307): every selectable language gets a setup card — no
+// hand-kept mirror to forget when a pack lands. A hidden pack (#585) gets none
+// unless this deployment previews it. Built per render, not at module load,
+// because the preview list comes from /__env.js.
+function languageCards(): { code: LanguageCode; flag: string; native: string; name: string }[] {
+  return selectableLanguages().map((code) => {
+    const lang = LANGUAGES[code];
+    return { code: lang.code, flag: lang.flag, native: lang.native, name: lang.name };
+  });
+}
 
 const levelOptions: Array<{ value: ApproximateLevel; label: string }> = [
   { value: 'new', label: 'Just starting' },
@@ -149,7 +150,7 @@ export default function SetupPage() {
             1. Choose a language
           </h2>
           <div className="grid gap-3 sm:grid-cols-3">
-            {languageCards.map((lang) => (
+            {languageCards().map((lang) => (
               <button
                 key={lang.code}
                 type="button"

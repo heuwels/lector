@@ -6,6 +6,8 @@ import { Button, buttonVariants } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { apiUrl, checkoutUrl } from '@/lib/api-base';
 import { authClient } from '@/lib/auth-client';
+import { activeTenantId } from '@/lib/language-cache';
+import { clearDeviceDataForSignOut, confirmSignOut } from '@/lib/offline/sign-out';
 import { paidPlanFromSearch, promoFromSearch, type PaidPlan } from '@/lib/auth-return';
 import {
   fetchBillingStatus,
@@ -244,7 +246,13 @@ export default function SubscribePage() {
   }
 
   async function signOut() {
-    await authClient.signOut();
+    const tenant = activeTenantId();
+    if (!(await confirmSignOut(tenant))) return;
+    try {
+      await authClient.signOut();
+    } finally {
+      await clearDeviceDataForSignOut(tenant);
+    }
     window.location.replace('/login');
   }
 

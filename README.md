@@ -68,7 +68,7 @@ If you do not want to run a server, use the hosted app at [app.lector.dev](https
 
 ## Features
 
-- **Reader.** Import a file or a stream. Each word has a state: new, learning, or known. Tap a word for a translation. The reader accepts:
+- **Reader.** Import a file or a stream. Each word has a state: new, learning, or known. Tap a word for a translation. After a read, mark all the remaining new words in the lesson as known in one step. The reader accepts:
 
   - an EPUB file
   - a Markdown file
@@ -80,9 +80,24 @@ If you do not want to run a server, use the hosted app at [app.lector.dev](https
 - **Cloze practice.** Frequency-ordered sentences. Choose an answer from a list, or type the missing word. Spaced repetition (SRS) with mastery levels.
 - **Vocabulary.** Save words as you read. Track known and learning states. Save phrases as well as single words.
 - **Anki.** The [Lector Sync add-on](https://ankiweb.net/shared/info/1098736891) on AnkiWeb is the recommended integration. The add-on code is `1098736891`. Cloud mode and a remote HTTPS self-host always use it. A local self-host can instead push cards to AnkiConnect on the computer that runs Anki. Reviews in Anki can update mastery in Lector.
-- **Tutor and journal.** Ask grammar questions in plain language. Write in the target language. The tutor returns corrections. Use the Claude API or a local model.
+- **Tutor and journal.** Ask grammar questions in plain language. Write journal pages in the target language. Lector saves a page with no model call. Ask for an AI correction when you want one. Then write a revision and practise the fix. The journal counts your words for the month, the year, and all time. Use the Claude API or a local model.
 - **Listen.** Optional text-to-speech (TTS). YouTube captions stay timestamped. A podcast upload can become a transcript and a listen-along lesson.
+- **Offline reading.** Install Lector on a phone or a computer from the browser menu. Lector keeps each lesson that you open on the device, with the word states of the active language. With no connection, the lesson opens again with the correct word colours. Word changes that you make offline go into a queue on the device. Lector sends them in order when the connection returns. See [Offline use](#offline-use).
+- **AI assistants.** Connect Claude or a different MCP client to the `/api/mcp` endpoint with an API token. The assistant reads the words that you know, writes a text at your level, and saves it as a lesson. See [`docs/mcp.md`](docs/mcp.md).
 - **Data.** SQLite on your server. Export and restore from Settings. The self-host does not need a cloud account.
+
+## Offline use
+
+Lector keeps a lesson on the device when you open it while you have a connection. To prepare for a trip with no connection, do these steps:
+
+1. Open Lector over HTTPS, or on `localhost`. A self-host on plain HTTP, such as `http://192.168.1.10:3456`, cannot reload a page with no connection.
+2. Install Lector from the browser menu. On an iPhone or an iPad, use Share, then Add to Home Screen.
+3. Open each lesson that you want to read. Open the library and each collection too.
+4. Turn off the connection and open a lesson again to check it.
+
+The device keeps word changes that you make offline. Lector sends them when the connection returns. Sign-out deletes the saved data and any changes that did not sync.
+
+Some browsers delete the data of a website after some days with no visit. Safari on iOS, iPadOS, and macOS deletes it after 7 days with no visit. An app that you add to the Home Screen does not lose its data in this way. Other browsers can delete the data when the device has little free space. An installed app is less likely to lose its data.
 
 ## Languages
 
@@ -150,18 +165,20 @@ Two transports exist. Open Settings, then Anki Integration, then Connection.
 
 If you want a file, copy `.env.example` to `.env`. Compose also reads the process environment.
 
-| Variable            | Purpose                                                                                                           |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `ANTHROPIC_API_KEY` | Cloud translation and tutor. Optional. The local dictionary covers common words.                                  |
-| `API_URL`           | Browser-facing API origin. Required when the browser is not on the server.                                        |
-| `LECTOR_MODE`       | `selfhost` (default, one user, no login) or `cloud` (accounts).                                                   |
-| `LLM_PROVIDER`      | `anthropic` (default) or an OpenAI-compatible backend.                                                            |
-| `OPENAI_COMPAT_URL` | Local model endpoint. The bundled Ollama service is `http://ollama:11434`.                                        |
-| `CLASSIFY_WORKER`   | Set to `1` to fill the fluency radar. Compose sets this for you.                                                  |
-| `DICT_LANGS`        | Dictionaries to download at start. Use `all` for every language. Unset downloads only what you add in the picker. |
-| `DICT_FETCH`        | Set to `0` to never download a dictionary. Use it with the `:full` image.                                         |
-| `DICT_DIR`          | Where the dictionaries live. The default is the `lector-dict` volume.                                             |
-| `TRANSCRIBE_WORKER` | Set to `1` to transcribe podcast uploads. Needs a Whisper endpoint. See [`deploy/README.md`](deploy/README.md).   |
+| Variable                         | Purpose                                                                                                           |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `ANTHROPIC_API_KEY`              | Cloud translation and tutor. Optional. The local dictionary covers common words.                                  |
+| `API_URL`                        | Browser-facing API origin. Required when the browser is not on the server.                                        |
+| `LECTOR_MODE`                    | `selfhost` (default, one user, no login) or `cloud` (accounts).                                                   |
+| `LLM_PROVIDER`                   | `anthropic` or `openai`. With no Anthropic key, a configured OpenAI-compatible backend is the default.            |
+| `OPENAI_COMPAT_URL`              | Local model endpoint. The bundled Ollama service is `http://ollama:11434`.                                        |
+| `CLASSIFY_WORKER`                | Set to `1` to fill the fluency radar. Compose sets this for you.                                                  |
+| `DICT_LANGS`                     | Dictionaries to download at start. Use `all` for every language. Unset downloads only what you add in the picker. |
+| `DICT_FETCH`                     | Set to `0` to never download a dictionary. Use it with the `:full` image.                                         |
+| `DICT_DIR`                       | Where the dictionaries live. The default is the `lector-dict` volume.                                             |
+| `TRANSCRIBE_WORKER`              | Set to `1` to transcribe podcast uploads. Needs a Whisper endpoint. See [`deploy/README.md`](deploy/README.md).   |
+| `LECTOR_PREVIEW_GLOSS_LANGUAGES` | Preview. Codes for meanings in languages beside English, for example `es,fr`. Unset means English only.           |
+| `LECTOR_PREVIEW_LANGUAGES`       | Hidden packs that the pickers offer, for example `en`. For a test deployment only. Unset offers no hidden pack.   |
 
 The app runs with no API keys. Claude is only required for rare words, phrase translation, and the tutor.
 

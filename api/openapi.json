@@ -75,6 +75,10 @@
     {
       "name": "Service",
       "description": "Health and deployment information."
+    },
+    {
+      "name": "Assistants",
+      "description": "The Model Context Protocol (MCP) endpoint for AI assistants."
     }
   ],
   "security": [
@@ -4173,7 +4177,7 @@
       "post": {
         "operationId": "postApiDictionaryCache",
         "summary": "Accept a translation into the dictionary",
-        "description": "Stores a machine translation the user accepted. Later lookups of the word answer from the cache, at no cost.",
+        "description": "Stores a machine translation the user accepted. Later lookups of the word answer from the cache, at no cost. When the study language has a gloss language other than English, the API stores nothing and answers `cached: false`.",
         "tags": [
           "Dictionary"
         ],
@@ -4235,6 +4239,10 @@
                     "word": {
                       "type": "string",
                       "description": "The stored word key."
+                    },
+                    "cached": {
+                      "type": "boolean",
+                      "description": "If the API did not store the entry, this field is present and false."
                     }
                   }
                 }
@@ -4307,7 +4315,7 @@
       "get": {
         "operationId": "getApiDictionaryLookup",
         "summary": "Look up a word",
-        "description": "Searches the built-in dictionary, its inflection tables, and the translations you accepted. A miss answers `200` with a null entry, so fall back to `POST /api/translate`.",
+        "description": "Searches the built-in dictionary, its inflection tables, and the translations you accepted. A miss answers `200` with a null entry, so fall back to `POST /api/translate`. Both sources hold English meanings. When the study language has a different gloss language, only a dictionary for that pair can answer. With no such dictionary, every lookup is a miss.",
         "tags": [
           "Dictionary"
         ],
@@ -5596,9 +5604,17 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "Optional id that the client chose (8 to 64 letters, digits or hyphens). A second create with the same id returns the row that has it and changes nothing."
+                  },
                   "body": {
                     "type": "string",
                     "description": "The text of the entry."
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Optional title. The API trims it. Maximum 120."
                   },
                   "entryDate": {
                     "type": "string",
@@ -5617,7 +5633,7 @@
         },
         "responses": {
           "200": {
-            "description": "The new entry.",
+            "description": "The new entry. When the id was already in use, `existing` holds the text of that row.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5629,6 +5645,31 @@
                     "entryDate": {
                       "type": "string",
                       "description": "Calendar date, `YYYY-MM-DD`."
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "existing": {
+                      "type": "object",
+                      "properties": {
+                        "body": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "draft",
+                            "submitted"
+                          ]
+                        }
+                      }
                     }
                   }
                 }
@@ -6025,11 +6066,26 @@
                 "properties": {
                   "body": {
                     "type": "string"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "The API trims it. Maximum 120. Blank clears it."
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "draft",
+                      "submitted"
+                    ]
+                  },
+                  "revision": {
+                    "type": "string"
+                  },
+                  "baseUpdatedAt": {
+                    "type": "string",
+                    "description": "The `updatedAt` that the client last saw. When the row is newer, the API returns 409 and changes nothing."
                   }
-                },
-                "required": [
-                  "body"
-                ]
+                }
               }
             }
           }
@@ -6040,13 +6096,22 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Success"
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
                 }
               }
             }
           },
           "400": {
-            "description": "The entry is already submitted, so the text is locked.",
+            "description": "The body is locked (submitted, or the entry has a correction), or the revision is not allowed yet.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6081,6 +6146,30 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The row changed after `baseUpdatedAt`. `entry` is the current row. Nothing changed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "journal_conflict"
+                      ]
+                    },
+                    "entry": {
+                      "$ref": "#/components/schemas/JournalEntry"
+                    }
+                  }
                 }
               }
             }
@@ -6121,7 +6210,7 @@
       "post": {
         "operationId": "postApiJournalByIdCorrect",
         "summary": "Correct a journal entry",
-        "description": "Runs the language model over the entry, stores the corrected text, and sets the status to `submitted`.",
+        "description": "Runs the language model over the entry. Stores the corrected text and a critique. Sets the status to `submitted`.",
         "tags": [
           "Journal"
         ],
@@ -6157,6 +6246,26 @@
                       "type": "array",
                       "items": {
                         "$ref": "#/components/schemas/Correction"
+                      }
+                    },
+                    "critique": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "strengths": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "weaknesses": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
                       }
                     }
                   }
@@ -6224,6 +6333,97 @@
           }
         ],
         "x-token-scope": "collections:write"
+      }
+    },
+    "/api/journal/stats": {
+      "get": {
+        "operationId": "getApiJournalStats",
+        "summary": "Count words in saved journal entries",
+        "tags": [
+          "Journal"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LanguageQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Word counts for submitted entries in the open language.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "month": {
+                      "type": "integer"
+                    },
+                    "year": {
+                      "type": "integer"
+                    },
+                    "lifetime": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "month",
+                    "year",
+                    "lifetime"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The credential is missing, invalid or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not carry the scope this endpoint needs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A plan limit or a rate limit stopped the call.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanLimitError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The API failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "PersonalAccessToken": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-token-scope": "collections:read"
       }
     },
     "/api/known-words": {
@@ -6304,6 +6504,7 @@
       "post": {
         "operationId": "postApiKnownWords",
         "summary": "Update word knowledge states in bulk",
+        "description": "Set `onlyNew` to true to write only the words that have no state or the state `new`. The route then keeps every other state. `count` gives the number of words it wrote, and `words` lists their folded keys.",
         "tags": [
           "Vocabulary"
         ],
@@ -6316,6 +6517,9 @@
                 "properties": {
                   "language": {
                     "type": "string"
+                  },
+                  "onlyNew": {
+                    "type": "boolean"
                   },
                   "updates": {
                     "type": "array",
@@ -6366,6 +6570,12 @@
                     },
                     "count": {
                       "type": "integer"
+                    },
+                    "words": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     }
                   }
                 }
@@ -7780,6 +7990,129 @@
         "x-token-scope": "chat:write"
       }
     },
+    "/api/mcp": {
+      "post": {
+        "operationId": "postApiMcp",
+        "summary": "Send one MCP message",
+        "description": "The Model Context Protocol endpoint, on the Streamable HTTP transport with no sessions. The body is one JSON-RPC message. The endpoint supports protocol versions `2026-07-28`, `2025-11-25`, `2025-06-18` and `2025-03-26`. A bearer token is necessary, also in selfhost mode. The token must have `vocab:read` to connect. Each tool then checks its own scope: `get_progress` and `list_words` need `vocab:read`, `mark_words` needs `vocab:write`, `list_lessons` and `get_lesson` need `collections:read`, and `create_lesson` needs `collections:write`.",
+        "tags": [
+          "Assistants"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "jsonrpc": {
+                    "type": "string",
+                    "enum": [
+                      "2.0"
+                    ]
+                  },
+                  "id": {
+                    "type": [
+                      "string",
+                      "integer"
+                    ]
+                  },
+                  "method": {
+                    "type": "string",
+                    "examples": [
+                      "tools/list",
+                      "tools/call",
+                      "initialize"
+                    ]
+                  },
+                  "params": {
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "jsonrpc",
+                  "method"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The JSON-RPC answer.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "The server accepted a notification. The body is empty."
+          },
+          "400": {
+            "description": "The body is malformed, or a field is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The credential is missing, invalid or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not carry the scope this endpoint needs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A plan limit or a rate limit stopped the call.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanLimitError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The API failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "PersonalAccessToken": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-token-scope": "vocab:read"
+      }
+    },
     "/api/onboarding": {
       "get": {
         "operationId": "getApiOnboarding",
@@ -8381,6 +8714,8 @@
                   "enum": [
                     "targetLanguage",
                     "enabledLanguages",
+                    "glossLanguage",
+                    "glossLanguageOverrides",
                     "timezone",
                     "llmProvider",
                     "openaiPreset",
@@ -8743,6 +9078,169 @@
           }
         ],
         "x-token-scope": "settings:write"
+      }
+    },
+    "/api/settings/gloss-languages": {
+      "get": {
+        "operationId": "getApiSettingsGlossLanguages",
+        "summary": "Get the gloss languages",
+        "description": "The gloss language is the language of meanings, translations and tutor explanations. This call returns the gloss languages that this server offers, the account default, and the gloss language that each study language of the account uses. English is the default. When the server does not offer the gloss language of a study language, that study language falls back to English. It also falls back when its gloss language equals the study language.",
+        "tags": [
+          "Settings"
+        ],
+        "responses": {
+          "200": {
+            "description": "The gloss languages of the account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "offered": {
+                      "type": "array",
+                      "description": "English first, then the languages in `LECTOR_PREVIEW_GLOSS_LANGUAGES`.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "native": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "name",
+                          "native"
+                        ]
+                      }
+                    },
+                    "default": {
+                      "type": "string",
+                      "description": "The stored account default."
+                    },
+                    "overrides": {
+                      "type": "object",
+                      "description": "Every stored override, keyed by study language.",
+                      "additionalProperties": {
+                        "type": "string"
+                      }
+                    },
+                    "languages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "language": {
+                            "type": "string",
+                            "description": "The study language."
+                          },
+                          "override": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "requested": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "The override, else the account default, else `en`."
+                          },
+                          "effective": {
+                            "type": "string",
+                            "description": "The gloss language in use."
+                          },
+                          "fallbackReason": {
+                            "oneOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "not-offered",
+                                  "same-as-study"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "language",
+                          "override",
+                          "requested",
+                          "effective",
+                          "fallbackReason"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "offered",
+                    "default",
+                    "overrides",
+                    "languages"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The credential is missing, invalid or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not carry the scope this endpoint needs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A plan limit or a rate limit stopped the call.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanLimitError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The API failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "PersonalAccessToken": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-token-scope": "settings:read"
       }
     },
     "/api/stats": {
@@ -9642,7 +10140,7 @@
       "get": {
         "operationId": "getApiTatoeba",
         "summary": "Search example sentences",
-        "description": "Reads the Tatoeba corpus and returns sentences with an English translation.",
+        "description": "Reads the Tatoeba corpus and returns sentences with a translation in the gloss language of the study language. The default gloss language is English.",
         "tags": [
           "Language help"
         ],
@@ -11872,6 +12370,34 @@
               "$ref": "#/components/schemas/Correction"
             }
           },
+          "revision": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The learner revision after a correction. No model call."
+          },
+          "critique": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Strengths and weak points from the correction pass.",
+            "properties": {
+              "strengths": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "weaknesses": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -12231,6 +12757,19 @@
             ],
             "description": "The corrections, as a JSON string."
           },
+          "revision": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "critique": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The critique, as a JSON string."
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -12388,7 +12927,7 @@
           },
           "settings": {
             "type": "array",
-            "description": "Only the portable preferences: `enabledLanguages`, `targetLanguage` and `timezone`.",
+            "description": "Only the portable preferences: `enabledLanguages`, `glossLanguage`, `glossLanguageOverrides`, `targetLanguage` and `timezone`. A restore skips a gloss setting that this server does not offer.",
             "items": {
               "type": "object",
               "properties": {

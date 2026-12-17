@@ -15,6 +15,7 @@ import {
 import type { LanguageCode } from '@/types/language';
 import { useActiveLanguage, useEnabledLanguages } from '@/utils/hooks';
 import { notifyLanguageListChanged } from '@/utils/storage';
+import GlossLanguageSettings from '../GlossLanguageSettings';
 
 export default function LanguagesSettings() {
   const activeLang = useActiveLanguage();
@@ -22,6 +23,8 @@ export default function LanguagesSettings() {
   const [pending, setPending] = useState(false);
   const [adding, setAdding] = useState<LanguageCode | ''>('');
 
+  // A hidden pack (#585) that the account already uses stays listed. Only the
+  // add choices leave it out.
   const listed = normalizeEnabledLanguages([...enabledCodes, activeLang.code]);
   const addable = availableLanguages(listed);
 
@@ -105,6 +108,8 @@ export default function LanguagesSettings() {
           </Button>
         </div>
       )}
+
+      <GlossLanguageSettings studyLanguages={listed} />
     </section>
   );
 }

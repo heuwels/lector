@@ -28,6 +28,8 @@ import {
 import { queueForAnki } from '@/lib/anki-queue';
 import { useAnkiTransport } from '@/lib/anki-transport';
 import VocabStats from './components/VocabStats';
+import { vocabTileCounts } from './components/vocab-counts';
+import { useFluencyStats } from '@/lib/use-fluency-stats';
 import VocabDetailModal from './components/VocabDetailModal';
 import { toast } from 'sonner';
 import PageHeader from '@/components/PageHeader';
@@ -38,6 +40,9 @@ import { finishPostOnboardingTour, usePostOnboardingTour } from '@/lib/post-onbo
 export default function VocabPage() {
   const router = useRouter();
   const activeLang = useActiveLanguage();
+  // The same cached counts as the language menu. When the read fails, the
+  // tiles fall back to the counts of the fetched rows.
+  const fluency = useFluencyStats(activeLang.code);
   const ankiTransport = useAnkiTransport();
   const postOnboardingTour = usePostOnboardingTour();
   const showAnkiOnboardingTip = postOnboardingTour?.stage === 'anki';
@@ -413,9 +418,10 @@ export default function VocabPage() {
           )}
         </div>
       </PageHeader>
-      {stats && (
+      {/* Wait for the counts, so a tile does not change its value after paint. */}
+      {stats && (fluency.stats || fluency.failed) && (
         <div className="mb-6">
-          <VocabStats stats={stats} />
+          <VocabStats counts={vocabTileCounts(stats, fluency.stats)} />
         </div>
       )}
       <VocabList

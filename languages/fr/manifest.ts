@@ -22,6 +22,7 @@ export const fr = {
   // voices API 2026-07-07.
   ttsVoice: 'fr-FR-Standard-F',
   tatoebaCode: 'fra',
+  canGloss: true,
   fallbackTts: ['fr', 'fr-FR', 'fr-CA'],
   avoidWords: AVOID_WORDS,
   testPhrase: 'Bonjour ! Comment ça va ?',
