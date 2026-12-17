@@ -4,6 +4,7 @@ import { cors } from 'hono/cors';
 import { logger } from 'hono/logger';
 
 import { routeMounts } from './routes/registry';
+import { checkStorage } from './db';
 import { authMiddleware } from './lib/auth';
 import { sessionMiddleware } from './lib/session';
 import { assertBillingBootable, billingConfig, billingMiddleware } from './lib/billing';
@@ -173,7 +174,13 @@ app.onError((err, c) => {
 
 // Health check — reports the deployment mode so a canary can be smoke-checked
 // end-to-end (e.g. curl .../health → {"ok":true,"mode":"cloud"}).
-app.get('/health', (c) => c.json({ ok: true, mode: deploymentConfig.mode }));
+app.get('/health', (c) => {
+  const storageError = checkStorage();
+  if (storageError) {
+    return c.json({ ok: false, mode: deploymentConfig.mode, error: storageError }, 503);
+  }
+  return c.json({ ok: true, mode: deploymentConfig.mode });
+});
 
 const port = parseInt(process.env.PORT || '3457');
 
