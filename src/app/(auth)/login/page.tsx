@@ -109,8 +109,8 @@ function LoginForm() {
 
   async function handleOidc() {
     // BYO OIDC (#218) — providerId 'oidc' is fixed server-side (accounts.ts).
-    await authClient.signIn.oauth2({
-      providerId: 'oidc',
+    await authClient.signIn.social({
+      provider: 'oidc',
       callbackURL: `${window.location.origin}${destination}`,
     });
   }

@@ -40,6 +40,7 @@ export interface AuthEngineOptions {
    * self-host SSO opt-in as much as a cloud feature: run cloud mode on your
    * own box and point these at your own IdP. Registered under the fixed
    * providerId 'oidc', so the redirect URI to allowlist on the IdP is
+   * `<baseURL>/api/auth/callback/oidc`. better-auth 1.6 used
    * `<baseURL>/api/auth/oauth2/callback/oidc`.
    */
   oidc?: OidcOptions;
