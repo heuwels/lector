@@ -213,8 +213,9 @@ describe('registry pronunciation conformance', () => {
     expect(pack.ttsCode).toBeUndefined();
     expect(pack.ttsVoice).toBeUndefined();
     expect(pack.script.extraTokenPatterns?.length).toBeGreaterThan(0);
-    expect(pack.morphology?.prefixes).toEqual(['h-', 't-']);
-    expect(pack.morphology?.mutations).toContainEqual({ from: 'bh', to: 'b' });
+    expect(pack.canGloss).toBe(true);
+    expect(pack.morphology?.prefixes).toEqual(['h-', 't-', 'n-', "dh'", "d'", "b'", "m'"]);
+    expect(pack.morphology?.mutations).toContainEqual({ from: 'bh', to: 'b', label: 'lenited' });
   });
 
   it('esperanto is espeak-voiced with a rule-generated IPA gloss', () => {

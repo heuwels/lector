@@ -77,9 +77,8 @@ const AVOID_WORDS = new Set([
   'sinn',
   'sibh',
   'iad',
-  // possessives
+  // possessives (do is in the prepositions)
   'mo',
-  'do',
   'ar',
   'ur',
   // copula and the verb "to be"
@@ -126,6 +125,7 @@ const AVOID_WORDS = new Set([
   "'s",
   "b'",
   "d'",
+  "m'",
 ]);
 
 export const gd = {
@@ -134,6 +134,7 @@ export const gd = {
   code: 'gd' as const,
   flag: '\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}',
   tatoebaCode: 'gla',
+  canGloss: true,
   avoidWords: AVOID_WORDS,
   testPhrase: 'Ciamar a tha thu?',
   // No Google voice. eSpeak NG covers gd, same path as Esperanto.
@@ -150,28 +151,29 @@ export const gd = {
     // apostrophe at a token edge, so they need their own whole-token forms.
     extraTokenPatterns: [
       "['‘’ʼ`][sn](?![\\p{L}\\p{M}0-9_])",
-      "[abdABD]['‘’ʼ`](?![\\p{L}\\p{M}0-9_])",
+      "[abdmABDM]['‘’ʼ`](?![\\p{L}\\p{M}0-9_])",
       "[tTdD][hH]['‘’ʼ`](?![\\p{L}\\p{M}0-9_])",
     ],
   },
-  // Lenition substitutes the first letter (bean → bhean). h- and t- are
-  // prefixes before a vowel or before s. The lookup runs this after the
-  // exact key and the forms table.
+  // Lenition substitutes the first letter (bean → bhean). h-, t- and n- are
+  // prefixes before a vowel, and t- also stands before s. The elided
+  // particles dh', d', b' and m' join the next word (dh'fhalbh, b'fheàrr,
+  // m'athair). The lookup runs this after the exact key and the forms table.
   morphology: {
     clitics: [] as string[],
     maxClitics: 0,
     minStem: 2,
-    prefixes: ['h-', 't-'],
+    prefixes: ['h-', 't-', 'n-', "dh'", "d'", "b'", "m'"],
     mutations: [
-      { from: 'bh', to: 'b' },
-      { from: 'ch', to: 'c' },
-      { from: 'dh', to: 'd' },
-      { from: 'fh', to: 'f' },
-      { from: 'gh', to: 'g' },
-      { from: 'mh', to: 'm' },
-      { from: 'ph', to: 'p' },
-      { from: 'sh', to: 's' },
-      { from: 'th', to: 't' },
+      { from: 'bh', to: 'b', label: 'lenited' },
+      { from: 'ch', to: 'c', label: 'lenited' },
+      { from: 'dh', to: 'd', label: 'lenited' },
+      { from: 'fh', to: 'f', label: 'lenited' },
+      { from: 'gh', to: 'g', label: 'lenited' },
+      { from: 'mh', to: 'm', label: 'lenited' },
+      { from: 'ph', to: 'p', label: 'lenited' },
+      { from: 'sh', to: 's', label: 'lenited' },
+      { from: 'th', to: 't', label: 'lenited' },
     ],
   },
 };

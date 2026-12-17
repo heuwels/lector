@@ -113,7 +113,7 @@ export function stemCandidates(word: string, config: MorphologyConfig): StemCand
         if (key.length < config.minStem) continue;
         if (seen.has(key)) continue;
         seen.add(key);
-        out.push({ key, peeled: [...base.peeled, mutation.from] });
+        out.push({ key, peeled: [...base.peeled, mutation.label ?? mutation.from] });
       }
     }
   }

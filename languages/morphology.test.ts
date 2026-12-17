@@ -189,23 +189,7 @@ describe('Arabic stemCandidates (#253)', () => {
 });
 
 describe('Scottish Gaelic mutations', () => {
-  const gdMorph: MorphologyConfig = {
-    clitics: [],
-    maxClitics: 0,
-    minStem: 2,
-    prefixes: ['h-', 't-'],
-    mutations: [
-      { from: 'bh', to: 'b' },
-      { from: 'ch', to: 'c' },
-      { from: 'dh', to: 'd' },
-      { from: 'fh', to: 'f' },
-      { from: 'gh', to: 'g' },
-      { from: 'mh', to: 'm' },
-      { from: 'ph', to: 'p' },
-      { from: 'sh', to: 's' },
-      { from: 'th', to: 't' },
-    ],
-  };
+  const gdMorph = LANGUAGES.gd.morphology as MorphologyConfig;
 
   it('undoes lenition at the front of the word', () => {
     expect(keys('bhean', gdMorph)).toContain('bean');
@@ -220,9 +204,28 @@ describe('Scottish Gaelic mutations', () => {
     expect(keys('t-sùil', gdMorph)).toContain('sùil');
   });
 
-  it('records the surface start that it undid', () => {
+  it('peels n- and the elided particles, then undoes lenition', () => {
+    expect(keys('n-athair', gdMorph)).toContain('athair');
+    expect(keys("m'athair", gdMorph)).toContain('athair');
+    expect(keys("dh'òl", gdMorph)).toContain('òl');
+    expect(keys("b'fheàrr", gdMorph)).toEqual(['fheàrr', 'feàrr']);
+    const hit = stemCandidates("d'fhàg", gdMorph).find((c) => c.key === 'fàg');
+    expect(hit?.peeled).toEqual(["d'", 'lenited']);
+  });
+
+  it('names the mutation with the label of the rule', () => {
     const hit = stemCandidates('bhean', gdMorph).find((c) => c.key === 'bean');
-    expect(hit?.peeled).toEqual(['bh']);
+    expect(hit?.peeled).toEqual(['lenited']);
+  });
+
+  it('records the surface start for a rule that has no label', () => {
+    const bare: MorphologyConfig = {
+      clitics: [],
+      maxClitics: 0,
+      minStem: 2,
+      mutations: [{ from: 'bh', to: 'b' }],
+    };
+    expect(stemCandidates('bhean', bare)).toEqual([{ key: 'bean', peeled: ['bh'] }]);
   });
 
   it('does not propose a mutation when the surface is already the lemma', () => {

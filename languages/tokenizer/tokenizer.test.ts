@@ -1511,6 +1511,9 @@ describe('Scottish Gaelic pack (real manifest)', () => {
     // d'fhàg puts the apostrophe between two letter runs, so the joiner
     // keeps one token. The a' pattern must not steal the d'.
     expect(tokenizeWords("d'fhàg e", gd).map((t) => t.text)).toEqual(["d'fhàg", 'e']);
+    // m' athair and m'athair are the two spellings of "my father".
+    expect(tokenizeWords("m' athair", gd).map((t) => t.text)).toEqual(["m'", 'athair']);
+    expect(tokenizeWords("m'athair", gd).map((t) => t.text)).toEqual(["m'athair"]);
   });
 
   it('folds every apostrophe variant onto one dictionary key', () => {

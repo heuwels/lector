@@ -287,8 +287,11 @@ export interface MorphologyConfig {
    *
    * Order does not matter. The stripper sorts by `from` length, so `t-s`
    * wins over `t-` if a pack lists both.
+   *
+   * `label` names the mutation in the "… form of" line of the drawer. Without
+   * it the line shows `from`, and the reader sees "bh form of bean".
    */
-  mutations?: Array<{ from: string; to: string }>;
+  mutations?: Array<{ from: string; to: string; label?: string }>;
 }
 
 export interface LanguageConfig {
