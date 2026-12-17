@@ -34,12 +34,13 @@ test.describe('Journal correction popover', () => {
     });
     await page.goto('/journal');
     await page.getByText(ENTRY.body).first().click();
+    await page.getByRole('button', { name: 'Corrections', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Your text' })).toBeVisible();
   });
 
   test('closes on a press outside the marked text', async ({ page }) => {
     const popover = page.getByTestId('correction-popover');
-    await page.getByRole('button', { name: 'stoor' }).click();
+    await page.getByRole('button', { name: 'stoor', exact: true }).click();
     await expect(popover).toContainText('Word choice');
 
     // A press inside the popover keeps it open.
@@ -52,10 +53,10 @@ test.describe('Journal correction popover', () => {
 
   test('moves to another marked word, and closes on Escape', async ({ page }) => {
     const popover = page.getByTestId('correction-popover');
-    await page.getByRole('button', { name: 'stoor' }).click();
+    await page.getByRole('button', { name: 'stoor', exact: true }).click();
     await expect(popover).toContainText('Word choice');
 
-    await page.getByRole('button', { name: 'Gister ek het' }).click();
+    await page.getByRole('button', { name: 'Gister ek het', exact: true }).click();
     await expect(popover).toHaveCount(1);
     await expect(popover).toContainText('V2 word order');
 

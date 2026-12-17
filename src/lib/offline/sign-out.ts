@@ -3,6 +3,7 @@ import { flushQueue, pendingItems } from './queue';
 import { clearTenantOfflineData } from './snapshots';
 import { forgetSessionUser, setVerifiedTenant } from './session';
 import { isBrowserOffline } from './status';
+import { clearLocalDrafts, listLocalDrafts } from '@/lib/journal-local-draft';
 
 const PAGE_CACHE_PREFIX = 'lector-pages-';
 const PAGE_ASSETS_CACHE = 'lector-page-assets';
@@ -18,10 +19,17 @@ export async function confirmSignOut(tenant: string | null): Promise<boolean> {
     await flushQueue(tenant, sendQueuedOp).catch(() => undefined);
     pending = await pendingItems(tenant).catch(() => []);
   }
-  if (pending.length === 0) return true;
-  const changes = pending.length === 1 ? '1 word change' : `${pending.length} word changes`;
+  const journalPages = listLocalDrafts(tenant).length;
+  if (pending.length === 0 && journalPages === 0) return true;
+  const parts: string[] = [];
+  if (pending.length > 0) {
+    parts.push(pending.length === 1 ? '1 word change' : `${pending.length} word changes`);
+  }
+  if (journalPages > 0) {
+    parts.push(journalPages === 1 ? '1 journal page' : `${journalPages} journal pages`);
+  }
   return window.confirm(
-    `${changes} did not sync. If you sign out, Lector deletes them from this device. Sign out?`,
+    `${parts.join(' and ')} did not sync. If you sign out, Lector deletes them from this device. Sign out?`,
   );
 }
 
@@ -29,7 +37,10 @@ export async function confirmSignOut(tenant: string | null): Promise<boolean> {
 export async function clearDeviceDataForSignOut(tenant: string | null): Promise<void> {
   forgetSessionUser();
   setVerifiedTenant(null);
-  if (tenant !== null) await clearTenantOfflineData(tenant).catch(() => undefined);
+  if (tenant !== null) {
+    await clearTenantOfflineData(tenant).catch(() => undefined);
+    clearLocalDrafts(tenant);
+  }
   if (typeof caches !== 'undefined') {
     const names = await caches.keys().catch(() => [] as string[]);
     await Promise.all(

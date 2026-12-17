@@ -172,3 +172,31 @@ describe('apiFetch', () => {
     expect(body.error).toMatch(/unavailable/i);
   });
 });
+
+describe('apiFetch authRedirect (#616)', () => {
+  function cloudWindow(replace: (url: string) => void) {
+    (globalThis as unknown as { window?: unknown }).window = {
+      __ENV__: { LECTOR_MODE: 'cloud', API_URL: 'https://api.example.com' },
+      location: { pathname: '/journal', search: '', replace },
+    };
+  }
+
+  it('returns a 401 or 402 with no redirect when authRedirect is false', async () => {
+    const replace = vi.fn();
+    cloudWindow(replace);
+    for (const status of [401, 402]) {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('{}', { status }));
+      const res = await apiFetch('/api/journal/x', { method: 'PUT' }, { authRedirect: false });
+      expect(res.status).toBe(status);
+    }
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('still redirects a 401 by default', async () => {
+    const replace = vi.fn();
+    cloudWindow(replace);
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('{}', { status: 401 }));
+    await apiFetch('/api/journal/x');
+    expect(replace).toHaveBeenCalledTimes(1);
+  });
+});
