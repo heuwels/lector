@@ -188,6 +188,57 @@ describe('Arabic stemCandidates (#253)', () => {
   });
 });
 
+describe('Scottish Gaelic mutations', () => {
+  const gdMorph = LANGUAGES.gd.morphology as MorphologyConfig;
+
+  it('undoes lenition at the front of the word', () => {
+    expect(keys('bhean', gdMorph)).toContain('bean');
+    expect(keys('chù', gdMorph)).toContain('cù');
+    expect(keys('fhear', gdMorph)).toContain('fear');
+    expect(keys('mhàthair', gdMorph)).toContain('màthair');
+  });
+
+  it('peels h- and t- prothesis', () => {
+    expect(keys('h-obair', gdMorph)).toContain('obair');
+    expect(keys('t-ainm', gdMorph)).toContain('ainm');
+    expect(keys('t-sùil', gdMorph)).toContain('sùil');
+  });
+
+  it('peels n- and the elided particles, then undoes lenition', () => {
+    expect(keys('n-athair', gdMorph)).toContain('athair');
+    expect(keys("m'athair", gdMorph)).toContain('athair');
+    expect(keys("dh'òl", gdMorph)).toContain('òl');
+    expect(keys("b'fheàrr", gdMorph)).toEqual(['fheàrr', 'feàrr']);
+    const hit = stemCandidates("d'fhàg", gdMorph).find((c) => c.key === 'fàg');
+    expect(hit?.peeled).toEqual(["d'", 'lenited']);
+  });
+
+  it('names the mutation with the label of the rule', () => {
+    const hit = stemCandidates('bhean', gdMorph).find((c) => c.key === 'bean');
+    expect(hit?.peeled).toEqual(['lenited']);
+  });
+
+  it('records the surface start for a rule that has no label', () => {
+    const bare: MorphologyConfig = {
+      clitics: [],
+      maxClitics: 0,
+      minStem: 2,
+      mutations: [{ from: 'bh', to: 'b' }],
+    };
+    expect(stemCandidates('bhean', bare)).toEqual([{ key: 'bean', peeled: ['bh'] }]);
+  });
+
+  it('does not propose a mutation when the surface is already the lemma', () => {
+    expect(keys('bean', gdMorph)).toEqual([]);
+  });
+
+  it('still proposes a mutation for a word that is also a headword', () => {
+    // tha is the copula. The lookup tries the exact key first, so this
+    // proposal must not run until that miss. The function only proposes.
+    expect(keys('tha', gdMorph)).toContain('ta');
+  });
+});
+
 const hebrewMorph = LANGUAGES.hbo.morphology as MorphologyConfig;
 
 describe('Biblical Hebrew stemCandidates (#255)', () => {
