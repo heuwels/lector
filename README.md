@@ -169,7 +169,7 @@ If you want a file, copy `.env.example` to `.env`. Compose also reads the proces
 | `ANTHROPIC_API_KEY`              | Cloud translation and tutor. Optional. The local dictionary covers common words.                                  |
 | `API_URL`                        | Browser-facing API origin. Required when the browser is not on the server.                                        |
 | `LECTOR_MODE`                    | `selfhost` (default, one user, no login) or `cloud` (accounts).                                                   |
-| `LLM_PROVIDER`                   | `anthropic` (default) or an OpenAI-compatible backend.                                                            |
+| `LLM_PROVIDER`                   | `anthropic` or `openai`. With no Anthropic key, a configured OpenAI-compatible backend is the default.            |
 | `OPENAI_COMPAT_URL`              | Local model endpoint. The bundled Ollama service is `http://ollama:11434`.                                        |
 | `CLASSIFY_WORKER`                | Set to `1` to fill the fluency radar. Compose sets this for you.                                                  |
 | `DICT_LANGS`                     | Dictionaries to download at start. Use `all` for every language. Unset downloads only what you add in the picker. |

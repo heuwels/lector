@@ -42,7 +42,11 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   workers: 1,
-  reporter: 'html',
+  // CI also prints each test with its duration and writes a JSON result file.
+  // scripts/ci/e2e-timings.mjs reads that file for the time of each spec.
+  reporter: process.env.CI
+    ? [['list'], ['html', { open: 'never' }], ['json', { outputFile: 'test-results/results.json' }]]
+    : 'html',
   use: {
     baseURL: uiOrigin,
     trace: 'on-first-retry',
