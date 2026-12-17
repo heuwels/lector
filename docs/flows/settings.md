@@ -30,6 +30,8 @@ The `settings` table stores JSON values. Secret keys return a redaction sentinel
 
 Selfhost uses `LLMSettings`. Cloud uses `BYOKSettings`. `getProvider` reads the same keys on the API.
 
+`LLMSettings` saves `llmProvider` only when the user changes the provider. While that key is absent, `resolveProviderName` selects the provider. It selects Anthropic if an Anthropic credential exists. If not, it selects the OpenAI-compatible backend when that backend has a URL, a model, or a key.
+
 ```mermaid
 flowchart TD
   Mode{lectorMode} -->|selfhost| LLM[LLMSettings]
