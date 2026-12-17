@@ -415,6 +415,18 @@ export const schemas: Record<string, JsonSchema> = {
         description: 'The corrections. Null before a correction runs.',
         items: { $ref: '#/components/schemas/Correction' },
       },
+      revision: {
+        ...NULLABLE_STRING,
+        description: 'The learner revision after a correction. No model call.',
+      },
+      critique: {
+        type: ['object', 'null'],
+        description: 'Strengths and weak points from the correction pass.',
+        properties: {
+          strengths: { type: 'array', items: { type: 'string' } },
+          weaknesses: { type: 'array', items: { type: 'string' } },
+        },
+      },
       status: { type: 'string', enum: ['draft', 'submitted'] },
       wordCount: { type: 'integer' },
       language: { type: 'string' },
@@ -556,6 +568,11 @@ export const schemas: Record<string, JsonSchema> = {
       corrections: {
         ...NULLABLE_STRING,
         description: 'The corrections, as a JSON string.',
+      },
+      revision: NULLABLE_STRING,
+      critique: {
+        ...NULLABLE_STRING,
+        description: 'The critique, as a JSON string.',
       },
       status: { type: 'string', enum: ['draft', 'submitted'] },
       wordCount: { type: 'integer' },
@@ -1812,6 +1829,25 @@ const journalOps: Record<string, OperationDoc> = {
     ],
     responses: { '200': { description: 'Matching entries.', schema: arrayOf('JournalEntry') } },
   },
+  'GET /api/journal/stats': {
+    summary: 'Count words in saved journal entries',
+    tag: 'Journal',
+    sharedParams: LANG,
+    responses: {
+      '200': {
+        description: 'Word counts for submitted entries in the open language.',
+        schema: {
+          type: 'object',
+          properties: {
+            month: { type: 'integer' },
+            year: { type: 'integer' },
+            lifetime: { type: 'integer' },
+          },
+          required: ['month', 'year', 'lifetime'],
+        },
+      },
+    },
+  },
   'POST /api/journal': {
     summary: 'Create a journal entry',
     tag: 'Journal',
@@ -1820,7 +1856,13 @@ const journalOps: Record<string, OperationDoc> = {
       schema: {
         type: 'object',
         properties: {
+          id: {
+            type: 'string',
+            description:
+              'Optional id that the client chose (8 to 64 letters, digits or hyphens). A second create with the same id returns the row that has it and changes nothing.',
+          },
           body: { type: 'string', description: 'The text of the entry.' },
+          title: { type: 'string', description: 'Optional title. The API trims it. Maximum 120.' },
           entryDate: ISO_DATE,
           language: { type: 'string' },
         },
@@ -1829,10 +1871,23 @@ const journalOps: Record<string, OperationDoc> = {
     },
     responses: {
       '200': {
-        description: 'The new entry.',
+        description:
+          'The new entry. When the id was already in use, `existing` holds the text of that row.',
         schema: {
           type: 'object',
-          properties: { id: { type: 'string' }, entryDate: ISO_DATE },
+          properties: {
+            id: { type: 'string' },
+            entryDate: ISO_DATE,
+            updatedAt: ISO_DATE_TIME,
+            existing: {
+              type: 'object',
+              properties: {
+                body: { type: 'string' },
+                title: { type: ['string', 'null'] },
+                status: { type: 'string', enum: ['draft', 'submitted'] },
+              },
+            },
+          },
         },
       },
     },
@@ -1853,13 +1908,48 @@ const journalOps: Record<string, OperationDoc> = {
     pathParams: { id: 'Entry identifier.' },
     requestBody: {
       required: true,
-      schema: { type: 'object', properties: { body: { type: 'string' } }, required: ['body'] },
+      schema: {
+        type: 'object',
+        properties: {
+          body: { type: 'string' },
+          title: { type: 'string', description: 'The API trims it. Maximum 120. Blank clears it.' },
+          status: { type: 'string', enum: ['draft', 'submitted'] },
+          revision: { type: 'string' },
+          baseUpdatedAt: {
+            type: 'string',
+            description:
+              'The `updatedAt` that the client last saw. When the row is newer, the API returns 409 and changes nothing.',
+          },
+        },
+      },
     },
     responses: {
-      '200': { description: 'The entry is updated.', schema: ref('Success') },
+      '200': {
+        description: 'The entry is updated.',
+        schema: {
+          type: 'object',
+          properties: {
+            success: { type: 'boolean' },
+            updatedAt: ISO_DATE_TIME,
+          },
+        },
+      },
       '400': {
-        description: 'The entry is already submitted, so the text is locked.',
+        description:
+          'The body is locked (submitted, or the entry has a correction), or the revision is not allowed yet.',
         schema: ref('Error'),
+      },
+      '409': {
+        description:
+          'The row changed after `baseUpdatedAt`. `entry` is the current row. Nothing changed.',
+        schema: {
+          type: 'object',
+          properties: {
+            error: { type: 'string' },
+            code: { type: 'string', enum: ['journal_conflict'] },
+            entry: ref('JournalEntry'),
+          },
+        },
       },
     },
   },
@@ -1875,7 +1965,7 @@ const journalOps: Record<string, OperationDoc> = {
     notFound: true,
     summary: 'Correct a journal entry',
     description:
-      'Runs the language model over the entry, stores the corrected text, and sets the status to `submitted`.',
+      'Runs the language model over the entry. Stores the corrected text and a critique. Sets the status to `submitted`.',
     tag: 'Journal',
     sharedParams: LANG,
     pathParams: { id: 'Entry identifier.' },
@@ -1887,6 +1977,13 @@ const journalOps: Record<string, OperationDoc> = {
           properties: {
             correctedBody: NULLABLE_STRING,
             corrections: { type: 'array', items: ref('Correction') },
+            critique: {
+              type: ['object', 'null'],
+              properties: {
+                strengths: { type: 'array', items: { type: 'string' } },
+                weaknesses: { type: 'array', items: { type: 'string' } },
+              },
+            },
           },
         },
       },

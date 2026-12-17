@@ -93,6 +93,11 @@ const ALLOWLIST: { file: string; match: string; why: string; transient?: boolean
   // active language would leave every other language's entries marked as synced
   // to notes that no longer exist.
   {
+    file: 'routes/data.ts',
+    match: 'SELECT id, title, revision, critique FROM journal_entries',
+    why: 'restore keeps the #616 fields of the same-id rows; the upsert is keyed by (userId, id) in every language',
+  },
+  {
     file: 'routes/anki.ts',
     match: 'v.pushedToAnki = 1 AND v.ankiNoteId IS NOT NULL',
     why: 'addon inventory spans every language in the collection',
