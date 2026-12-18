@@ -1715,6 +1715,40 @@ const languageHelpOps: Record<string, OperationDoc> = {
       },
     },
   },
+  'GET /api/tts/options': {
+    summary: 'Read the speech model, the voice and the available choices',
+    description:
+      'Applies to a self-host with an OpenAI-compatible speech server in `TTS_URL`. `configurable` is `false` in each other case.',
+    tag: 'Language help',
+    responses: {
+      '200': {
+        description: 'The speech choices of the account.',
+        schema: {
+          type: 'object',
+          required: ['configurable'],
+          properties: {
+            configurable: { type: 'boolean' },
+            language: { type: 'string' },
+            model: { type: 'string' },
+            voice: { type: 'string' },
+            models: {
+              type: 'array',
+              items: {
+                type: 'object',
+                required: ['id', 'name', 'voices'],
+                properties: {
+                  id: { type: 'string' },
+                  name: { type: 'string' },
+                  voices: { type: 'array', items: { type: 'string' } },
+                },
+              },
+            },
+            voices: { type: 'array', items: { type: 'string' } },
+          },
+        },
+      },
+    },
+  },
   'POST /api/tts': {
     summary: 'Synthesize speech',
     description:

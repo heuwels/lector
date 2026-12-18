@@ -3,6 +3,9 @@ import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:tes
 import { db } from '../db';
 import { resetTtsCache } from '../lib/tts-cache';
 import {
+  applySpeechChoice,
+  loadSpeechCatalog,
+  resetSpeechCatalogCache,
   clampPlaybackRate,
   openAiTtsConfigFromEnv,
   openAiTtsVoiceFor,
@@ -74,8 +77,12 @@ beforeEach(() => {
   process.env.TTS_URL = 'http://tts.test:8880';
   process.env.TTS_CACHE = '0';
   resetTtsCache();
+  resetSpeechCatalogCache();
   db.prepare(
     "DELETE FROM usage_counters WHERE userId = 'local' AND metric = 'ttsCharsPerMonth'",
+  ).run();
+  db.prepare(
+    "DELETE FROM settings WHERE userId = 'local' AND key IN ('ttsModel', 'ttsVoices')",
   ).run();
 });
 
@@ -302,5 +309,112 @@ describe('POST /api/tts with TTS_URL', () => {
     const response = await speak({ text: 'Saluton', language: 'eo' });
     expect(response.status).toBe(200);
     expect(calls[0].body.voice).toBe('eo_voice');
+  });
+});
+
+describe('the model and the voice from Settings', () => {
+  const setSetting = (key: string, value: unknown) =>
+    db
+      .prepare(
+        "INSERT INTO settings (userId, key, value) VALUES ('local', ?, ?) ON CONFLICT(userId, key) DO UPDATE SET value = excluded.value",
+      )
+      .run(key, JSON.stringify(value));
+
+  /** A speech server that also answers the two catalog paths. */
+  function stubCatalogServer(): string[] {
+    const paths: string[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      const url = new URL(request.url);
+      paths.push(url.pathname + url.search);
+      if (url.pathname === '/v1/models') {
+        return Response.json({
+          data: [
+            { id: 'vendor/zeta', name: 'Zeta', supported_voices: ['z1', 'z2'] },
+            { id: 'vendor/alpha', supported_voices: [{ id: 'a1' }, { name: 'a2' }, 7] },
+            { name: 'no id' },
+          ],
+        });
+      }
+      if (url.pathname === '/v1/audio/voices') return Response.json({ voices: ['shared'] });
+      return new Response(MP3);
+    }) as unknown as typeof fetch;
+    return paths;
+  }
+
+  test('the choice of the account replaces the environment', async () => {
+    process.env.TTS_MODEL = 'env-model';
+    process.env.TTS_VOICE = 'env-voice';
+    setSetting('ttsModel', 'vendor/zeta');
+    setSetting('ttsVoices', { es: 'z2' });
+    const calls = stubSpeechServer();
+
+    await speak({ text: 'Hola', language: 'es' });
+    expect(calls[0].body.model).toBe('vendor/zeta');
+    expect(calls[0].body.voice).toBe('z2');
+
+    // A language with no voice in Settings keeps the voice of the environment.
+    await speak({ text: 'Bonjour', language: 'fr' });
+    expect(calls[1].body.voice).toBe('env-voice');
+  });
+
+  test('applySpeechChoice ignores an empty choice', () => {
+    const cfg = openAiTtsConfigFromEnv({ TTS_URL: 'http://h', TTS_MODEL: 'm', TTS_VOICE: 'v' })!;
+    const same = applySpeechChoice(cfg, { model: '', voices: { es: '' } });
+    expect(same.model).toBe('m');
+    expect(openAiTtsVoiceFor(same, 'es')).toBe('v');
+  });
+
+  test('GET /options gives the choice in use and the lists of the server', async () => {
+    process.env.TTS_MODEL = 'vendor/alpha';
+    setSetting('ttsVoices', { es: 'a2' });
+    const paths = stubCatalogServer();
+
+    const response = await app.request('/options?language=es');
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      configurable: true,
+      language: 'es',
+      model: 'vendor/alpha',
+      voice: 'a2',
+      models: [
+        { id: 'vendor/alpha', name: 'vendor/alpha', voices: ['a1', 'a2'] },
+        { id: 'vendor/zeta', name: 'Zeta', voices: ['z1', 'z2'] },
+      ],
+      voices: ['shared'],
+    });
+    expect(paths.sort()).toEqual(['/v1/audio/voices', '/v1/models?output_modalities=speech']);
+
+    // The lists stay in memory: a second read makes no request.
+    await app.request('/options?language=es');
+    expect(paths).toHaveLength(2);
+  });
+
+  test('a server with no lists still gives the choice in use', async () => {
+    globalThis.fetch = (async () =>
+      new Response('nope', { status: 404 })) as unknown as typeof fetch;
+    const cfg = openAiTtsConfigFromEnv({ TTS_URL: 'http://h' })!;
+    expect(await loadSpeechCatalog(cfg)).toEqual({ models: [], voices: [] });
+
+    const body = (await (await app.request('/options?language=es')).json()) as {
+      configurable: boolean;
+      model: string;
+    };
+    expect(body.configurable).toBe(true);
+    expect(body.model).toBe('tts-1');
+  });
+
+  test('not configurable with no TTS_URL, or for a language with no server voice', async () => {
+    stubCatalogServer();
+    expect(await (await app.request('/options?language=eo')).json()).toEqual({
+      configurable: false,
+    });
+    expect(await (await app.request('/options?language=hbo')).json()).toEqual({
+      configurable: false,
+    });
+    delete process.env.TTS_URL;
+    expect(await (await app.request('/options?language=es')).json()).toEqual({
+      configurable: false,
+    });
   });
 });

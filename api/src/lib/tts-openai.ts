@@ -193,3 +193,115 @@ export async function synthesizeWithOpenAiTts(
   }
   throw new Error(failure);
 }
+
+/** A speech model that the server offers, with its voices when the server lists them. */
+export interface SpeechModel {
+  id: string;
+  name: string;
+  voices: string[];
+}
+
+export interface SpeechCatalog {
+  models: SpeechModel[];
+  /** Voices that apply to each model, from `GET /v1/audio/voices`. */
+  voices: string[];
+}
+
+const CATALOG_TTL_MS = 10 * 60 * 1000;
+const CATALOG_TIMEOUT_MS = 10_000;
+const MAX_CATALOG_ITEMS = 500;
+const catalogCache = new Map<string, { at: number; catalog: SpeechCatalog }>();
+
+export function resetSpeechCatalogCache(): void {
+  catalogCache.clear();
+}
+
+function stringList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const names = value.map((item) => {
+    if (typeof item === 'string') return item;
+    if (item && typeof item === 'object') {
+      const record = item as Record<string, unknown>;
+      const name = record.id ?? record.voice_id ?? record.name;
+      return typeof name === 'string' ? name : '';
+    }
+    return '';
+  });
+  return [...new Set(names.filter(Boolean))].slice(0, MAX_CATALOG_ITEMS);
+}
+
+async function fetchJson(cfg: OpenAiTtsConfig, path: string): Promise<unknown> {
+  const response = await fetch(`${cfg.baseUrl}${path}`, {
+    headers: cfg.apiKey ? { Authorization: `Bearer ${cfg.apiKey}` } : {},
+    signal: AbortSignal.timeout(CATALOG_TIMEOUT_MS),
+  });
+  if (!response.ok) throw new Error(`${path} returned ${response.status}`);
+  return response.json();
+}
+
+/**
+ * The models and the voices that the speech server offers. Each part is
+ * optional: a server with no list gives an empty list, and the Settings page
+ * then shows a text field. The result stays in memory for ten minutes.
+ *
+ * `output_modalities=speech` is an OpenRouter filter. Other servers ignore it.
+ * OpenRouter gives `supported_voices` per model. Speaches and Kokoro-FastAPI
+ * give one list at `/v1/audio/voices`.
+ */
+export async function loadSpeechCatalog(
+  cfg: OpenAiTtsConfig,
+  nowMs: number = Date.now(),
+): Promise<SpeechCatalog> {
+  const cached = catalogCache.get(cfg.baseUrl);
+  if (cached && nowMs - cached.at < CATALOG_TTL_MS) return cached.catalog;
+
+  const [modelsBody, voicesBody] = await Promise.all([
+    fetchJson(cfg, '/v1/models?output_modalities=speech').catch(() => null),
+    fetchJson(cfg, '/v1/audio/voices').catch(() => null),
+  ]);
+
+  const rawModels =
+    modelsBody && typeof modelsBody === 'object'
+      ? (modelsBody as { data?: unknown }).data
+      : undefined;
+  const models: SpeechModel[] = [];
+  for (const item of Array.isArray(rawModels) ? rawModels.slice(0, MAX_CATALOG_ITEMS) : []) {
+    if (!item || typeof item !== 'object') continue;
+    const record = item as Record<string, unknown>;
+    if (typeof record.id !== 'string' || !record.id) continue;
+    models.push({
+      id: record.id,
+      name: typeof record.name === 'string' && record.name ? record.name : record.id,
+      voices: stringList(record.supported_voices),
+    });
+  }
+  models.sort((a, b) => a.name.localeCompare(b.name));
+
+  const voices =
+    voicesBody && typeof voicesBody === 'object' && !Array.isArray(voicesBody)
+      ? stringList(
+          (voicesBody as { voices?: unknown; data?: unknown }).voices ??
+            (voicesBody as { data?: unknown }).data,
+        )
+      : stringList(voicesBody);
+
+  const catalog = { models, voices };
+  // Do not keep an empty answer: the server can be down for a moment.
+  if (models.length > 0 || voices.length > 0) catalogCache.set(cfg.baseUrl, { at: nowMs, catalog });
+  return catalog;
+}
+
+/** The choice of one account: a model, and a voice per language. */
+export interface SpeechChoice {
+  model?: string;
+  voices?: Record<string, string>;
+}
+
+/** Apply the choice of an account on top of the config from the environment. */
+export function applySpeechChoice(cfg: OpenAiTtsConfig, choice: SpeechChoice): OpenAiTtsConfig {
+  const voices = new Map(cfg.voices);
+  for (const [code, voice] of Object.entries(choice.voices ?? {})) {
+    if (typeof voice === 'string' && voice) voices.set(code, voice);
+  }
+  return { ...cfg, model: choice.model || cfg.model, voices };
+}

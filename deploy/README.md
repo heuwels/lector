@@ -50,7 +50,7 @@ Lector can speak through your own OpenAI-compatible speech server. Any backend t
 
 When `TTS_URL` is set, the server replaces Google Cloud TTS for each language that has a Google voice. A language that uses eSpeak NG stays on eSpeak NG, unless `TTS_VOICE` has an entry for its code. Lector caches the audio. The request has no `speed` field, because some models reject it. The browser plays the audio at the speed from Settings. If the server fails, the app uses the browser voice.
 
-In Settings, select **Managed voice** to use the server.
+In Settings, select **Managed voice** to use the server. On a self-host, Settings also shows the speech model and the voice for the active study language. Lector reads the lists from `GET /v1/models` and `GET /v1/audio/voices`. If the server has no list, Settings shows a text field. A choice in Settings replaces `TTS_MODEL` and `TTS_VOICE` for that account. In cloud mode, only the variables apply.
 
 ## Cost controls
 

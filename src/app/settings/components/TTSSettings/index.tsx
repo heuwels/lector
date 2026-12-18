@@ -5,6 +5,7 @@ import { getEntitlements } from '@/lib/data-layer';
 import { useActiveLanguage } from '@/utils/hooks';
 import { ChangeEvent, useCallback, useEffect, useState } from 'react';
 import { SETTINGS_KEYS } from '../../constants';
+import SpeechServerSettings from './SpeechServerSettings';
 
 export default function TTSSettings() {
   const [ttsSpeed, setTTSSpeed] = useState(1);
@@ -152,6 +153,12 @@ export default function TTSSettings() {
             </p>
           )}
         </div>
+      )}
+
+      {/* Always shown for a server language, also when the voice test fails:
+          a wrong model or voice is what the learner must be able to correct. */}
+      {!espeakOnly && (
+        <SpeechServerSettings language={activeLang.code} languageName={activeLang.name} />
       )}
 
       <div>
