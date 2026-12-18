@@ -1,3 +1,5 @@
+import type { ClozeMasteryLevel } from '@/types';
+
 export interface ClozeFeedbackProps {
   isCorrect: boolean;
   correctWord: string;
@@ -5,7 +7,7 @@ export interface ClozeFeedbackProps {
   translation: string;
   sentence: string;
   points: number;
-  newMastery: number;
+  newMastery: ClozeMasteryLevel;
   previousMastery: number;
   onNext: () => void;
   onAddToAnki: () => void;
