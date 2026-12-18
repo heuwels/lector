@@ -432,9 +432,12 @@ describe('migrateAcceptedCacheUserKey', () => {
         .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND name LIKE 'idx_cached_%'")
         .all() as { name: string }[]
     ).map((row) => row.name);
-    expect(indexes).toContain('idx_cached_entries_user_language');
-    expect(indexes).toContain('idx_cached_senses_user_word');
-    expect(indexes).toContain('idx_cached_related_user_word');
+    // The gloss key rebuild (#584) drops the tables of the user key and their indexes.
+    expect(indexes.sort()).toEqual([
+      'idx_cached_entries_user_gloss',
+      'idx_cached_related_user_gloss',
+      'idx_cached_senses_user_gloss',
+    ]);
     migratedDb.close();
   });
 
@@ -660,5 +663,172 @@ describe('migrateAcceptedCacheGlossKey', () => {
     expect(
       cacheDb.prepare('SELECT * FROM cached_entries ORDER BY userId, word, glossLanguage').all(),
     ).toEqual(before);
+  });
+
+  // The first attempt at #584 passed a test with one start. On the second start, the older
+  // compound-key migration did not know the new key, built the tables again with the key
+  // (word, language), and removed userId. This test starts the real server code two times,
+  // with the same word in the cache of two users.
+  test('two starts of the server keep the rows of two users with the same word', () => {
+    const dataDir = path.join(process.env.DATA_DIR!, 'gloss-key-two-starts');
+    const dbFile = path.join(dataDir, 'lector.db');
+    fs.rmSync(dataDir, { recursive: true, force: true });
+    fs.mkdirSync(dataDir, { recursive: true });
+
+    const seed = new Database(dbFile);
+    seed.exec(`
+      CREATE TABLE cached_entries (
+        userId TEXT NOT NULL DEFAULT 'local',
+        word TEXT NOT NULL,
+        language TEXT NOT NULL DEFAULT 'af',
+        ipa TEXT,
+        etymology TEXT,
+        sourceSentence TEXT,
+        createdAt TEXT NOT NULL,
+        updatedAt TEXT NOT NULL,
+        PRIMARY KEY (userId, word, language)
+      );
+      CREATE TABLE cached_senses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId TEXT NOT NULL DEFAULT 'local',
+        word TEXT NOT NULL,
+        language TEXT NOT NULL DEFAULT 'af',
+        pos TEXT,
+        gloss TEXT NOT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        FOREIGN KEY (userId, word, language)
+          REFERENCES cached_entries(userId, word, language) ON DELETE CASCADE
+      );
+      CREATE TABLE cached_related_forms (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId TEXT NOT NULL DEFAULT 'local',
+        word TEXT NOT NULL,
+        language TEXT NOT NULL DEFAULT 'af',
+        related_word TEXT NOT NULL,
+        relation TEXT NOT NULL,
+        FOREIGN KEY (userId, word, language)
+          REFERENCES cached_entries(userId, word, language) ON DELETE CASCADE
+      );
+      CREATE INDEX idx_cached_entries_user_language ON cached_entries(userId, language);
+      CREATE INDEX idx_cached_senses_user_word ON cached_senses(userId, word, language);
+      CREATE INDEX idx_cached_related_user_word ON cached_related_forms(userId, word, language);
+      INSERT INTO cached_entries
+        (userId, word, language, ipa, etymology, sourceSentence, createdAt, updatedAt)
+        VALUES
+          ('alice', 'hund', 'de', '/hʊnt/', 'Old High German', 'Alice sentence', '${TS}', '${TS}'),
+          ('bob', 'hund', 'de', NULL, NULL, 'Bob sentence', '${TS}', '${TS}'),
+          ('bob', 'hund', 'nl', NULL, NULL, NULL, '${TS}', '${TS}');
+      INSERT INTO cached_senses (id, userId, word, language, pos, gloss, sort_order)
+        VALUES
+          (1, 'alice', 'hund', 'de', 'noun', 'dog of Alice', 0),
+          (2, 'alice', 'hund', 'de', 'noun', 'hound', 1),
+          (3, 'bob', 'hund', 'de', 'noun', 'dog of Bob', 0),
+          (4, 'bob', 'hund', 'nl', NULL, 'Dutch row of Bob', 0);
+      INSERT INTO cached_related_forms (id, userId, word, language, related_word, relation)
+        VALUES
+          (1, 'alice', 'hund', 'de', 'Hunde', 'plural'),
+          (2, 'bob', 'hund', 'de', 'Hündin', 'feminine');
+    `);
+    seed.close();
+
+    const start = () => {
+      const result = Bun.spawnSync({
+        cmd: [
+          process.execPath,
+          '-e',
+          "import { getDatabaseInstance } from './src/db.ts'; getDatabaseInstance().close();",
+        ],
+        cwd: path.resolve(import.meta.dir, '..'),
+        env: { ...process.env, DATA_DIR: dataDir },
+        stdout: 'pipe',
+        stderr: 'pipe',
+      });
+      expect(result.exitCode, new TextDecoder().decode(result.stderr)).toBe(0);
+    };
+    const snapshot = () => {
+      const opened = new Database(dbFile);
+      const state = {
+        pk: pkOf(opened, 'cached_entries'),
+        entries: opened
+          .prepare(
+            `SELECT userId, word, language, glossLanguage, ipa, etymology, sourceSentence
+             FROM cached_entries ORDER BY userId, language, glossLanguage`,
+          )
+          .all(),
+        senses: opened
+          .prepare(
+            'SELECT id, userId, word, language, glossLanguage, pos, gloss, sort_order FROM cached_senses ORDER BY id',
+          )
+          .all(),
+        related: opened
+          .prepare(
+            'SELECT id, userId, word, language, glossLanguage, related_word, relation FROM cached_related_forms ORDER BY id',
+          )
+          .all(),
+      };
+      opened.close();
+      return state;
+    };
+
+    start();
+    const first = snapshot();
+    expect(first.pk).toEqual(['userId', 'word', 'language', 'glossLanguage']);
+    expect(first.entries).toEqual([
+      {
+        userId: 'alice',
+        word: 'hund',
+        language: 'de',
+        glossLanguage: 'en',
+        ipa: '/hʊnt/',
+        etymology: 'Old High German',
+        sourceSentence: 'Alice sentence',
+      },
+      {
+        userId: 'bob',
+        word: 'hund',
+        language: 'de',
+        glossLanguage: 'en',
+        ipa: null,
+        etymology: null,
+        sourceSentence: 'Bob sentence',
+      },
+      {
+        userId: 'bob',
+        word: 'hund',
+        language: 'nl',
+        glossLanguage: 'en',
+        ipa: null,
+        etymology: null,
+        sourceSentence: null,
+      },
+    ]);
+    expect(first.senses).toHaveLength(4);
+    expect(first.related).toHaveLength(2);
+    for (const row of [...first.senses, ...first.related]) {
+      expect(row).toMatchObject({ glossLanguage: 'en' });
+    }
+    expect(first.senses.map((row) => (row as { gloss: string }).gloss)).toEqual([
+      'dog of Alice',
+      'hound',
+      'dog of Bob',
+      'Dutch row of Bob',
+    ]);
+
+    // Between the starts, Alice accepts a Spanish meaning for the same word.
+    const between = new Database(dbFile);
+    between.exec(`
+      INSERT INTO cached_entries (userId, word, language, glossLanguage, createdAt, updatedAt)
+        VALUES ('alice', 'hund', 'de', 'es', '${TS}', '${TS}');
+      INSERT INTO cached_senses (userId, word, language, glossLanguage, pos, gloss, sort_order)
+        VALUES ('alice', 'hund', 'de', 'es', 'noun', 'perro', 0);
+    `);
+    between.close();
+    const beforeSecond = snapshot();
+    expect(beforeSecond.entries).toHaveLength(4);
+
+    start();
+    expect(snapshot()).toEqual(beforeSecond);
+    start();
+    expect(snapshot()).toEqual(beforeSecond);
   });
 });

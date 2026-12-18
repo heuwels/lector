@@ -1542,7 +1542,7 @@ const dictionaryOps: Record<string, OperationDoc> = {
   'POST /api/dictionary/cache': {
     summary: 'Accept a translation into the dictionary',
     description:
-      'Stores a machine translation the user accepted. Later lookups of the word answer from the cache, at no cost. When the study language has a gloss language other than English, the API stores nothing and answers `cached: false`.',
+      'Stores a machine translation the user accepted. Later lookups of the word answer from the cache, at no cost. The API stores the entry under the gloss language of the study language, so each gloss language has its own entry for a word.',
     tag: 'Dictionary',
     requestBody: {
       required: true,

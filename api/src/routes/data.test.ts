@@ -586,6 +586,42 @@ describe('restore is transactional (#237)', () => {
     ]);
   });
 
+  test('a restore keeps one entry for each gloss language of a word (#584)', async () => {
+    const entry = (glossLanguage: string | undefined, gloss: string) => ({
+      word: 'zzpair',
+      language: 'af',
+      ...(glossLanguage === undefined ? {} : { glossLanguage }),
+      senses: [{ partOfSpeech: 'noun', gloss }],
+    });
+
+    // An entry from a backup before #584 has no gloss language. Its meanings are English.
+    const response = await importData({
+      acceptedDictionaryEntries: [entry(undefined, 'dog'), entry('es', 'perro')],
+    });
+    expect(response.status).toBe(200);
+    expect(
+      db
+        .prepare(
+          `SELECT e.glossLanguage, s.gloss FROM cached_entries e
+           JOIN cached_senses s ON s.userId = e.userId AND s.word = e.word
+             AND s.language = e.language AND s.glossLanguage = e.glossLanguage
+           WHERE e.userId = 'local' AND e.word = 'zzpair' ORDER BY e.glossLanguage`,
+        )
+        .all(),
+    ).toEqual([
+      { glossLanguage: 'en', gloss: 'dog' },
+      { glossLanguage: 'es', gloss: 'perro' },
+    ]);
+
+    const exported = (await (await app.request('/')).json()) as {
+      acceptedDictionaryEntries: unknown[];
+    };
+    expect(exported.acceptedDictionaryEntries).toEqual([entry('en', 'dog'), entry('es', 'perro')]);
+
+    const unknown = await importData({ acceptedDictionaryEntries: [entry('zz', 'x')] });
+    expect(unknown.status).toBe(400);
+  });
+
   test('invalid accepted dictionary content rejects before any restore write', async () => {
     const response = await importData({
       collections: [{ id: 'must-not-land', title: 'Nope', createdAt: TS, lastReadAt: TS }],

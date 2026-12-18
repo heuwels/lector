@@ -1443,16 +1443,11 @@ function migrateAddLanguageColumn(database: Database) {
 // parent via the join below. Foreign keys are off app-wide, so the rebuild is
 // safe (and the FK declarations are documentation + future-proofing).
 function migrateCachedEntriesCompoundKey(database: Database) {
-  const cachedSql = database
-    .prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='cached_entries'")
-    .get() as { sql: string } | undefined;
-  if (
-    !cachedSql ||
-    /PRIMARY KEY\s*\(\s*word\s*,\s*language\s*\)/i.test(cachedSql.sql) ||
-    /PRIMARY KEY\s*\(\s*userId\s*,\s*word\s*,\s*language\s*\)/i.test(cachedSql.sql)
-  ) {
-    return;
-  }
+  // Only the first shape, with `word` alone as the key, needs this rebuild. Every later key
+  // has `language` in it. A check for exact later keys made this run again after #584, and
+  // the rebuild then removed `userId` and `glossLanguage`.
+  const primaryKey = cachedEntriesPrimaryKey(database);
+  if (primaryKey.length === 0 || primaryKey.includes('language')) return;
 
   database.transaction(() => {
     database.exec(`
@@ -1523,22 +1518,26 @@ function ensureAcceptedCacheUserIndexes(database: Database) {
   `);
 }
 
-export function migrateAcceptedCacheUserKey(database: Database) {
+/** The primary key columns of `cached_entries`, in key order. Empty when the table is absent. */
+function cachedEntriesPrimaryKey(database: Database): string[] {
   const columns = database.prepare('PRAGMA table_info(cached_entries)').all() as Array<{
     name: string;
     pk: number;
   }>;
-  if (columns.length === 0) return;
-
-  const primaryKey = columns
+  return columns
     .filter((column) => column.pk > 0)
     .sort((a, b) => a.pk - b.pk)
     .map((column) => column.name);
-  if (
-    primaryKey.join(',') === 'userId,word,language' ||
-    primaryKey.join(',') === 'userId,word,language,glossLanguage'
-  ) {
-    ensureAcceptedCacheUserIndexes(database);
+}
+
+export function migrateAcceptedCacheUserKey(database: Database) {
+  const primaryKey = cachedEntriesPrimaryKey(database);
+  if (primaryKey.length === 0) return;
+
+  // A key that has `userId` is this shape or a later one. A later migration owns the
+  // indexes of a later shape.
+  if (primaryKey.includes('userId')) {
+    if (primaryKey.join(',') === 'userId,word,language') ensureAcceptedCacheUserIndexes(database);
     return;
   }
 
@@ -1601,32 +1600,28 @@ export function migrateAcceptedCacheUserKey(database: Database) {
   ensureAcceptedCacheUserIndexes(database);
 }
 
+// The rebuild below drops the old tables, and SQLite drops their indexes with them.
+// The new names keep these indexes apart from the ones of the three-column key.
 function ensureAcceptedCacheGlossIndexes(database: Database) {
   database.exec(`
-    DROP INDEX IF EXISTS idx_cached_entries_user_language;
-    DROP INDEX IF EXISTS idx_cached_senses_user_word;
-    DROP INDEX IF EXISTS idx_cached_related_user_word;
-    CREATE INDEX IF NOT EXISTS idx_cached_entries_user_language
+    CREATE INDEX IF NOT EXISTS idx_cached_entries_user_gloss
       ON cached_entries(userId, language, glossLanguage);
-    CREATE INDEX IF NOT EXISTS idx_cached_senses_user_word
+    CREATE INDEX IF NOT EXISTS idx_cached_senses_user_gloss
       ON cached_senses(userId, word, language, glossLanguage);
-    CREATE INDEX IF NOT EXISTS idx_cached_related_user_word
+    CREATE INDEX IF NOT EXISTS idx_cached_related_user_gloss
       ON cached_related_forms(userId, word, language, glossLanguage);
   `);
 }
 
+/**
+ * Adds the gloss language to the key of the accepted-translation cache (#584).
+ * Every row from before this migration holds English meanings, so it gets `en`.
+ * Runs after `migrateAcceptedCacheUserKey`, and a second run changes nothing.
+ */
 export function migrateAcceptedCacheGlossKey(database: Database) {
-  const columns = database.prepare('PRAGMA table_info(cached_entries)').all() as Array<{
-    name: string;
-    pk: number;
-  }>;
-  if (columns.length === 0) return;
-
-  const primaryKey = columns
-    .filter((column) => column.pk > 0)
-    .sort((a, b) => a.pk - b.pk)
-    .map((column) => column.name);
-  if (primaryKey.join(',') === 'userId,word,language,glossLanguage') {
+  const primaryKey = cachedEntriesPrimaryKey(database);
+  if (primaryKey.length === 0) return;
+  if (primaryKey.includes('glossLanguage')) {
     ensureAcceptedCacheGlossIndexes(database);
     return;
   }
