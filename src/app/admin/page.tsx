@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import PageHeader from '@/components/PageHeader';
+import { useFormatter, useTranslations } from '@/i18n';
 import { useLectorMode } from '@/lib/use-env';
 import {
   getAdminSummary,
@@ -26,10 +27,26 @@ import {
   type AdminAuditEntry,
 } from '@/lib/admin-client';
 
-function formatBytes(n: number): string {
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+// The plan that the comp prompt offers first. It is an input value, not interface text.
+const DEFAULT_COMP_PLAN = 'plus';
+// The glyph of the "More actions" button. Its accessible name is in the catalogue.
+const MORE_ACTIONS_GLYPH = '⋯';
+
+type AdminTranslator = ReturnType<typeof useTranslations<'admin'>>;
+
+/** An action in the "More actions" menu that only sends a request and loads the data again. */
+type MenuAction =
+  | 'resyncPaddle'
+  | 'resetMfa'
+  | 'passwordReset'
+  | 'resendVerification'
+  | 'forceVerify'
+  | 'revokeSessions';
+
+function formatBytes(n: number, t: AdminTranslator): string {
+  if (n < 1024) return t('units.bytes', { value: String(n) });
+  if (n < 1024 * 1024) return t('units.kilobytes', { value: (n / 1024).toFixed(1) });
+  return t('units.megabytes', { value: (n / (1024 * 1024)).toFixed(1) });
 }
 
 function formatDate(iso: string | null): string {
@@ -50,21 +67,22 @@ function formatDateTime(iso: string): string {
   });
 }
 
-function planBadge(row: AdminUserRow): { label: string; className: string } {
-  if (row.suspended) return { label: 'suspended', className: 'bg-destructive/15 text-destructive' };
+function planBadge(row: AdminUserRow, t: AdminTranslator): { label: string; className: string } {
+  if (row.suspended)
+    return { label: t('plan.suspended'), className: 'bg-destructive/15 text-destructive' };
   if (row.entitled)
     return {
-      label: row.plan === 'plus' ? 'Plus' : 'Cloud',
+      label: row.plan === 'plus' ? t('plan.plus') : t('plan.cloud'),
       className: 'bg-primary/15 text-primary',
     };
   // Comped without a paid subscription: that tier on the house.
   if (row.compedPlan)
     return {
-      label: `comped · ${row.compedPlan === 'plus' ? 'Plus' : 'Cloud'}`,
+      label: t('plan.comped', { plan: row.compedPlan }),
       className: 'bg-primary/15 text-primary',
     };
   if (row.plan === 'free') {
-    return { label: 'Free', className: 'bg-muted text-muted-foreground' };
+    return { label: t('plan.free'), className: 'bg-muted text-muted-foreground' };
   }
   return { label: row.status, className: 'bg-muted text-muted-foreground' };
 }
@@ -91,6 +109,8 @@ function StatCard({
 
 export default function AdminPage() {
   const mode = useLectorMode();
+  const t = useTranslations('admin');
+  const format = useFormatter();
   const [state, setState] = useState<'loading' | 'ready' | 'forbidden' | 'error'>('loading');
   const [summary, setSummary] = useState<AdminSummary | null>(null);
   const [users, setUsers] = useState<AdminUserRow[]>([]);
@@ -127,20 +147,20 @@ export default function AdminPage() {
 
   const onSuspend = useCallback(
     async (row: AdminUserRow) => {
-      const reason = window.prompt(`Suspend ${row.email}? Optional reason:`, '');
+      const reason = window.prompt(t('actions.suspendPrompt', { email: row.email }), '');
       if (reason === null) return; // cancelled
       setBusyId(row.id);
       try {
         await suspendUser(row.id, reason);
-        toast.success(`Suspended ${row.email}`);
+        toast.success(t('actions.suspended', { email: row.email }));
         await load();
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : 'Suspend failed');
+        toast.error(err instanceof Error ? err.message : t('actions.suspendFailed'));
       } finally {
         setBusyId(null);
       }
     },
-    [load],
+    [load, t],
   );
 
   const onRestore = useCallback(
@@ -148,28 +168,31 @@ export default function AdminPage() {
       setBusyId(row.id);
       try {
         await restoreUser(row.id);
-        toast.success(`Restored ${row.email}`);
+        toast.success(t('actions.restored', { email: row.email }));
         await load();
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : 'Restore failed');
+        toast.error(err instanceof Error ? err.message : t('actions.restoreFailed'));
       } finally {
         setBusyId(null);
       }
     },
-    [load],
+    [load, t],
   );
 
-  const onExport = useCallback(async (row: AdminUserRow) => {
-    setBusyId(row.id);
-    try {
-      await exportUser(row.id, row.email);
-      toast.success(`Exported ${row.email}`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Export failed');
-    } finally {
-      setBusyId(null);
-    }
-  }, []);
+  const onExport = useCallback(
+    async (row: AdminUserRow) => {
+      setBusyId(row.id);
+      try {
+        await exportUser(row.id, row.email);
+        toast.success(t('actions.exported', { email: row.email }));
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : t('actions.exportFailed'));
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [t],
+  );
 
   const onToggleComp = useCallback(
     async (row: AdminUserRow) => {
@@ -177,10 +200,10 @@ export default function AdminPage() {
         setBusyId(row.id);
         try {
           await uncompUser(row.id);
-          toast.success(`Revoked comp for ${row.email}`);
+          toast.success(t('actions.compRevoked', { email: row.email }));
           await load();
         } catch (err) {
-          toast.error(err instanceof Error ? err.message : 'Comp change failed');
+          toast.error(err instanceof Error ? err.message : t('actions.compFailed'));
         } finally {
           setBusyId(null);
         }
@@ -188,58 +211,58 @@ export default function AdminPage() {
       }
       // Not comped → pick a tier. cloud (base) or plus (premium allowances).
       const answer = window
-        .prompt(`Comp ${row.email} a membership — type "cloud" or "plus":`, 'plus')
+        .prompt(t('actions.compPrompt', { email: row.email }), DEFAULT_COMP_PLAN)
         ?.trim()
         .toLowerCase();
       if (!answer) return;
       if (answer !== 'cloud' && answer !== 'plus') {
-        toast.error('Enter "cloud" or "plus".');
+        toast.error(t('actions.compInvalid'));
         return;
       }
       setBusyId(row.id);
       try {
         await compUser(row.id, answer, 'tester');
-        toast.success(`Comped ${row.email} → ${answer === 'plus' ? 'Plus' : 'Cloud'}`);
+        toast.success(t('actions.comped', { email: row.email, plan: answer }));
         await load();
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : 'Comp change failed');
+        toast.error(err instanceof Error ? err.message : t('actions.compFailed'));
       } finally {
         setBusyId(null);
       }
     },
-    [load],
+    [load, t],
   );
 
   // Begin a read-only "view as" session (#320), then hard-navigate to the app
   // home. The full reload is deliberate: the client's tenant-keyed caches
   // (data-layer, language-cache) assume account switches are hard navigations,
   // so a soft push would leave the operator's cached data over the target's.
-  const onImpersonate = useCallback(async (row: AdminUserRow) => {
-    setMenuId(null);
-    if (
-      !window.confirm(
-        `View Lector as ${row.email}? This is a read-only support session (30 min); every start and stop is audit-logged.`,
-      )
-    ) {
-      return;
-    }
-    setBusyId(row.id);
-    try {
-      await startImpersonation(row.id);
-      window.location.assign('/');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Impersonate failed');
-      setBusyId(null);
-    }
-  }, []);
+  const onImpersonate = useCallback(
+    async (row: AdminUserRow) => {
+      setMenuId(null);
+      if (!window.confirm(t('actions.impersonateConfirm', { email: row.email }))) {
+        return;
+      }
+      setBusyId(row.id);
+      try {
+        await startImpersonation(row.id);
+        window.location.assign('/');
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : t('actions.impersonateFailed'));
+        setBusyId(null);
+      }
+    },
+    [t],
+  );
 
   // Auth/support actions that just POST and reload. `confirm` gates the
   // destructive ones behind a browser confirm; the menu closes either way.
+  // `action` names the pair of toast messages in `admin.actions`.
   const runAction = useCallback(
     async (
       row: AdminUserRow,
       fn: (id: string) => Promise<void>,
-      label: string,
+      action: MenuAction,
       confirmMsg?: string,
     ) => {
       setMenuId(null);
@@ -247,15 +270,15 @@ export default function AdminPage() {
       setBusyId(row.id);
       try {
         await fn(row.id);
-        toast.success(`${label} — ${row.email}`);
+        toast.success(t(`actions.${action}.done`, { email: row.email }));
         await load();
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : `${label} failed`);
+        toast.error(err instanceof Error ? err.message : t(`actions.${action}.failed`));
       } finally {
         setBusyId(null);
       }
     },
-    [load],
+    [load, t],
   );
 
   const filtered = users.filter((u) => {
@@ -276,8 +299,8 @@ export default function AdminPage() {
   if (state === 'loading') {
     return (
       <main className="mx-auto max-w-7xl px-6 py-8">
-        <PageHeader title="Admin" />
-        <p className="text-sm text-muted-foreground">Loading…</p>
+        <PageHeader title={t('page.title')} />
+        <p className="text-sm text-muted-foreground">{t('page.loading')}</p>
       </main>
     );
   }
@@ -285,10 +308,10 @@ export default function AdminPage() {
   if (state === 'forbidden') {
     return (
       <main className="mx-auto max-w-7xl px-6 py-8">
-        <PageHeader title="Admin" />
-        <p className="mb-4 text-muted-foreground">You don’t have access to this area.</p>
+        <PageHeader title={t('page.title')} />
+        <p className="mb-4 text-muted-foreground">{t('page.forbidden')}</p>
         <Link href="/" className="text-primary hover:underline">
-          Return home
+          {t('page.returnHome')}
         </Link>
       </main>
     );
@@ -297,10 +320,10 @@ export default function AdminPage() {
   if (state === 'error') {
     return (
       <main className="mx-auto max-w-7xl px-6 py-8">
-        <PageHeader title="Admin" />
-        <p className="mb-4 text-destructive">Failed to load the admin dashboard.</p>
+        <PageHeader title={t('page.title')} />
+        <p className="mb-4 text-destructive">{t('page.loadFailed')}</p>
         <button onClick={load} className="text-primary hover:underline">
-          Retry
+          {t('page.retry')}
         </button>
       </main>
     );
@@ -308,58 +331,67 @@ export default function AdminPage() {
 
   return (
     <main className="mx-auto max-w-7xl px-6 py-8">
-      <PageHeader title="Admin">
+      <PageHeader title={t('page.title')}>
         <span className="text-sm text-muted-foreground">
-          {summary ? `${summary.period} · today ${summary.dayPeriod}` : ''}
+          {summary
+            ? t('page.period', { period: summary.period, dayPeriod: summary.dayPeriod })
+            : ''}
         </span>
       </PageHeader>
 
       {summary && (
         <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
           <StatCard
-            label="Accounts"
+            label={t('stats.accounts')}
             value={summary.users}
-            hint={`${summary.verified} verified · ${summary.suspended} suspended`}
+            hint={t('stats.accountsHint', {
+              verified: summary.verified,
+              suspended: summary.suspended,
+            })}
           />
           <StatCard
-            label="Subscribers"
+            label={t('stats.subscribers')}
             value={summary.subscribers}
             hint={Object.entries(summary.byPlan)
-              .map(([p, n]) => `${n} ${p}`)
+              .map(([plan, count]) => t('stats.planCount', { count, plan }))
               .join(' · ')}
           />
-          <StatCard label="Free accounts" value={summary.freeAccounts} />
+          <StatCard label={t('stats.freeAccounts')} value={summary.freeAccounts} />
           <StatCard
-            label="Managed glosses (mo)"
+            label={t('stats.managedGlosses')}
             value={
-              summary.usageTracked ? summary.usageTotals.wordGlossesPerMonth.toLocaleString() : '—'
+              summary.usageTracked ? format.number(summary.usageTotals.wordGlossesPerMonth) : '—'
             }
             hint={
               summary.usageTracked
-                ? `${summary.freeUsageTotals.wordGlossesPerMonth.toLocaleString()} from Free`
-                : 'metering not deployed'
+                ? t('stats.fromFree', { count: summary.freeUsageTotals.wordGlossesPerMonth })
+                : t('stats.meteringMissing')
             }
           />
           <StatCard
-            label="Phrase / context (day)"
+            label={t('stats.phraseContext')}
             value={
               summary.usageTracked
-                ? `${summary.usageTotals.phraseTranslationsPerDay.toLocaleString()} / ${summary.usageTotals.contextTranslationsPerDay.toLocaleString()}`
+                ? `${format.number(summary.usageTotals.phraseTranslationsPerDay)} / ${format.number(summary.usageTotals.contextTranslationsPerDay)}`
                 : '—'
             }
             hint={
               summary.usageTracked
-                ? `${summary.freeUsageTotals.phraseTranslationsPerDay.toLocaleString()} / ${summary.freeUsageTotals.contextTranslationsPerDay.toLocaleString()} from Free · ${summary.dayPeriod}`
+                ? t('stats.phraseContextFromFree', {
+                    phrases: summary.freeUsageTotals.phraseTranslationsPerDay,
+                    contexts: summary.freeUsageTotals.contextTranslationsPerDay,
+                    dayPeriod: summary.dayPeriod,
+                  })
                 : summary.dayPeriod
             }
           />
           <StatCard
-            label="Rich AI (mo)"
-            value={summary.usageTracked ? summary.usageTotals.llmRequests.toLocaleString() : '—'}
+            label={t('stats.richAi')}
+            value={summary.usageTracked ? format.number(summary.usageTotals.llmRequests) : '—'}
           />
           <StatCard
-            label="TTS chars (mo)"
-            value={summary.usageTracked ? summary.usageTotals.ttsChars.toLocaleString() : '—'}
+            label={t('stats.ttsChars')}
+            value={summary.usageTracked ? format.number(summary.usageTotals.ttsChars) : '—'}
           />
         </div>
       )}
@@ -367,19 +399,22 @@ export default function AdminPage() {
       {summary && summary.activeLast7Days !== undefined && summary.withLibrary !== undefined && (
         <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <StatCard
-            label="Active (7 days)"
+            label={t('stats.active7Days')}
             value={summary.activeLast7Days}
-            hint={`${summary.activeLast30Days ?? 0} in the last 30 days`}
+            hint={t('stats.active30Days', { count: summary.activeLast30Days ?? 0 })}
           />
           <StatCard
-            label="With library"
+            label={t('stats.withLibrary')}
             value={summary.withLibrary}
-            hint={`${summary.users - summary.withLibrary} with no lessons`}
+            hint={t('stats.withoutLessons', { count: summary.users - summary.withLibrary })}
           />
           <StatCard
-            label="Onboarding done"
+            label={t('stats.onboardingDone')}
             value={summary.onboarding?.completed ?? 0}
-            hint={`${summary.onboarding?.inProgress ?? 0} in progress · ${summary.onboarding?.skipped ?? 0} skipped`}
+            hint={t('stats.onboardingHint', {
+              inProgress: summary.onboarding?.inProgress ?? 0,
+              skipped: summary.onboarding?.skipped ?? 0,
+            })}
           />
         </div>
       )}
@@ -387,20 +422,20 @@ export default function AdminPage() {
       {summary && (summary.languages ?? []).length > 0 && (
         <section className="mb-8">
           <h2 className="mb-3 text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-            Languages
+            {t('languages.heading')}
           </h2>
           <div className="overflow-x-auto rounded-xl border border-border">
             <table className="w-full min-w-[720px] text-sm">
               <thead>
                 <tr className="border-b border-border bg-card text-left text-xs tracking-wide text-muted-foreground uppercase">
-                  <th className="px-4 py-3 font-medium">Language</th>
-                  <th className="px-4 py-3 font-medium">Target</th>
-                  <th className="px-4 py-3 font-medium">Opted in</th>
-                  <th className="px-4 py-3 font-medium">With content</th>
-                  <th className="px-4 py-3 font-medium">Lessons</th>
-                  <th className="px-4 py-3 font-medium">Vocab</th>
-                  <th className="px-4 py-3 font-medium">Known</th>
-                  <th className="px-4 py-3 font-medium">Words read</th>
+                  <th className="px-4 py-3 font-medium">{t('languages.language')}</th>
+                  <th className="px-4 py-3 font-medium">{t('languages.target')}</th>
+                  <th className="px-4 py-3 font-medium">{t('languages.optedIn')}</th>
+                  <th className="px-4 py-3 font-medium">{t('languages.withContent')}</th>
+                  <th className="px-4 py-3 font-medium">{t('languages.lessons')}</th>
+                  <th className="px-4 py-3 font-medium">{t('languages.vocab')}</th>
+                  <th className="px-4 py-3 font-medium">{t('languages.known')}</th>
+                  <th className="px-4 py-3 font-medium">{t('languages.wordsRead')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -417,16 +452,14 @@ export default function AdminPage() {
                     <td className="px-4 py-3 text-muted-foreground">{lang.optedIn}</td>
                     <td className="px-4 py-3 text-muted-foreground">{lang.contentUsers}</td>
                     <td className="px-4 py-3 text-muted-foreground">
-                      {lang.lessons.toLocaleString()}
+                      {format.number(lang.lessons)}
+                    </td>
+                    <td className="px-4 py-3 text-muted-foreground">{format.number(lang.vocab)}</td>
+                    <td className="px-4 py-3 text-muted-foreground">
+                      {format.number(lang.knownWords)}
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">
-                      {lang.vocab.toLocaleString()}
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {lang.knownWords.toLocaleString()}
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {lang.wordsRead.toLocaleString()}
+                      {format.number(lang.wordsRead)}
                     </td>
                   </tr>
                 ))}
@@ -441,11 +474,11 @@ export default function AdminPage() {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search email, name, plan, language…"
+          placeholder={t('users.searchPlaceholder')}
           className="w-72 max-w-full rounded-lg border border-input bg-background px-3 py-2 text-sm outline-none focus:border-ring focus:ring-1 focus:ring-ring"
         />
         <span className="text-xs text-muted-foreground">
-          {filtered.length} of {users.length}
+          {t('users.shown', { shown: filtered.length, total: users.length })}
         </span>
       </div>
 
@@ -453,26 +486,26 @@ export default function AdminPage() {
         <table className="w-full min-w-[980px] text-sm">
           <thead>
             <tr className="border-b border-border bg-card text-left text-xs tracking-wide text-muted-foreground uppercase">
-              <th className="px-4 py-3 font-medium">Account</th>
-              <th className="px-4 py-3 font-medium">Plan</th>
-              <th className="px-4 py-3 font-medium">Languages</th>
-              <th className="px-4 py-3 font-medium">Signed up</th>
-              <th className="px-4 py-3 font-medium">Last active</th>
-              <th className="px-4 py-3 font-medium">Library</th>
-              <th className="px-4 py-3 font-medium">Managed usage</th>
-              <th className="px-4 py-3 font-medium">Actions</th>
+              <th className="px-4 py-3 font-medium">{t('users.account')}</th>
+              <th className="px-4 py-3 font-medium">{t('users.plan')}</th>
+              <th className="px-4 py-3 font-medium">{t('users.languages')}</th>
+              <th className="px-4 py-3 font-medium">{t('users.signedUp')}</th>
+              <th className="px-4 py-3 font-medium">{t('users.lastActive')}</th>
+              <th className="px-4 py-3 font-medium">{t('users.library')}</th>
+              <th className="px-4 py-3 font-medium">{t('users.managedUsage')}</th>
+              <th className="px-4 py-3 font-medium">{t('users.actions')}</th>
             </tr>
           </thead>
           <tbody>
             {filtered.map((u) => {
-              const badge = planBadge(u);
+              const badge = planBadge(u, t);
               const busy = busyId === u.id;
               return (
                 <tr key={u.id} className="border-b border-border last:border-0">
                   <td className="px-4 py-3">
                     <div className="font-medium text-foreground">{u.email}</div>
                     <div className="text-xs text-muted-foreground">
-                      {u.emailVerified ? u.name || u.id : 'unverified'}
+                      {u.emailVerified ? u.name || u.id : t('users.unverified')}
                     </div>
                     {u.suspended && u.suspendedReason && (
                       <div className="text-xs text-destructive">{u.suspendedReason}</div>
@@ -507,12 +540,15 @@ export default function AdminPage() {
                             </span>
                             {lang.target && (
                               <span className="rounded bg-muted px-1 text-[10px] tracking-wide text-muted-foreground uppercase">
-                                target
+                                {t('users.targetBadge')}
                               </span>
                             )}
                             {(lang.lessons > 0 || lang.vocab > 0) && (
                               <span className="text-xs text-muted-foreground">
-                                {lang.lessons} L · {lang.vocab} V
+                                {t('users.languageCounts', {
+                                  lessons: lang.lessons,
+                                  vocab: lang.vocab,
+                                })}
                               </span>
                             )}
                           </div>
@@ -527,20 +563,27 @@ export default function AdminPage() {
                     {formatDate(u.lastActiveAt)}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
-                    {u.library.lessons} lessons · {u.library.vocab} vocab
-                    <div className="text-xs">{formatBytes(u.library.storageBytes)}</div>
+                    {t('users.libraryCounts', {
+                      lessons: u.library.lessons,
+                      vocab: u.library.vocab,
+                    })}
+                    <div className="text-xs">{formatBytes(u.library.storageBytes, t)}</div>
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap text-muted-foreground">
                     {u.usage.tracked ? (
                       <>
                         <div>
-                          {u.usage.wordGlossesPerMonth.toLocaleString()} gloss/mo ·{' '}
-                          {u.usage.phraseTranslationsPerDay.toLocaleString()} phrase/day ·{' '}
-                          {u.usage.contextTranslationsPerDay.toLocaleString()} context/day
+                          {t('users.usageTranslations', {
+                            glosses: u.usage.wordGlossesPerMonth,
+                            phrases: u.usage.phraseTranslationsPerDay,
+                            contexts: u.usage.contextTranslationsPerDay,
+                          })}
                         </div>
                         <div className="text-xs">
-                          {u.usage.llmRequests.toLocaleString()} rich AI/mo ·{' '}
-                          {u.usage.ttsChars.toLocaleString()} TTS chars/mo
+                          {t('users.usageAi', {
+                            requests: u.usage.llmRequests,
+                            chars: u.usage.ttsChars,
+                          })}
                         </div>
                       </>
                     ) : (
@@ -554,7 +597,7 @@ export default function AdminPage() {
                         disabled={busy}
                         className="rounded-md border border-border px-2 py-1 text-xs font-medium text-foreground hover:bg-accent disabled:opacity-50"
                       >
-                        Export
+                        {t('users.export')}
                       </button>
                       <button
                         onClick={() => onToggleComp(u)}
@@ -564,9 +607,9 @@ export default function AdminPage() {
                             ? 'border-border text-muted-foreground hover:bg-accent'
                             : 'border-primary/40 text-primary hover:bg-primary/10'
                         }`}
-                        title="Comp a Cloud/Plus membership (bypasses billing)"
+                        title={t('users.compTitle')}
                       >
-                        {u.compedPlan ? 'Un-comp' : 'Comp'}
+                        {u.compedPlan ? t('users.uncomp') : t('users.comp')}
                       </button>
                       {u.suspended ? (
                         <button
@@ -574,7 +617,7 @@ export default function AdminPage() {
                           disabled={busy}
                           className="rounded-md border border-primary/40 px-2 py-1 text-xs font-medium text-primary hover:bg-primary/10 disabled:opacity-50"
                         >
-                          Restore
+                          {t('users.restore')}
                         </button>
                       ) : (
                         <button
@@ -582,30 +625,26 @@ export default function AdminPage() {
                           disabled={busy}
                           className="rounded-md border border-destructive/40 px-2 py-1 text-xs font-medium text-destructive hover:bg-destructive/10 disabled:opacity-50"
                         >
-                          Suspend
+                          {t('users.suspend')}
                         </button>
                       )}
                       <div className="relative">
                         <button
                           onClick={() => setMenuId(menuId === u.id ? null : u.id)}
                           disabled={busy}
-                          aria-label="More actions"
+                          aria-label={t('users.moreActions')}
                           className="rounded-md border border-border px-2 py-1 text-xs font-medium text-foreground hover:bg-accent disabled:opacity-50"
                         >
-                          ⋯
+                          {MORE_ACTIONS_GLYPH}
                         </button>
                         {menuId === u.id && (
                           <div className="absolute right-0 z-10 mt-1 w-52 overflow-hidden rounded-lg border border-border bg-card shadow-lg">
                             <MenuItem onClick={() => onImpersonate(u)}>
-                              View as user (read-only)
+                              {t('menu.impersonate')}
                             </MenuItem>
                             {summary?.billingResyncAvailable && (
-                              <MenuItem
-                                onClick={() =>
-                                  runAction(u, resyncPaddle, 'Billing resynced from Paddle')
-                                }
-                              >
-                                Resync from Paddle
+                              <MenuItem onClick={() => runAction(u, resyncPaddle, 'resyncPaddle')}>
+                                {t('menu.resyncPaddle')}
                               </MenuItem>
                             )}
                             <MenuItem
@@ -613,31 +652,29 @@ export default function AdminPage() {
                                 runAction(
                                   u,
                                   resetMfa,
-                                  'MFA reset',
-                                  `Reset 2FA for ${u.email}? They'll sign in without it and can re-enrol.`,
+                                  'resetMfa',
+                                  t('actions.resetMfaConfirm', { email: u.email }),
                                 )
                               }
                             >
-                              Reset MFA
+                              {t('menu.resetMfa')}
                             </MenuItem>
                             <MenuItem
-                              onClick={() => runAction(u, sendPasswordReset, 'Password reset sent')}
+                              onClick={() => runAction(u, sendPasswordReset, 'passwordReset')}
                             >
-                              Send password reset
+                              {t('menu.passwordReset')}
                             </MenuItem>
                             {!u.emailVerified && (
                               <>
                                 <MenuItem
                                   onClick={() =>
-                                    runAction(u, resendVerification, 'Verification sent')
+                                    runAction(u, resendVerification, 'resendVerification')
                                   }
                                 >
-                                  Resend verification
+                                  {t('menu.resendVerification')}
                                 </MenuItem>
-                                <MenuItem
-                                  onClick={() => runAction(u, forceVerify, 'Marked verified')}
-                                >
-                                  Mark verified
+                                <MenuItem onClick={() => runAction(u, forceVerify, 'forceVerify')}>
+                                  {t('menu.forceVerify')}
                                 </MenuItem>
                               </>
                             )}
@@ -647,12 +684,12 @@ export default function AdminPage() {
                                 runAction(
                                   u,
                                   revokeSessions,
-                                  'Sessions revoked',
-                                  `Sign ${u.email} out of all sessions?`,
+                                  'revokeSessions',
+                                  t('actions.revokeSessionsConfirm', { email: u.email }),
                                 )
                               }
                             >
-                              Revoke sessions
+                              {t('menu.revokeSessions')}
                             </MenuItem>
                           </div>
                         )}
@@ -668,16 +705,18 @@ export default function AdminPage() {
 
       <section className="mt-8">
         <h2 className="mb-3 text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-          Recent admin activity
+          {t('audit.heading')}
         </h2>
         {audit.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No admin actions yet.</p>
+          <p className="text-sm text-muted-foreground">{t('audit.empty')}</p>
         ) : (
           <ul className="divide-y divide-border rounded-xl border border-border">
             {audit.map((e) => (
               <li key={e.id} className="flex flex-wrap items-baseline gap-x-2 px-4 py-2 text-sm">
                 <span className="text-muted-foreground">{formatDateTime(e.createdAt)}</span>
-                <span className="font-medium text-foreground">{e.actorEmail ?? 'operator'}</span>
+                <span className="font-medium text-foreground">
+                  {e.actorEmail ?? t('audit.operator')}
+                </span>
                 <span className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                   {e.action}
                 </span>

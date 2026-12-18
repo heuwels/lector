@@ -1,1 +1,135 @@
-{}
+{
+  "page": {
+    "title": "Admin",
+    "loading": "Loading…",
+    "forbidden": "You don’t have access to this area.",
+    "returnHome": "Return home",
+    "loadFailed": "Failed to load the admin dashboard.",
+    "retry": "Retry",
+    "period": "{period} · today {dayPeriod}"
+  },
+  "units": {
+    "bytes": "{value} B",
+    "kilobytes": "{value} KB",
+    "megabytes": "{value} MB"
+  },
+  "plan": {
+    "suspended": "suspended",
+    "plus": "Plus",
+    "cloud": "Cloud",
+    "free": "Free",
+    "comped": "comped · {plan, select, plus {Plus} other {Cloud}}"
+  },
+  "stats": {
+    "accounts": "Accounts",
+    "accountsHint": "{verified} verified · {suspended} suspended",
+    "subscribers": "Subscribers",
+    "planCount": "{count} {plan}",
+    "freeAccounts": "Free accounts",
+    "managedGlosses": "Managed glosses (mo)",
+    "fromFree": "{count, number} from Free",
+    "meteringMissing": "metering not deployed",
+    "phraseContext": "Phrase / context (day)",
+    "phraseContextFromFree": "{phrases, number} / {contexts, number} from Free · {dayPeriod}",
+    "richAi": "Rich AI (mo)",
+    "ttsChars": "TTS chars (mo)",
+    "active7Days": "Active (7 days)",
+    "active30Days": "{count} in the last 30 days",
+    "withLibrary": "With library",
+    "withoutLessons": "{count} with no lessons",
+    "onboardingDone": "Onboarding done",
+    "onboardingHint": "{inProgress} in progress · {skipped} skipped"
+  },
+  "languages": {
+    "heading": "Languages",
+    "language": "Language",
+    "target": "Target",
+    "optedIn": "Opted in",
+    "withContent": "With content",
+    "lessons": "Lessons",
+    "vocab": "Vocab",
+    "known": "Known",
+    "wordsRead": "Words read"
+  },
+  "users": {
+    "searchPlaceholder": "Search email, name, plan, language…",
+    "shown": "{shown} of {total}",
+    "account": "Account",
+    "plan": "Plan",
+    "languages": "Languages",
+    "signedUp": "Signed up",
+    "lastActive": "Last active",
+    "library": "Library",
+    "managedUsage": "Managed usage",
+    "actions": "Actions",
+    "unverified": "unverified",
+    "targetBadge": "target",
+    "languageCounts": "{lessons} L · {vocab} V",
+    "libraryCounts": "{lessons} lessons · {vocab} vocab",
+    "usageTranslations": "{glosses, number} gloss/mo · {phrases, number} phrase/day · {contexts, number} context/day",
+    "usageAi": "{requests, number} rich AI/mo · {chars, number} TTS chars/mo",
+    "export": "Export",
+    "compTitle": "Comp a Cloud/Plus membership (bypasses billing)",
+    "comp": "Comp",
+    "uncomp": "Un-comp",
+    "restore": "Restore",
+    "suspend": "Suspend",
+    "moreActions": "More actions"
+  },
+  "menu": {
+    "impersonate": "View as user (read-only)",
+    "resyncPaddle": "Resync from Paddle",
+    "resetMfa": "Reset MFA",
+    "passwordReset": "Send password reset",
+    "resendVerification": "Resend verification",
+    "forceVerify": "Mark verified",
+    "revokeSessions": "Revoke sessions"
+  },
+  "actions": {
+    "suspendPrompt": "Suspend {email}? Optional reason:",
+    "suspended": "Suspended {email}",
+    "suspendFailed": "Suspend failed",
+    "restored": "Restored {email}",
+    "restoreFailed": "Restore failed",
+    "exported": "Exported {email}",
+    "exportFailed": "Export failed",
+    "compRevoked": "Revoked comp for {email}",
+    "compFailed": "Comp change failed",
+    "compPrompt": "Comp {email} a membership — type \"cloud\" or \"plus\":",
+    "compInvalid": "Enter \"cloud\" or \"plus\".",
+    "comped": "Comped {email} → {plan, select, plus {Plus} other {Cloud}}",
+    "impersonateConfirm": "View Lector as {email}? This is a read-only support session (30 min); every start and stop is audit-logged.",
+    "impersonateFailed": "Impersonate failed",
+    "resetMfaConfirm": "Reset 2FA for {email}? They'll sign in without it and can re-enrol.",
+    "revokeSessionsConfirm": "Sign {email} out of all sessions?",
+    "resyncPaddle": {
+      "done": "Billing resynced from Paddle — {email}",
+      "failed": "Billing resynced from Paddle failed"
+    },
+    "resetMfa": {
+      "done": "MFA reset — {email}",
+      "failed": "MFA reset failed"
+    },
+    "passwordReset": {
+      "done": "Password reset sent — {email}",
+      "failed": "Password reset sent failed"
+    },
+    "resendVerification": {
+      "done": "Verification sent — {email}",
+      "failed": "Verification sent failed"
+    },
+    "forceVerify": {
+      "done": "Marked verified — {email}",
+      "failed": "Marked verified failed"
+    },
+    "revokeSessions": {
+      "done": "Sessions revoked — {email}",
+      "failed": "Sessions revoked failed"
+    }
+  },
+  "audit": {
+    "heading": "Recent admin activity",
+    "empty": "No admin actions yet.",
+    "operator": "operator"
+  }
+}

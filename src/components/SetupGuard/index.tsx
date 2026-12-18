@@ -7,6 +7,7 @@ import { getSetting } from '@/lib/data-layer';
 import { readLanguageCache, writeLanguageCache } from '@/lib/language-cache';
 import { isBareRoute } from '@/lib/auth-client';
 import { Spinner } from '@/components/ui/spinner';
+import { useTranslations } from '@/i18n';
 
 /**
  * The first render must be identical on the server and the client, so we must not use any clientside APIs
@@ -15,6 +16,7 @@ import { Spinner } from '@/components/ui/spinner';
 export default function SetupGuard({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const t = useTranslations('setup.guard');
 
   const [checked, setChecked] = useState(pathname === '/setup' || isBareRoute(pathname));
   const [error, setError] = useState(false);
@@ -64,14 +66,14 @@ export default function SetupGuard({ children }: { children: React.ReactNode }) 
   if (error) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background">
-        <p className="text-sm text-muted-foreground">Could not connect to the server.</p>
+        <p className="text-sm text-muted-foreground">{t('connectFailed')}</p>
         <Button
           onClick={() => {
             setError(false);
             setChecked(false);
           }}
         >
-          Retry
+          {t('retry')}
         </Button>
       </div>
     );
@@ -80,7 +82,7 @@ export default function SetupGuard({ children }: { children: React.ReactNode }) 
   if (!checked && pathname !== '/setup' && !isBareRoute(pathname)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
-        <Spinner size="lg" label="Loading setup" className="text-primary" />
+        <Spinner size="lg" label={t('loading')} className="text-primary" />
       </div>
     );
   }

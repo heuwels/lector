@@ -14,6 +14,8 @@ import {
 } from '@/lib/onboarding';
 import { setLanguageInStorage } from '@/utils/storage';
 import { Button } from '@/components/ui/button';
+import { useTranslations } from '@/i18n';
+import { languageName } from '@/i18n/language-names';
 
 // Registry-derived (#307): every selectable language gets a setup card — no
 // hand-kept mirror to forget when a pack lands. A hidden pack (#585) gets none
@@ -26,25 +28,29 @@ function languageCards(): { code: LanguageCode; flag: string; native: string; na
   });
 }
 
-const levelOptions: Array<{ value: ApproximateLevel; label: string }> = [
-  { value: 'new', label: 'Just starting' },
-  { value: 'beginner', label: 'Beginner' },
-  { value: 'intermediate', label: 'Intermediate' },
-  { value: 'advanced', label: 'Advanced' },
-  { value: 'not_sure', label: 'Not sure' },
-];
+// Each option holds a message key of `setup.levels` or `setup.interests`, not text.
+const levelOptions = [
+  { value: 'new', labelKey: 'new' },
+  { value: 'beginner', labelKey: 'beginner' },
+  { value: 'intermediate', labelKey: 'intermediate' },
+  { value: 'advanced', labelKey: 'advanced' },
+  { value: 'not_sure', labelKey: 'notSure' },
+] as const satisfies ReadonlyArray<{ value: ApproximateLevel; labelKey: string }>;
 
-const interestOptions: Array<{ value: LearnerInterest; label: string }> = [
-  { value: 'everyday-life', label: 'Everyday life' },
-  { value: 'culture', label: 'Culture' },
-  { value: 'current-events', label: 'Current events' },
-  { value: 'literature', label: 'Literature' },
-  { value: 'faith-and-theology', label: 'Faith & theology' },
-  { value: 'travel', label: 'Travel' },
-];
+const interestOptions = [
+  { value: 'everyday-life', labelKey: 'everydayLife' },
+  { value: 'culture', labelKey: 'culture' },
+  { value: 'current-events', labelKey: 'currentEvents' },
+  { value: 'literature', labelKey: 'literature' },
+  { value: 'faith-and-theology', labelKey: 'faithAndTheology' },
+  { value: 'travel', labelKey: 'travel' },
+] as const satisfies ReadonlyArray<{ value: LearnerInterest; labelKey: string }>;
 
 export default function SetupPage() {
   const router = useRouter();
+  const t = useTranslations('setup.page');
+  const tLevels = useTranslations('setup.levels');
+  const tInterests = useTranslations('setup.interests');
   const [selectedLanguage, setSelectedLanguage] = useState<LanguageCode | null>(null);
   const [pending, setPending] = useState<LanguageCode | null>(null);
   const [level, setLevel] = useState<ApproximateLevel>('not_sure');
@@ -145,7 +151,7 @@ export default function SetupPage() {
       setLanguageInStorage(code);
       router.replace('/');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save your setup');
+      setError(err instanceof Error ? err.message : t('saveFailed'));
       setPending(null);
     }
   }
@@ -156,19 +162,17 @@ export default function SetupPage() {
         <div className="mb-8 text-center">
           <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-[var(--primary-soft)] px-3 py-1 text-sm font-semibold text-[var(--primary-text)]">
             <Sparkles className="h-4 w-4" aria-hidden="true" />
-            Your first reading session
+            {t('eyebrow')}
           </div>
-          <h1 className="mb-3 text-3xl font-bold tracking-tight text-foreground">
-            Welcome to Lector
-          </h1>
+          <h1 className="mb-3 text-3xl font-bold tracking-tight text-foreground">{t('heading')}</h1>
           <p className="mx-auto max-w-xl text-base text-muted-foreground sm:text-lg">
-            Tell us just enough to choose a useful first lesson. Every answer is optional.
+            {t('intro')}
           </p>
         </div>
 
         <section aria-labelledby="language-heading" className="mb-8">
           <h2 id="language-heading" className="mb-3 text-sm font-bold text-foreground">
-            1. Choose a language
+            {t('languageHeading')}
           </h2>
           <div className="grid gap-3 sm:grid-cols-3">
             {languageCards().map((lang) => (
@@ -178,7 +182,7 @@ export default function SetupPage() {
                 onClick={() => setSelectedLanguage(lang.code)}
                 disabled={pending !== null}
                 data-testid={`setup-language-${lang.code}`}
-                aria-label={`Learn ${lang.name}`}
+                aria-label={t('learnLanguage', { language: languageName(lang.code) })}
                 aria-pressed={selectedLanguage === lang.code}
                 className={`group flex min-h-36 flex-col items-center justify-center gap-2 rounded-2xl border-2 px-4 py-5 transition-all focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none ${
                   selectedLanguage === lang.code
@@ -205,20 +209,18 @@ export default function SetupPage() {
           <div className="mb-5 flex items-start justify-between gap-4">
             <div>
               <h2 id="preferences-heading" className="text-sm font-bold text-foreground">
-                2. Personalise the session
+                {t('preferencesHeading')}
               </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Pick what feels closest. You can change direction later.
-              </p>
+              <p className="mt-1 text-sm text-muted-foreground">{t('preferencesHint')}</p>
             </div>
             <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
-              Optional
+              {t('optional')}
             </span>
           </div>
 
           <fieldset className="mb-5">
             <legend className="mb-2 text-xs font-semibold text-muted-foreground">
-              Approximate level
+              {t('levelLegend')}
             </legend>
             <div className="flex flex-wrap gap-2">
               {levelOptions.map((option) => (
@@ -233,14 +235,16 @@ export default function SetupPage() {
                       : 'border-border bg-background text-foreground hover:bg-accent'
                   }`}
                 >
-                  {option.label}
+                  {tLevels(option.labelKey)}
                 </button>
               ))}
             </div>
           </fieldset>
 
           <fieldset className="mb-5">
-            <legend className="mb-2 text-xs font-semibold text-muted-foreground">Interests</legend>
+            <legend className="mb-2 text-xs font-semibold text-muted-foreground">
+              {t('interestsLegend')}
+            </legend>
             <div className="flex flex-wrap gap-2">
               {interestOptions.map((option) => {
                 const selected = interests.includes(option.value);
@@ -257,7 +261,7 @@ export default function SetupPage() {
                     }`}
                   >
                     {selected && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
-                    {option.label}
+                    {tInterests(option.labelKey)}
                   </button>
                 );
               })}
@@ -266,7 +270,7 @@ export default function SetupPage() {
 
           <fieldset>
             <legend className="mb-2 text-xs font-semibold text-muted-foreground">
-              Daily reading time
+              {t('dailyTimeLegend')}
             </legend>
             <div className="flex flex-wrap gap-2">
               {[5, 10, 20, 30].map((minutes) => (
@@ -281,7 +285,7 @@ export default function SetupPage() {
                       : 'border-border bg-background text-foreground hover:bg-accent'
                   }`}
                 >
-                  {minutes} min
+                  {t('minutes', { minutes })}
                 </button>
               ))}
             </div>
@@ -291,14 +295,14 @@ export default function SetupPage() {
         <div className="rounded-2xl border border-border bg-card px-5 py-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="text-sm font-semibold text-foreground">Ready for your first text?</p>
+              <p className="text-sm font-semibold text-foreground">{t('readyHeading')}</p>
               <p
                 className="mt-0.5 text-xs text-muted-foreground"
                 data-testid="guided-onboarding-note"
               >
                 {guideUnavailable
-                  ? `${LANGUAGES[selectedLanguage].name} has no starter lesson yet. Go to the library and import a text.`
-                  : 'The guide stays inside a real starter lesson and can be left at any time.'}
+                  ? t('guideUnavailable', { language: languageName(selectedLanguage) })
+                  : t('guideNote')}
               </p>
             </div>
             <div className="flex flex-col-reverse gap-2 sm:flex-row">
@@ -309,7 +313,7 @@ export default function SetupPage() {
                 disabled={!selectedLanguage || pending !== null}
                 data-testid="skip-guided-onboarding"
               >
-                Skip to library
+                {t('skip')}
               </Button>
               <Button
                 type="button"
@@ -317,7 +321,7 @@ export default function SetupPage() {
                 disabled={!selectedLanguage || pending !== null || guideUnavailable}
                 data-testid="start-guided-onboarding"
               >
-                {pending ? 'Preparing lesson…' : 'Start guided lesson'}
+                {pending ? t('preparing') : t('start')}
                 {!pending && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
               </Button>
             </div>
