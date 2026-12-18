@@ -49,13 +49,16 @@ export function PageTurn({ className, label, ...props }: SceneProps) {
   );
 }
 
+// Decoration, not interface text: the cards show the same letters in each locale.
+const DECK_GLYPHS = ['a', 'ê', 'ō'];
+
 /** Three lip-edged flashcards cycling to the back of the pile. */
 export function DeckShuffle({ className, label, ...props }: SceneProps) {
   return (
     <div className={cn('deck-shuffle', className)} {...sceneA11y(label)} {...props}>
-      <b>a</b>
-      <b>ê</b>
-      <b>ō</b>
+      {DECK_GLYPHS.map((glyph) => (
+        <b key={glyph}>{glyph}</b>
+      ))}
     </div>
   );
 }

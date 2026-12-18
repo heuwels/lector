@@ -19,6 +19,7 @@
  */
 
 import { interceptPlanLimit } from './plan-limits';
+import { getTranslator } from '@/i18n/translator';
 import { authHref, sanitizeAuthReturnPath } from './auth-return';
 import {
   NETWORK_FAILURE_HEADER,
@@ -214,12 +215,9 @@ export async function apiFetch(
     return res;
   } catch {
     if (!init?.signal?.aborted) reportNetworkFailure();
-    return new Response(
-      JSON.stringify({ error: 'The API is currently unavailable. Please try again in a moment.' }),
-      {
-        status: 502,
-        headers: { 'Content-Type': 'application/json', [NETWORK_FAILURE_HEADER]: '1' },
-      },
-    );
+    return new Response(JSON.stringify({ error: getTranslator('shared.api')('unavailable') }), {
+      status: 502,
+      headers: { 'Content-Type': 'application/json', [NETWORK_FAILURE_HEADER]: '1' },
+    });
   }
 }

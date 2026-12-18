@@ -5,6 +5,15 @@
  * on a 403.
  */
 import { apiFetch } from './api-base';
+import type { Messages } from '@/i18n/messages';
+import { getTranslator } from '@/i18n/translator';
+
+type AdminMessage = keyof Messages['shared']['admin'];
+
+/** The text of a failed admin request. The interface shows this text in a toast. */
+function failed(key: AdminMessage, res: Response): string {
+  return getTranslator('shared.admin')(key, { status: res.status });
+}
 
 export interface AdminUserLanguage {
   code: string;
@@ -128,13 +137,13 @@ export async function suspendUser(id: string, reason: string): Promise<void> {
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.error || `suspend failed (${res.status})`);
+    throw new Error(body.error || failed('suspendFailed', res));
   }
 }
 
 export async function restoreUser(id: string): Promise<void> {
   const res = await apiFetch(`/api/admin/users/${id}/restore`, { method: 'POST' });
-  if (!res.ok) throw new Error(`restore failed (${res.status})`);
+  if (!res.ok) throw new Error(failed('restoreFailed', res));
 }
 
 /** Grant a complimentary membership at a tier — the account bypasses the
@@ -145,36 +154,37 @@ export async function compUser(id: string, plan: 'cloud' | 'plus', reason: strin
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ plan, reason }),
   });
-  if (!res.ok) throw new Error(`comp failed (${res.status})`);
+  if (!res.ok) throw new Error(failed('compFailed', res));
 }
 
 /** Revoke complimentary access — the account is billed normally again. */
 export async function uncompUser(id: string): Promise<void> {
   const res = await apiFetch(`/api/admin/users/${id}/uncomp`, { method: 'POST' });
-  if (!res.ok) throw new Error(`uncomp failed (${res.status})`);
+  if (!res.ok) throw new Error(failed('uncompFailed', res));
 }
 
-async function action(id: string, verb: string, label: string): Promise<void> {
+async function action(id: string, verb: string, failure: AdminMessage): Promise<void> {
   const res = await apiFetch(`/api/admin/users/${id}/${verb}`, { method: 'POST' });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.error || `${label} failed (${res.status})`);
+    throw new Error(body.error || failed(failure, res));
   }
 }
 
 /** Clear the account's two-factor auth so it can re-enrol. */
-export const resetMfa = (id: string) => action(id, 'reset-mfa', 'MFA reset');
+export const resetMfa = (id: string) => action(id, 'reset-mfa', 'mfaResetFailed');
 /** Send the account a password-reset email. */
-export const sendPasswordReset = (id: string) => action(id, 'password-reset', 'Password reset');
+export const sendPasswordReset = (id: string) =>
+  action(id, 'password-reset', 'passwordResetFailed');
 /** Re-send the verification email to an unverified account. */
 export const resendVerification = (id: string) =>
-  action(id, 'resend-verification', 'Resend verification');
+  action(id, 'resend-verification', 'resendVerificationFailed');
 /** Force-mark the account's email verified. */
-export const forceVerify = (id: string) => action(id, 'verify', 'Verify');
+export const forceVerify = (id: string) => action(id, 'verify', 'verifyFailed');
 /** Sign the account out of every session. */
-export const revokeSessions = (id: string) => action(id, 'revoke-sessions', 'Revoke sessions');
+export const revokeSessions = (id: string) => action(id, 'revoke-sessions', 'revokeSessionsFailed');
 /** Reconcile the local billing mirror with Paddle's current account state. */
-export const resyncPaddle = (id: string) => action(id, 'resync-paddle', 'Paddle resync');
+export const resyncPaddle = (id: string) => action(id, 'resync-paddle', 'paddleResyncFailed');
 
 export interface AdminAuditEntry {
   id: number;
@@ -205,7 +215,7 @@ export async function startImpersonation(
   const res = await apiFetch(`/api/admin/users/${id}/impersonate`, { method: 'POST' });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.error || `impersonate failed (${res.status})`);
+    throw new Error(body.error || failed('impersonateFailed', res));
   }
   return res.json();
 }
@@ -227,7 +237,7 @@ export async function getImpersonationStatus(): Promise<ImpersonationStatus> {
 /** Fetch a user's full export and trigger a JSON file download in the browser. */
 export async function exportUser(id: string, email: string): Promise<void> {
   const res = await apiFetch(`/api/admin/users/${id}/export`);
-  if (!res.ok) throw new Error(`export failed (${res.status})`);
+  if (!res.ok) throw new Error(failed('exportFailed', res));
   const data = await res.json();
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
