@@ -9,11 +9,27 @@ interface McpRouteDeps {
   trustedOrigins: () => readonly string[];
 }
 
+/**
+ * True when the Origin names the host that received this request. The scheme
+ * is not compared: a proxy that ends TLS sends `https` requests on as `http`,
+ * so `c.req.url` does not show the scheme that the browser used.
+ */
+function sameHost(c: Context, origin: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(origin);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+  return parsed.host === new URL(c.req.url).host;
+}
+
 /** True when the request has no Origin, or a browser origin this deployment trusts. */
 function originAllowed(c: Context, trusted: readonly string[]): boolean {
   const origin = c.req.header('Origin');
   if (!origin) return true;
-  return origin === new URL(c.req.url).origin || trusted.includes(origin);
+  return sameHost(c, origin) || trusted.includes(origin);
 }
 
 export function makeMcpRoutes({ resolveUserId, trustedOrigins }: McpRouteDeps): Hono {
