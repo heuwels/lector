@@ -7,6 +7,7 @@ import { useLectorMode } from '@/lib/use-env';
 import { isAuthRoute } from '@/lib/auth-client';
 import { fetchBillingStatus } from '@/lib/billing';
 import { Spinner } from '@/components/ui/spinner';
+import { useTranslations } from '@/i18n';
 
 /**
  * Cloud-mode subscription gate (#224), AuthGuard's billing sibling. Sits
@@ -30,6 +31,7 @@ export default function BillingGuard({ children }: { children: React.ReactNode }
 }
 
 function CloudBillingGate({ children }: { children: React.ReactNode }) {
+  const t = useTranslations('billing.guard');
   const pathname = usePathname();
   // Auth routes render pre-session (a probe could only 401); /subscribe does
   // its own status fetch and must render for exactly the accounts this guard
@@ -59,7 +61,7 @@ function CloudBillingGate({ children }: { children: React.ReactNode }) {
   if (state !== 'ok') {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
-        <Spinner size="lg" label="Loading subscription" className="text-primary" />
+        <Spinner size="lg" label={t('loading')} className="text-primary" />
       </div>
     );
   }

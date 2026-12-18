@@ -1,1 +1,330 @@
-{}
+{
+  "plans": {
+    "free": "Free",
+    "cloud": "Cloud",
+    "plus": "Cloud Plus",
+    "unlimited": "Unlimited"
+  },
+  "guard": {
+    "loading": "Loading subscription"
+  },
+  "cloudPlan": {
+    "heading": "Lector plan",
+    "active": "{plan} is active for this account.",
+    "activeWithCycle": "{plan} ({cycle, select, year {annual} other {monthly}} billing) is active for this account.",
+    "loading": "Loading your plan…",
+    "ownKey": "Own AI key",
+    "unlimited": "unlimited",
+    "lapsed": "Your paid subscription ended, so the account moved to Free. Your texts, saved vocabulary, Anki links, history, and exports are all still here.",
+    "freeSummary": "Free keeps the whole learning loop: starter and imported texts, phrase-aware lookups, saved vocabulary, practice, Anki sync, and portable data.",
+    "libraryAllowance": "Library allowance: {collections} collections, {lessons} lessons, and {journalWords} journal words each month. Existing data is never deleted when a paid plan ends.",
+    "fairUse": "Generous fair-use safeguards apply to unusually large individual texts and bulk saved-data growth. They do not remove existing learner data or block exports.",
+    "byokActive": "Your own AI key is active, so translations and rich AI actions use your provider instead of Lector's managed allowance. Free library and journal limits still apply, and audio stays on your browser voice.",
+    "managedAllowance": "Managed allowance: {glosses} dictionary-miss glosses each month, {phrases} simple phrases and {context} in-context translations each day. On-device dictionary lookups and browser voices remain free.",
+    "comparePlans": "Compare paid plans",
+    "bringKey": "Or bring your own AI key",
+    "openingPaddle": "Opening Paddle…",
+    "billingHistory": "Billing history",
+    "manageBilling": "Manage billing",
+    "paidSummary": "Your plan includes larger managed AI allowances and managed voices. Browser voices and data export remain available as fallbacks.",
+    "changePending": "Paddle accepted your change to {plan} — {cycle, select, year {annual} other {monthly}}. This page will update as soon as the signed webhook arrives.",
+    "paddleNote": "Paddle handles payment methods, invoices, and cancellation securely.",
+    "trial": "Your first month costs $1. The plan renews at its usual price on {date}. To stop the renewal, cancel in billing management before that date. You can change plan after the first month.",
+    "trialEnding": "Your plan does not renew. Your access ends on {date}. To keep the plan, use billing management before that date.",
+    "changeUnavailable": "Plan changes are unavailable while Paddle is processing this subscription. Use billing management to update your payment method or review its status.",
+    "updated": "Your Paddle subscription has been updated",
+    "accepted": "Paddle accepted the change. Updating your plan…",
+    "change": {
+      "heading": "Change plan",
+      "intro": "You are on {plan} with {cycle, select, year {annual} other {monthly}} billing. Select a different plan below. Review Paddle's tax and proration calculation before you confirm.",
+      "select": "Choose a new plan",
+      "placeholder": "Choose a new plan…",
+      "option": "{plan} — {cycle, select, year {annual} other {monthly}}",
+      "calculating": "Calculating…",
+      "review": "Review change",
+      "previewHeading": "Change to {plan} — {cycle, select, year {annual} other {monthly}}",
+      "proratedNow": "The plan changes immediately and Paddle applies the prorated charge or credit now.",
+      "proratedNextInvoice": "The plan changes immediately and Paddle applies the prorated adjustment to your next invoice.",
+      "dueNow": "Due now",
+      "noImmediateCharge": "No immediate charge",
+      "nextInvoice": "Next invoice",
+      "atRenewal": "Calculated at renewal",
+      "regularRenewal": "Regular renewal",
+      "unavailable": "Unavailable",
+      "applying": "Applying…",
+      "confirm": "Confirm with Paddle",
+      "cancel": "Cancel"
+    },
+    "errors": {
+      "pastDue": "Update your payment method in Paddle before changing plans.",
+      "ambiguous": "Paddle found more than one active subscription. Open billing management to resolve it.",
+      "alreadyCurrent": "That is already your current plan.",
+      "generic": "Paddle could not complete that billing action. Please try again."
+    }
+  },
+  "byok": {
+    "heading": "Bring your own AI key",
+    "active": "Active",
+    "intro": "{plan, select, free {Free includes a small managed Gemini allowance. Add your own OpenRouter or Anthropic key to keep translating after that allowance and unlock richer AI actions without subscribing.} other {Use your own OpenRouter or Anthropic account for translations, explanations, journal corrections, and chat instead of the managed AI allowance.}} Your key is encrypted at rest and never shown again. BYOK does not enable managed voices; those remain a Cloud benefit.",
+    "comparePlans": "Prefer Lector to handle both AI and higher-quality audio? <link>Compare Cloud plans</link>. Browser voices stay free either way.",
+    "notConfigured": "BYOK is not configured on this deployment yet.",
+    "provider": "Provider",
+    "evalNote": "Evaluated models are ordered by Afrikaans COMET score in Lector's <link>reproducible translation eval</link>. Gaps below roughly 1.5 points are statistical ties; Flash Lite is the unevaluated low-cost default.",
+    "model": "Model",
+    "replace": "Replace key or model",
+    "useManaged": "Use managed allowance",
+    "keyLabel": "{provider} API key {keep, select, yes {<hint>(leave blank to keep it)</hint>} other {}}",
+    "saving": "Saving…",
+    "saveChanges": "Save changes",
+    "enable": "Validate and enable",
+    "cancel": "Cancel",
+    "validationNote": "Lector validates the key with {provider} before saving it. Provider errors never include your key.",
+    "loading": "Loading…",
+    "loadFailed": "Could not load BYOK settings",
+    "enableFailed": "Could not enable BYOK",
+    "disableFailed": "Could not disable BYOK",
+    "keyActive": "Your {provider} key is active",
+    "reverted": "Reverted to your Lector managed AI allowance",
+    "protection": {
+      "summary": "How your API key is protected",
+      "encryption": "Keys are encrypted before they reach the database using AES-256-GCM with a fresh random nonce. Authentication data binds each ciphertext to your account and chosen provider, so an encrypted row cannot be moved to another account.",
+      "storage": "The deployment encryption key is held separately in AWS Parameter Store. Your API key is write-only: Lector never sends it back to the browser, includes it in exports, or logs upstream credential details.",
+      "openSource": "Lector is open source, so you can verify how credentials are encrypted, stored, and selected at request time. <link>Inspect the implementation</link>."
+    }
+  },
+  "subscribe": {
+    "heading": {
+      "suspended": "Your account is suspended",
+      "lapsedFree": "You’re on Lector Free now",
+      "lapsed": "Your subscription has ended",
+      "free": "Choose how you want to learn",
+      "trial": "Try Lector Cloud for $1",
+      "paid": "Subscribe to Lector Cloud"
+    },
+    "intro": {
+      "suspended": "App access is paused. You can still export your learner data or sign out below.",
+      "lapsedFree": "Your texts, vocabulary, Anki links, and learning history are intact. Keep using the bounded Free plan, or renew for larger managed allowances and voices.",
+      "lapsed": "Everything you built is safe and exactly as you left it — renew to pick up where you were.",
+      "free": "Free is a complete, bounded reading loop. Upgrade when you want more managed AI, richer translations, and managed voices.",
+      "trial": "Your first month costs $1. Then your plan renews at its usual price, and you can cancel at any time. Lector is also open source, so you can self-host it at no cost.",
+      "paid": "Lector Cloud is a paid service. Prefer free? Lector is open source and self-hostable."
+    },
+    "loading": "Loading subscription plans",
+    "unavailable": "Checkout isn't available right now — please try again in a little while. Your account and data are unaffected.",
+    "suspended": "If you believe this is a mistake, contact support. No learner data has been deleted.",
+    "promoReady": "Code <strong>{promo}</strong> is ready. We'll apply it when you continue, and the discounted total shows at checkout.",
+    "promoUnknown": "The code <strong>{promo}</strong> isn't valid or has expired. Every plan below is still available at its usual price.",
+    "trialUnavailable": "The $1 first month is not available for this account. Every plan below is still available at its usual price.",
+    "activating": "Payment received — activating your account…",
+    "activationSlow": "Payment received. Activation is taking longer than usual — this page keeps checking, or come back in a few minutes.",
+    "checkoutFailed": "Checkout couldn't be started. Please try again in a moment.",
+    "cycle": {
+      "label": "Billing cycle",
+      "month": "Monthly",
+      "year": "Annually (2 months free)",
+      "trialNote": "The $1 trial is available with monthly billing only."
+    },
+    "price": {
+      "free": "<amount>$0</amount><rest> forever</rest>",
+      "trial": "<amount>$1</amount><rest> for the first month, <nowrap>then {price}/month</nowrap></rest>",
+      "annual": "<amount>{price}</amount><rest>/year — two months free</rest>",
+      "monthly": "<amount>{price}</amount><rest>/month</rest>"
+    },
+    "action": {
+      "trial": "Start $1 trial — renews at {price}/month",
+      "annual": "Subscribe — {price}/year",
+      "monthly": "Subscribe — {price}/month",
+      "opening": "Opening checkout",
+      "openingProgress": "Opening checkout…"
+    },
+    "selected": "Selected",
+    "free": {
+      "currentPlan": "Current plan",
+      "tagline": "Read, look words up, save what you learn, and take your data with you.",
+      "continue": "Continue with Free",
+      "features": {
+        "read": "Read starter lessons and texts you import yourself",
+        "vocabulary": "Save vocabulary, practise it, and sync with Anki",
+        "library": "Up to 10 collections, 200 lessons, and 1,000 journal words each month",
+        "dictionary": "Unlimited on-device dictionary lookups",
+        "glosses": "1,000 managed dictionary-miss glosses each month",
+        "phrases": "10 simple phrase translations (up to 6 words) each day",
+        "context": "10 concise in-context translations each day",
+        "voices": "Free browser voices for reading and dictation",
+        "ownKey": "Bring your own AI key when you want more",
+        "export": "Export your learner data at any time"
+      }
+    },
+    "tiers": {
+      "cloud": {
+        "badge": "Beta",
+        "tagline": "We host it for you — no Docker, no setup. For when you'd rather just read.",
+        "features": {
+          "managed": "Fully managed — nothing to install or maintain",
+          "allowance": "Larger managed translation allowance and rich AI entries",
+          "voices": "Managed high-quality voices, with browser voice fallback",
+          "room": "More room for texts, vocabulary, and journal writing",
+          "backups": "Automatic backups and updates",
+          "support": "Email support"
+        }
+      },
+      "plus": {
+        "tagline": "For heavy readers who want the whole thing handled.",
+        "features": {
+          "everything": "Everything in Cloud",
+          "allowance": "A much larger managed AI and voice allowance",
+          "support": "Priority support",
+          "earlyAccess": "Early access to new language packs"
+        }
+      }
+    },
+    "selfHost": {
+      "name": "Self-host",
+      "badge": "Open source",
+      "tagline": "Run Lector on your own computer or server. You do not need an account.",
+      "installGuide": "Read the install guide",
+      "features": {
+        "everything": "Every feature, with no limits",
+        "data": "Your data stays on your hardware",
+        "keys": "Use your own AI keys, or a local model"
+      }
+    },
+    "export": "Export my data",
+    "signOut": "Sign out"
+  },
+  "planLimit": {
+    "action": {
+      "cloud": "Upgrade to Cloud",
+      "byok": "Add API key"
+    },
+    "upgrade": {
+      "cloudOrKey": "Cloud lifts this limit, or you can add your own AI key in Settings.",
+      "cloud": "Cloud lifts this limit.",
+      "plus": "Plus lifts this limit.",
+      "byok": "Adding your own API key lifts this limit."
+    },
+    "size": {
+      "mebibytes": "{value, number} MiB",
+      "kibibytes": "{value, number} KiB",
+      "bytes": "{value, number} bytes"
+    },
+    "fallback": {
+      "title": "Plan limit reached",
+      "body": "This action is over your plan’s allowance."
+    },
+    "metrics": {
+      "phraseSelectionWords": {
+        "title": "Phrase too long for your plan",
+        "body": "Phrase lookups are limited to {limit} words on your plan."
+      },
+      "journalWordsPerMonth": {
+        "title": "Monthly journal limit reached",
+        "body": "You've written {used, number} of {limit, number} journal words this month."
+      },
+      "llmRequestsPerMonth": {
+        "title": "Monthly AI allowance used",
+        "body": "{limit, plural, =0 {Rich AI explanations use Cloud or your own API key.} other {You've used this month's # AI lookups.}}"
+      },
+      "wordGlossesPerMonth": {
+        "title": "Monthly managed gloss allowance used",
+        "body": "You've used this month's {limit, number} managed dictionary-miss glosses. On-device dictionary lookups still work."
+      },
+      "phraseTranslationsPerDay": {
+        "title": "Daily phrase allowance used",
+        "body": "You've used today's {limit, number} managed phrase translations. It resets at midnight UTC."
+      },
+      "contextTranslationsPerDay": {
+        "title": "Daily context allowance used",
+        "body": "You've used today's {limit, number} in-context translations. It resets at midnight UTC."
+      },
+      "ttsCharsPerMonth": {
+        "title": "Monthly audio allowance used",
+        "body": "Text-to-speech falls back to your browser voice for the rest of the month."
+      },
+      "maxCollections": {
+        "title": "Library limit reached",
+        "body": "Your plan holds up to {limit, number} collections."
+      },
+      "maxLessons": {
+        "title": "Library limit reached",
+        "body": "Your plan holds up to {limit, number} lessons."
+      },
+      "maxCollectionGroups": {
+        "title": "Library organisation limit reached",
+        "body": "Free includes a fair-use ceiling of {limit, number} groups."
+      },
+      "maxVocabEntries": {
+        "title": "Saved vocabulary fair-use limit reached",
+        "body": "Free holds up to {limit, number} vocabulary entries."
+      },
+      "maxKnownWords": {
+        "title": "Word-state fair-use limit reached",
+        "body": "Free holds up to {limit, number} word states."
+      },
+      "maxClozeSentences": {
+        "title": "Practice-data fair-use limit reached",
+        "body": "Free holds up to {limit, number} practice sentences."
+      },
+      "maxAcceptedDictionaryEntries": {
+        "title": "Saved gloss fair-use limit reached",
+        "body": "Free holds up to {limit, number} accepted dictionary entries."
+      },
+      "maxLessonTextBytes": {
+        "title": "This lesson is unusually large",
+        "body": "A Free lesson can contain up to {size} of text."
+      },
+      "maxVocabEntryBytes": {
+        "title": "This vocabulary entry is unusually large",
+        "body": "A Free vocabulary entry can contain up to {size} of text."
+      },
+      "maxKnownWordBytes": {
+        "title": "This word key is unusually large",
+        "body": "A Free word key can contain up to {size}."
+      },
+      "maxClozeEntryBytes": {
+        "title": "This practice sentence is unusually large",
+        "body": "A Free practice row can contain up to {size} of text."
+      },
+      "maxGroupNameBytes": {
+        "title": "This group name is unusually large",
+        "body": "A Free group name can contain up to {size}."
+      },
+      "maxCollectionMetadataBytes": {
+        "title": "This collection metadata is unusually large",
+        "body": "Free collection metadata can contain up to {size}."
+      },
+      "maxJournalEntryBytes": {
+        "title": "This journal entry is unusually large",
+        "body": "A Free journal entry can contain up to {size}."
+      },
+      "maxWriteBatchBytes": {
+        "title": "This bulk save is unusually large",
+        "body": "A Free bulk save can add up to {size} at once."
+      },
+      "maxLessonTextBytesTotal": {
+        "title": "Lesson-text fair-use limit reached",
+        "body": "Free stores up to {size} of lesson text."
+      },
+      "maxVocabTextBytesTotal": {
+        "title": "Vocabulary fair-use limit reached",
+        "body": "Free stores up to {size} of vocabulary text."
+      },
+      "maxKnownWordsTextBytesTotal": {
+        "title": "Word-state fair-use limit reached",
+        "body": "Free stores up to {size} of word keys."
+      },
+      "maxClozeTextBytesTotal": {
+        "title": "Practice-data fair-use limit reached",
+        "body": "Free stores up to {size} of practice text."
+      },
+      "maxAcceptedDictionaryBytesTotal": {
+        "title": "Saved gloss fair-use limit reached",
+        "body": "Free stores up to {size} of accepted dictionary data."
+      },
+      "maxJournalTextBytesTotal": {
+        "title": "Journal fair-use limit reached",
+        "body": "Free stores up to {size} of journal text."
+      }
+    }
+  }
+}
