@@ -1,6 +1,7 @@
 'use client';
 
 import type { WordState } from '@/types';
+import { useTranslations } from '@/i18n';
 import { stateClasses } from '@/components/MarkdownReader/theme';
 
 export interface WordCellProps {
@@ -46,6 +47,7 @@ export default function WordCell({
   readingOverhangs = false,
   testId = 'reader-word',
 }: WordCellProps) {
+  const t = useTranslations('reader.word');
   const colorClass = state ? stateClasses[state] : stateClasses.new;
   const isHighlighted = isPhraseHighlighted || isActive;
   // A word with no handler is decoration — the settings preview (#570) draws the
@@ -63,7 +65,7 @@ export default function WordCell({
       data-word-state={state ?? 'new'}
       role={interactive ? 'button' : undefined}
       tabIndex={interactive ? 0 : undefined}
-      aria-label={interactive ? `Look up ${text}` : undefined}
+      aria-label={interactive ? t('lookUp', { word: text }) : undefined}
       onClick={(event) => onActivate?.(text, event.currentTarget)}
       onKeyDown={(event) => {
         if (event.key !== 'Enter' && event.key !== ' ') return;
