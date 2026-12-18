@@ -45,8 +45,8 @@ export function GlossLanguageSettingsView({
     <div className="mt-6 border-t border-border pt-4" data-testid="gloss-language-settings">
       <h3 className="mb-1 text-sm font-semibold text-foreground">Meanings</h3>
       <p className="mb-4 text-sm text-muted-foreground">
-        Lector shows meanings, translations and tutor answers in these languages. Meanings in a
-        language other than English are a preview. Lector does not keep them in your dictionary.
+        Lector shows meanings, translations and tutor answers in these languages. For a language
+        other than English, most meanings come from the AI model.
       </p>
 
       <div className="mb-4 flex flex-col gap-2">
