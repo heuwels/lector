@@ -20,7 +20,7 @@ export const GLOSS_LANGUAGE_OVERRIDES_KEY = 'glossLanguageOverrides';
 
 /**
  * Comma-separated gloss languages a deployment offers beside English. Unset means English only.
- * The gloss caches have no gloss language in their key yet, so this stays off by default.
+ * It stays off by default until a pair is ready for every user (#588).
  */
 export const PREVIEW_GLOSS_LANGUAGES_ENV = 'LECTOR_PREVIEW_GLOSS_LANGUAGES';
 
@@ -153,14 +153,6 @@ export function resolveGlossLanguage(
   const info =
     fallbackReason || requested === null ? ENGLISH_GLOSS_INFO : getGlossLanguageInfo(requested);
   return { ...info, requested, source, fallbackReason };
-}
-
-/**
- * The gloss caches key on (user, word, study language) and hold English rows.
- * A request in another gloss language must neither read nor write them.
- */
-export function glossCachesUsable(resolved: Pick<ResolvedGlossLanguage, 'code'>): boolean {
-  return resolved.code === DEFAULT_GLOSS_LANGUAGE;
 }
 
 /** Shape check for a `glossLanguage` write. Policy is `glossSettingPolicyError`. */

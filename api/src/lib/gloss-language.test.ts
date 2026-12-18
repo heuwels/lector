@@ -6,7 +6,6 @@ import {
   canGlossIn,
   DEFAULT_GLOSS_LANGUAGE,
   getGlossLanguageInfo,
-  glossCachesUsable,
   glossLanguageArticle,
   glossSettingPolicyError,
   offeredGlossLanguages,
@@ -183,15 +182,6 @@ describe('resolveGlossLanguage', () => {
   test('drops override entries with unknown codes when it reads them', () => {
     store('alice', 'glossLanguageOverrides', { de: 'es', xx: 'fr', it: 'zz' });
     expect(readGlossLanguageOverrides('alice')).toEqual({ de: 'es' });
-  });
-
-  test('glossCachesUsable is true only when English is in effect', () => {
-    setPreview('es');
-    store('alice', 'glossLanguageOverrides', { de: 'es' });
-    expect(glossCachesUsable(resolveGlossLanguage('alice', 'de'))).toBe(false);
-    expect(glossCachesUsable(resolveGlossLanguage('alice', 'it'))).toBe(true);
-    setPreview(undefined);
-    expect(glossCachesUsable(resolveGlossLanguage('alice', 'de'))).toBe(true);
   });
 });
 
