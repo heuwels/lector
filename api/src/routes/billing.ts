@@ -20,6 +20,7 @@ import {
   type BillingPrice,
   type BillingSubscriptionRecord,
   type CreateTransaction,
+  signupOffer,
 } from '../lib/billing';
 import { isBillingExempt, isSuspended } from '../lib/account-flags';
 import { entitlements, type EntitlementsEngine } from '../lib/entitlements';
@@ -130,6 +131,12 @@ export function makeBillingRoutes(
   // polls `subscriptionActive` afterwards until the webhook lands. Checkout no longer
   // opens here — POST /checkout creates it and the overlay opens on
   // lector.dev (app.lector.dev is not a Paddle-approved checkout domain).
+  // GET /api/billing/offer — what a new account gets: paid or not, and the
+  // paid trial or not. Public (carved out in lib/session.ts), because the
+  // register page shows it before an account exists. It reads the config only
+  // and returns no account data.
+  app.get('/offer', (c) => c.json(signupOffer(cfg, Date.now())));
+
   app.get('/status', (c) => {
     const userId = getCurrentUserId(c);
     const suspended = checkSuspended(userId);

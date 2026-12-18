@@ -3023,6 +3023,12 @@ const internalOps: Record<string, OperationDoc> = {
     summary: 'Read the subscription state and the prices',
     tag: 'Service',
   },
+  'GET /api/billing/offer': {
+    summary: 'Read what a new account gets',
+    description: 'The register page reads this before an account exists.',
+    tag: 'Service',
+    auth: 'none',
+  },
   'POST /api/billing/checkout': { summary: 'Create a checkout transaction', tag: 'Service' },
   'POST /api/billing/portal': { summary: 'Create a customer portal link', tag: 'Service' },
   'POST /api/billing/change/preview': { summary: 'Preview a plan change', tag: 'Service' },

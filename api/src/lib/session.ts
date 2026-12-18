@@ -54,6 +54,9 @@ export function makeSessionMiddleware(authRequired: boolean, engine: () => AuthE
     // PAT — the HMAC signature over the raw body is its credential, verified
     // in routes/billing.ts before anything is touched.
     if (c.req.path === '/api/billing/webhook') return next();
+    // The register page reads the offer before an account exists. The route
+    // returns the pricing mode of the deployment and no account data.
+    if (c.req.path === '/api/billing/offer' && c.req.method === 'GET') return next();
     if (c.req.path === '/api/email/unsubscribe') return next();
 
     // Per-user PAT (#218): defer to the PAT middleware mounted right after

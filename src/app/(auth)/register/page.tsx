@@ -9,7 +9,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import TurnstileWidget, { turnstileSiteKey } from '@/components/TurnstileWidget';
 import { authClient } from '@/lib/auth-client';
+import { fetchSignupOffer, type SignupOffer } from '@/lib/billing';
 import { authHref, sanitizeAuthReturnPath } from '@/lib/auth-return';
+
+/** Where a visitor who wants the free option goes. */
+const SELF_HOST_URL = 'https://lector.dev/docs/installation/';
 
 export default function RegisterPage() {
   return (
@@ -33,6 +37,19 @@ function RegisterForm() {
   const [captchaRound, setCaptchaRound] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  // What a new account gets here. Null until the API answers, and on a
+  // deployment with no billing the answer is "not paid", so no notice shows.
+  const [offer, setOffer] = useState<SignupOffer | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchSignupOffer().then((result) => {
+      if (!cancelled) setOffer(result);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!isPending && session) router.replace(destination);
@@ -85,6 +102,33 @@ function RegisterForm() {
     <form onSubmit={handleSubmit} className="space-y-4">
       <h2 className="text-lg font-semibold text-foreground">Create your account</h2>
 
+      {offer?.paid && (
+        <div
+          className="rounded-xl border border-border bg-[var(--primary-soft)] px-4 py-3 text-sm"
+          data-testid="register-price-notice"
+        >
+          <p className="font-semibold text-foreground">Lector Cloud is a paid service.</p>
+          <p className="mt-1 text-muted-foreground">
+            {offer.trial
+              ? 'Your first month costs $1. After that, plans start at $5 a month. You can cancel at any time.'
+              : 'Plans start at $5 a month. You can cancel at any time.'}
+          </p>
+          <p className="mt-2 text-muted-foreground">
+            Lector is free when you host it yourself.{' '}
+            <a
+              href={SELF_HOST_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium text-primary hover:underline"
+              data-testid="register-self-host-link"
+            >
+              Read the install guide
+            </a>
+            .
+          </p>
+        </div>
+      )}
+
       <div className="space-y-2">
         <Label htmlFor="name">Name</Label>
         <Input
@@ -132,7 +176,11 @@ function RegisterForm() {
         disabled={submitting || (!!turnstileSiteKey() && !captchaToken)}
         data-testid="register-submit"
       >
-        {submitting ? 'Creating account…' : 'Create account'}
+        {submitting
+          ? 'Creating account…'
+          : offer?.paid
+            ? 'Create account and choose a plan'
+            : 'Create account'}
       </Button>
 
       <p className="text-center text-sm text-muted-foreground">
