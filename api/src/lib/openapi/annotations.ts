@@ -1530,10 +1530,14 @@ const dictionaryOps: Record<string, OperationDoc> = {
     ],
     responses: {
       '200': {
-        description: 'The entry, or null on a miss.',
+        description:
+          'The entry, or null on a miss. A hit from the built-in dictionary also has `learned` when you accepted a meaning for the word.',
         schema: {
           type: 'object',
-          properties: { entry: { oneOf: [ref('DictionaryEntry'), { type: 'null' }] } },
+          properties: {
+            entry: { oneOf: [ref('DictionaryEntry'), { type: 'null' }] },
+            learned: ref('DictionaryEntry'),
+          },
           required: ['entry'],
         },
       },

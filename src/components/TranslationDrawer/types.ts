@@ -15,6 +15,8 @@ export interface ExpandedDictionaryEntry {
   lemmaInfo?: { stem: string; label: string };
   /** `dict` = built-in kaikki dict, `cache` = user-learned AI translation. */
   source?: 'dict' | 'cache';
+  /** The meaning that the user accepted, for a word that the dictionary also holds (#621). */
+  learned?: ExpandedDictionaryEntry;
 }
 
 export interface TranslationDrawerProps {
@@ -54,6 +56,21 @@ export interface TranslationDrawerProps {
 
   /** Existing vocab record (if word was previously saved). */
   existingEntry?: VocabEntry | null;
+  /**
+   * The meaning that Lector saves with a single word (#621): the dictionary entry, the AI
+   * translation, or the text of the user. An accept action saves the selected one.
+   * Absent for a phrase.
+   */
+  meaning?: {
+    dictionary: string | null;
+    ai: string | null;
+    custom: string;
+    choice: 'dictionary' | 'ai' | 'custom';
+    onChoose: (choice: 'dictionary' | 'ai' | 'custom') => void;
+    onCustomChange: (text: string) => void;
+    /** The user left the text entry or pressed Enter. */
+    onCustomCommit: () => void;
+  };
   /** Reader-local state, including an optimistic state awaiting persistence. */
   wordState?: WordState;
 

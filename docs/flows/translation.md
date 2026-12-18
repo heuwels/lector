@@ -238,7 +238,7 @@ When the user marks Known, sets a level, or adds to Anki, the client stores a tr
 ```mermaid
 flowchart TD
   accept[Known, level 1 to 4, or Anki] --> persist[persistAcceptedTranslation]
-  persist --> skip{Phrase or dict hit?}
+  persist --> skip{Phrase, or the selected meaning is not the AI meaning?}
   skip -->|yes| stop[No cache write]
   skip -->|no| cache[cacheAcceptedTranslation]
   cache --> inv[invalidateLookupCache]
@@ -256,3 +256,27 @@ flowchart TD
 Ignore does not write the cache. A cache hit shows the learned pill.
 
 Tests: `e2e/translation-cache.spec.ts`.
+
+## Meaning to save
+
+**App domain:** Translation
+
+A single word can have three meanings in the drawer: the dictionary entry, the AI translation, and text that the user writes. The user selects one. An accept action saves the selected meaning as the `translation` of the vocabulary entry. The accept actions are Known, a level, Save, and Add to Anki.
+
+- A new AI translation becomes the selected meaning. The dictionary entry stays as an option. This applies to In context and to Re-translate with AI.
+- When the drawer has one meaning, it shows only the free text entry. Empty free text keeps the meaning that the drawer shows.
+- When the drawer has a dictionary entry and an AI translation, it shows a radio selection. The selection has the two meanings and the free text entry.
+- On a saved word, a change of the selection saves the meaning immediately. On a word that is not saved, the selection waits for an accept action.
+- When the selected meaning is the AI translation, the accept also writes it to `cached_entries`. For a dictionary word, the cache row holds the accepted text as one sense.
+- `GET /api/dictionary/lookup` returns that row as `learned`, next to the dictionary entry. The next lookup then shows the AI translation with no AI call.
+- When the word opens again, the saved meaning selects its source. A saved meaning that is not the dictionary text or the AI text shows as free text.
+- A phrase has one meaning, and the drawer shows no selection for it.
+
+| Role | Path | Function |
+| --- | --- | --- |
+| Logic | `src/app/read/meaning.ts` | `acceptedMeaning`, `activeMeaningChoice`, `aiMeaning`, `dictionaryMeaning` |
+| Reader | `src/app/read/[bookId]/page.tsx` | `chooseMeaning`, `saveSelectedMeaning`, `acceptExistingEntry` |
+| Drawer | `src/components/TranslationDrawer/components/MeaningChoice/index.tsx` | `MeaningChoice` |
+| Engine | `api/src/lib/dictionary-db.ts` | `lookupAcceptedMeaning` |
+
+Tests: `src/app/read/meaning.test.ts`, `api/src/routes/dictionary.test.ts`, `e2e/accepted-meaning.spec.ts`.

@@ -971,6 +971,22 @@ export function lookupWord(
 }
 
 /**
+ * The meaning that the user accepted for a word that the dictionary also holds (#621).
+ *
+ * `lookupWord` reads the accepted cache only after the dictionary misses. For a dictionary
+ * word, the accepted meaning is thus a second answer, and the reader shows the two together.
+ * The key is the folded surface form, the same key that `cacheAcceptedEntry` writes.
+ */
+export function lookupAcceptedMeaning(
+  userId: string,
+  word: string,
+  language: string,
+  glossLanguage: GlossLanguageCode = DEFAULT_GLOSS_LANGUAGE,
+): ExpandedDictionaryEntry | undefined {
+  return lookupCached(userId, foldKey(word, language), language, glossLanguage);
+}
+
+/**
  * Drop the transcription delimiters an IPA string carries.
  *
  * `//` marks a phonemic transcription and `[]` a phonetic one. Both belong in a
