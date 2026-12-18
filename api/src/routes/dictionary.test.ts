@@ -415,6 +415,47 @@ describe('a pair dictionary answers a non-English gloss language (#586)', () => 
     expect(body.entry.lemmaInfo).toEqual({ stem: 'run', label: 'past form of' });
   });
 
+  test('a dictionary hit also returns the meaning that the user accepted (#621)', async () => {
+    setOverrides('alice', { en: 'es' });
+    const accept = await request('alice', '/cache', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        word: 'Water',
+        language: 'en',
+        senses: [{ partOfSpeech: 'verb', gloss: 'Regar las plantas.' }],
+      }),
+    });
+    expect(accept.status).toBe(200);
+
+    const body = await lookup('alice', 'water');
+    expect(body.entry.source).toBe('dict');
+    expect(body.entry.senses[0].gloss).toBe('Agua.');
+    expect(body.learned).toEqual({
+      word: 'water',
+      senses: [{ partOfSpeech: 'verb', gloss: 'Regar las plantas.' }],
+      source: 'cache',
+    });
+  });
+
+  test('a dictionary hit has no accepted meaning from another user or for another word', async () => {
+    setOverrides('alice', { en: 'es' });
+    setOverrides('bob', { en: 'es' });
+    await request('bob', '/cache', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        word: 'water',
+        language: 'en',
+        senses: [{ partOfSpeech: 'noun', gloss: 'El agua de Bob.' }],
+      }),
+    });
+
+    expect('learned' in (await lookup('alice', 'water'))).toBe(false);
+    expect('learned' in (await lookup('bob', 'run'))).toBe(false);
+    expect((await lookup('bob', 'water')).learned.senses[0].gloss).toBe('El agua de Bob.');
+  });
+
   test('the pair lookup never reads the English cache', async () => {
     expect((await cacheEnglish('alice', 'zzpaironly', 'English meaning')).status).toBe(200);
     setOverrides('alice', { en: 'es' });

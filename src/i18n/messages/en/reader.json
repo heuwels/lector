@@ -165,6 +165,14 @@
       "sent": "✓ Sent to Anki",
       "error": "Error — retry",
       "cancel": "Cancel"
+    },
+    "meaning": {
+      "heading": "Meaning to save",
+      "dictionary": "Dictionary",
+      "ai": "AI",
+      "custom": "Your own",
+      "customPlaceholder": "Write your own meaning",
+      "customHeading": "Your own meaning"
     }
   }
 }
