@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react
 import { IntlProvider } from 'use-intl';
 import { formats } from './formats';
 import { useInterfaceLocale } from './locale-store';
+import SignupLanguage from './SignupLanguage';
 import { DEFAULT_CATALOGUE, loadCatalogue } from './messages';
 import { activeCatalogue, formatLocale, setActiveCatalogue, TIME_ZONE } from './translator';
 
@@ -34,6 +35,7 @@ export default function I18nProvider({ children }: { children: ReactNode }) {
 
   return (
     <IntlProvider locale={tag} messages={catalogue.messages} formats={formats} timeZone={TIME_ZONE}>
+      <SignupLanguage />
       {children}
     </IntlProvider>
   );
