@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, Check, Sparkles } from 'lucide-react';
-import { seedStarterContent } from '@/lib/data-layer';
+import { getStarterStatus, seedStarterContent } from '@/lib/data-layer';
 import { LANGUAGES, selectableLanguages, type LanguageCode } from '@/lib/languages';
 import {
   getOnboardingSnapshot,
@@ -51,6 +51,27 @@ export default function SetupPage() {
   const [interests, setInterests] = useState<LearnerInterest[]>([]);
   const [dailyMinutes, setDailyMinutes] = useState(10);
   const [error, setError] = useState<string | null>(null);
+  // The language whose pack has no starter series. The guide needs a starter
+  // lesson, so the guided button is off for this language. A failed status
+  // read leaves the button on, and handleContinue then takes the library path.
+  const [noStarterLanguage, setNoStarterLanguage] = useState<LanguageCode | null>(null);
+
+  useEffect(() => {
+    if (!selectedLanguage) return;
+    let cancelled = false;
+    void getStarterStatus(selectedLanguage)
+      .then((status) => {
+        if (cancelled) return;
+        setNoStarterLanguage(status.available || status.seeded ? null : selectedLanguage);
+      })
+      .catch(() => {
+        // The network failed. Keep the button on.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedLanguage]);
+  const guideUnavailable = selectedLanguage !== null && noStarterLanguage === selectedLanguage;
 
   // A completed/skipped guide never reappears. An explicit visit while a guide
   // is in progress resumes its real starter lesson instead of beginning again.
@@ -271,14 +292,19 @@ export default function SetupPage() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="text-sm font-semibold text-foreground">Ready for your first text?</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                The guide stays inside a real starter lesson and can be left at any time.
+              <p
+                className="mt-0.5 text-xs text-muted-foreground"
+                data-testid="guided-onboarding-note"
+              >
+                {guideUnavailable
+                  ? `${LANGUAGES[selectedLanguage].name} has no starter lesson yet. Go to the library and import a text.`
+                  : 'The guide stays inside a real starter lesson and can be left at any time.'}
               </p>
             </div>
             <div className="flex flex-col-reverse gap-2 sm:flex-row">
               <Button
                 type="button"
-                variant="ghost"
+                variant={guideUnavailable ? 'default' : 'ghost'}
                 onClick={() => handleContinue(false)}
                 disabled={!selectedLanguage || pending !== null}
                 data-testid="skip-guided-onboarding"
@@ -288,7 +314,7 @@ export default function SetupPage() {
               <Button
                 type="button"
                 onClick={() => handleContinue(true)}
-                disabled={!selectedLanguage || pending !== null}
+                disabled={!selectedLanguage || pending !== null || guideUnavailable}
                 data-testid="start-guided-onboarding"
               >
                 {pending ? 'Preparing lesson…' : 'Start guided lesson'}
