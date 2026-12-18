@@ -37,6 +37,20 @@ Both files also carry `ghcr.io/heuwels/lector` as a commented-out line. Swap whi
 
 For cloud mode, Anki, backups, and adoption of self-host data, see the root [README.md](../README.md).
 
+## Text-to-speech server
+
+Lector can speak through your own OpenAI-compatible speech server. Any backend that serves `POST /v1/audio/speech` works. Examples are Speaches, Kokoro-FastAPI, OpenedAI Speech, and OpenAI.
+
+- `TTS_URL`: the base URL of the server. This variable turns the backend on. From a container, use `http://host.docker.internal:<port>` for a server on the host.
+- `TTS_API_KEY`: an optional bearer token.
+- `TTS_MODEL`: the model name in the request. Default `tts-1`.
+- `TTS_VOICE`: one voice for each language, or a voice per language with an optional default. Example: `es:ef_dora,fr:ff_siwis,alloy`. Default `alloy`.
+- `TTS_SEND_LANGUAGE=1`: add a `language` field to the request. Some multilingual servers need it. OpenAI rejects it.
+
+When `TTS_URL` is set, the server replaces Google Cloud TTS for each language that has a Google voice. A language that uses eSpeak NG stays on eSpeak NG, unless `TTS_VOICE` has an entry for its code. Lector asks for MP3 and caches the audio. If the server fails, the app uses the browser voice.
+
+In Settings, select **Managed voice** to use the server.
+
 ## Cost controls
 
 The app caches synthesized audio. Repeat requests for the same language, voice, rate, and text come from the cache. Default store: `DATA_DIR/tts-cache`.

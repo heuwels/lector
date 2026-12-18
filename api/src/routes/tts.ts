@@ -6,6 +6,12 @@ import { getCurrentUserId } from '../lib/user';
 import { getLanguageConfig } from '../lib/languages';
 import { entitlements, planLimitResponse, type UsageReservation } from '../lib/entitlements';
 import { getTtsCache, ttsCacheKey } from '../lib/tts-cache';
+import {
+  clampOpenAiTtsSpeed,
+  openAiTtsConfigFromEnv,
+  openAiTtsVoiceFor,
+  synthesizeWithOpenAiTts,
+} from '../lib/tts-openai';
 
 const GOOGLE_TTS_URL = 'https://texttospeech.googleapis.com/v1/text:synthesize';
 const MAX_TTS_BODY_BYTES = 32 * 1024;
@@ -75,7 +81,8 @@ const app = new Hono();
 
 // POST /api/tts — synthesize speech, returned as base64. Dispatches on the
 // language pack's pronunciation capability (#307 §3.2): Google Cloud TTS for
-// the national-language packs, self-hosted eSpeak NG for Esperanto, and an
+// the national-language packs (or the OpenAI-compatible server in TTS_URL,
+// #663), self-hosted eSpeak NG for Esperanto, and an
 // explicit no-audio answer for `audio: 'none'` languages (disputed or
 // reconstructed pronunciation), which must NOT trigger the client's
 // browser-voice fallback.
@@ -106,6 +113,55 @@ app.post(
       if (audio === 'none') {
         // No `fallback: true`: nothing should speak this language (#307 §3.2a).
         return c.json({ error: 'This language has no synthesized voice', noAudio: true }, 404);
+      }
+
+      // A self-hoster's own OpenAI-compatible speech server (#663). TTS_URL
+      // turns it on, and it then replaces Google for each pack with a Google
+      // voice. An eSpeak-only pack stays on eSpeak, because a general speech
+      // model cannot speak it. A `code:voice` entry in TTS_VOICE for that
+      // language is the opt-in.
+      const customTts = openAiTtsConfigFromEnv();
+      if (customTts && (audio.includes('google') || customTts.voices.has(lang))) {
+        const rateNum = typeof rate === 'number' ? rate : 0.9;
+        const speed = clampOpenAiTtsSpeed(rateNum);
+        const voice = openAiTtsVoiceFor(customTts, lang);
+        const cache = getTtsCache();
+        // The server, the model and the voice go in the key, so a change of
+        // backend does not replay audio from the old one.
+        const cacheKey = ttsCacheKey({
+          language: lang,
+          voice: `openai:${customTts.baseUrl}:${customTts.model}:${voice}`,
+          rate: speed,
+          text,
+        });
+        const hit = await cache.get(cacheKey);
+        if (hit) {
+          return c.json({
+            audioContent: Buffer.from(hit).toString('base64'),
+            contentType: 'audio/mp3',
+            cached: true,
+          });
+        }
+
+        // The same meter as the Google path. A self-host plan has no limit.
+        const verdict = entitlements.reserve(userId, 'ttsCharsPerMonth', text.length);
+        if (!verdict.allowed) return planLimitResponse(c, verdict);
+        reservation = verdict.reservation;
+
+        let bytes: Uint8Array;
+        try {
+          bytes = await synthesizeWithOpenAiTts(customTts, { text, language: lang, voice, speed });
+        } catch (err) {
+          console.error('OpenAI-compatible TTS error:', err);
+          // `fallback: true` lets the client use a browser voice.
+          return c.json({ error: 'TTS server error', fallback: true }, 502);
+        }
+        earned = true;
+        await cache.put(cacheKey, bytes);
+        return c.json({
+          audioContent: Buffer.from(bytes).toString('base64'),
+          contentType: 'audio/mp3',
+        });
       }
 
       // Engine dispatch: packs declare their engines best-first. Today each
