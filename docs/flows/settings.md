@@ -122,7 +122,9 @@ The server accepts `en` and each pack with `canGloss: true`. The preview variabl
 
 **App domain:** Settings
 
-The interface language is the language of the app text. It is not the gloss language. English is the only interface language today, and Settings shows no control for it. Read [`docs/i18n.md`](../i18n.md) for the catalogue and the locale rules.
+The interface language is the language of the app text. It is not the gloss language. The interface languages are English and Spanish. Spanish is a partial locale: a screen with no translation shows English.
+
+`InterfaceLanguageSettings` is the control, in the Appearance block. It saves the selection on the device with `setLocale()`, not in the account. Read [`docs/i18n.md`](../i18n.md) for the catalogue and the locale rules.
 
 `PracticeSettings` names the gloss language in its translation hint. `useEffectiveGlossLanguage` in `src/lib/use-gloss-language.ts` reads `GET /api/settings/gloss-languages` for that name.
 

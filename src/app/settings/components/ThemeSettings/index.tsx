@@ -1,6 +1,7 @@
 import { useTranslations } from '@/i18n';
 import { type Theme } from '@/types/theme';
 import { useTheme } from '@/utils/hooks';
+import InterfaceLanguageSettings from '../InterfaceLanguageSettings';
 
 const THEMES: Theme[] = ['light', 'dark', 'system'];
 
@@ -34,6 +35,7 @@ export default function ThemeSettings() {
           ))}
         </div>
       </div>
+      <InterfaceLanguageSettings />
     </section>
   );
 }

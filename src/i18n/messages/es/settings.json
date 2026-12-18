@@ -1,0 +1,131 @@
+{
+  "title": "Ajustes",
+  "languages": {
+    "heading": "Idiomas",
+    "description": "El selector de idiomas muestra estos idiomas. Quita un idioma para acortar la lista. Tus palabras, textos y tarjetas de ese idioma se conservan en el servidor.",
+    "inUse": "En uso",
+    "remove": "Quitar {language}",
+    "addPlaceholder": "Añadir un idioma…",
+    "add": "Añadir",
+    "added": "{language} añadido",
+    "removed": "{language} quitado",
+    "saveFailed": "No se pudieron guardar tus idiomas"
+  },
+  "prose": {
+    "heading": "Texto de lectura",
+    "description": "Cómo muestra el lector una lección. Ajusta lo que quieras en Todos los idiomas y después corrige un idioma si su escritura necesita otro tratamiento. Estos ajustes se guardan en este dispositivo.",
+    "allLanguages": "Todos los idiomas",
+    "hasOwnSettings": "tiene ajustes propios",
+    "customisedNotice": "{language} tiene ajustes propios. Todo lo que no cambies sigue los ajustes de Todos los idiomas.",
+    "inheritsNotice": "{language} sigue tus ajustes de Todos los idiomas. Mueve un control y guarda para corregir uno de ellos.",
+    "setForLanguage": "· ajustado para {language}",
+    "resetToDefaults": "Restablecer los valores por defecto",
+    "resetLanguage": "Restablecer {language}",
+    "unsavedStatus": "La muestra de arriba enseña tus cambios. Guarda para aplicarlos al lector.",
+    "defaultsStatus": "Los valores por defecto son {fontSize}px, grosor {fontWeight}, interletraje 0 e interlineado {lineHeight}.",
+    "resetStatus": "Al restablecer, {language} vuelve a seguir Todos los idiomas.",
+    "controls": {
+      "fontSize": {
+        "label": "Tamaño de letra",
+        "hint": "El tamaño del texto de una lección."
+      },
+      "fontWeight": {
+        "label": "Grosor de letra",
+        "hint": "El grosor con el que se ve cada palabra."
+      },
+      "letterSpacing": {
+        "label": "Interletraje",
+        "hint": "El espacio entre las letras. Un valor negativo las acerca."
+      },
+      "lineHeight": {
+        "label": "Interlineado",
+        "hint": "El espacio entre las líneas, como múltiplo del tamaño de letra."
+      }
+    }
+  },
+  "practice": {
+    "heading": "Práctica",
+    "clozeHeading": "Ajustes de cloze",
+    "translationLabel": "Traducción",
+    "translationHint": "Oculta por defecto la traducción al {language} durante la práctica. Cámbialo en cualquier momento con <shortcut></shortcut>.",
+    "shown": "Visible",
+    "hidden": "Oculta"
+  },
+  "theme": {
+    "heading": "Apariencia",
+    "label": "Tema",
+    "options": {
+      "light": "claro",
+      "dark": "oscuro",
+      "system": "sistema"
+    }
+  },
+  "interfaceLanguage": {
+    "label": "Idioma de la interfaz",
+    "hint": "El idioma de los menús y los botones. Se guarda en este dispositivo.",
+    "partialNotice": "La traducción a este idioma no está completa. Algunas pantallas siguen en inglés."
+  },
+  "timezone": {
+    "heading": "Zona horaria",
+    "description": "Las estadísticas diarias, las rachas y los días de repaso cambian a medianoche en esta zona horaria.",
+    "auto": "Automática — zona horaria del servidor",
+    "useDevice": "Usar la zona horaria de este dispositivo ({timezone})",
+    "updated": "Zona horaria cambiada a {timezone}",
+    "updateFailed": "No se pudo cambiar la zona horaria"
+  },
+  "knownWordsImport": {
+    "heading": "Importar palabras conocidas",
+    "description": "Importa las palabras que ya conoces. Admite <strong>exportaciones de LingQ</strong> (con niveles de estado y traducciones) o listas sencillas de palabras.",
+    "lingqSteps": "LingQ: Vocabulary → Settings gear → Export LingQs → sube aquí el archivo CSV",
+    "uploadLabel": "Subir archivo CSV",
+    "uploadHint": "Un CSV con las palabras en la primera columna, o un archivo de texto",
+    "pasteLabel": "O pega las palabras (una por línea)",
+    "pastePlaceholder": "die\nen\nis\nvan\n...",
+    "import": "Importar",
+    "noWords": "No hay palabras que importar.",
+    "noData": "El archivo no contiene datos.",
+    "imported": "Se importaron {count} palabras como conocidas.",
+    "importFailed": "No se pudieron importar las palabras conocidas",
+    "lingqNoTermColumn": "No se encontró la columna 'term' en la exportación de LingQ.",
+    "lingqImported": "Se importaron {total} palabras de LingQ: {known} conocidas, {learning} en aprendizaje.",
+    "fileFailed": "Error al importar el archivo: {reason}"
+  },
+  "export": {
+    "heading": "Exportar datos",
+    "vocabCsv": "Exportar vocabulario (CSV)",
+    "vocabJson": "Exportar vocabulario (JSON)",
+    "knownWords": "Exportar palabras conocidas",
+    "csvDone": "Vocabulario exportado como CSV.",
+    "jsonDone": "Vocabulario exportado como JSON.",
+    "knownWordsDone": "{count, plural, one {Se exportó # palabra conocida} other {Se exportaron # palabras conocidas}}.",
+    "failed": "La exportación falló: {reason}"
+  },
+  "data": {
+    "heading": "Datos de aprendizaje",
+    "description": "Descarga tus colecciones y lecciones, la posición de lectura, el vocabulario, la práctica de frases y el calendario de repaso, el diario y las estadísticas. Las claves de API y las direcciones de los proveedores nunca se incluyen.",
+    "export": "Exportar todos los datos de aprendizaje",
+    "import": "Importar datos de aprendizaje",
+    "imported": "Datos de aprendizaje importados",
+    "importedSummary": "{collections} colecciones, {lessons} lecciones, {vocab} de vocabulario, {knownWords} palabras conocidas, {clozeSentences} frases de cloze.",
+    "invalidFile": "El formato del archivo de copia no es válido",
+    "importError": "La importación falló",
+    "importFailed": "La importación falló: {reason}"
+  },
+  "deleteAccount": {
+    "heading": "Eliminar la cuenta",
+    "warning": "Elimina de forma permanente tu cuenta y <strong>todos</strong> tus datos: libros, vocabulario, progreso de cloze, entradas del diario, historial de chat y ajustes. Esta acción no se puede deshacer, y es distinta de la exportación de una copia de arriba.",
+    "billingWarning": "Si tienes una suscripción de pago, cancélala primero: eliminar tu cuenta aquí <strong>no</strong> cancela la facturación (Paddle, nuestro comerciante registrado, gestiona los pagos; el enlace para gestionar la suscripción está en los correos de recibo de Paddle).",
+    "sent": "Revisa tu correo y abre <strong>en este navegador</strong> el enlace que acabamos de enviarte para eliminar tu cuenta de forma permanente. El enlace caduca en 24 horas.",
+    "start": "Eliminar la cuenta…",
+    "confirmLabel": "Escribe <phrase></phrase> para confirmar",
+    "sending": "Enviando…",
+    "confirm": "Eliminar mi cuenta",
+    "startFailed": "No se pudo iniciar la eliminación de la cuenta. Inténtalo de nuevo."
+  },
+  "about": {
+    "heading": "Acerca de",
+    "build": "Versión",
+    "commit": "Commit",
+    "built": "Compilado"
+  }
+}

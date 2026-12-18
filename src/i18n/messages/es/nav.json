@@ -1,0 +1,37 @@
+{
+  "links": {
+    "library": "Biblioteca",
+    "practice": "Práctica",
+    "journal": "Diario",
+    "vocab": "Vocabulario",
+    "stats": "Estadísticas",
+    "settings": "Ajustes",
+    "admin": "Administración"
+  },
+  "tour": {
+    "practiceTitle": "Practica después",
+    "practiceBody": "Ve a la pestaña Práctica para repasar las palabras más tarde.",
+    "vocabTitle": "Tu vocabulario",
+    "vocabBody": "Repasa en la pestaña Vocabulario las palabras con las que has trabajado."
+  },
+  "sidebar": {
+    "expand": "Expandir la barra lateral",
+    "collapse": "Contraer la barra lateral"
+  },
+  "account": {
+    "signOut": "Cerrar sesión"
+  },
+  "theme": {
+    "light": "Claro",
+    "dark": "Oscuro",
+    "system": "Sistema"
+  },
+  "languagePicker": {
+    "triggerLabel": "Idioma: {language}",
+    "menuLabel": "Seleccionar idioma",
+    "add": "Añadir un idioma",
+    "knownWords": "Palabras conocidas: {count}",
+    "knownWordsThousands": "{thousands} mil",
+    "changeFailed": "No se pudo cambiar el idioma"
+  }
+}
