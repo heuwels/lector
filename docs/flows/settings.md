@@ -24,6 +24,22 @@ The `settings` table stores JSON values. Secret keys return a redaction sentinel
 - TTS settings write voice keys. See [Listen](listen.md).
 - Anki settings write the AnkiConnect URL. See [Anki](anki.md).
 
+## Word lookup
+
+**App domain:** Settings
+
+The Word lookup setting selects how the reader shows a word below 1024px. The values are Popup and Drawer. Popup is the default. A screen of 1024px or wider always shows the drawer.
+
+| Role | Path | Function |
+| --- | --- | --- |
+| UI | `src/app/settings/components/WordLookupSettings/index.tsx` | `WordLookupSettings` |
+| Storage | `src/utils/storage.ts` | `readWordPanelStyle`, `writeWordPanelStyle` |
+| Hook | `src/utils/hooks.ts` | `useWordPanelStyle` |
+
+The setting is in browser storage, key `lector-word-panel-style`. It does not write the `settings` table. The reading text setting uses browser storage for the same reason. A phone and a desktop can need different values. See [Popup and drawer](translation.md#popup-and-drawer).
+
+Tests: `e2e/word-popup.spec.ts`.
+
 ## Configure LLM
 
 **App domain:** Settings

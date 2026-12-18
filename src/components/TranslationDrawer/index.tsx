@@ -1,14 +1,17 @@
 'use client';
 
-import { useEffect, useRef, useCallback, useState, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useRef, useCallback, useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import type { WordState } from '@/types';
 import { sentenceContainsWord } from '@/lib/words';
-import { useActiveLanguage, useScreenSize } from '@/utils/hooks';
+import { useActiveLanguage, useScreenSize, useWordPanelStyle } from '@/utils/hooks';
+import { isSmallScreen } from '@/lib/word-panel-style';
+import { isWordVisible, popupPosition } from './popup-position';
 import { TranslationDrawerProps } from './types';
+import type { WordAnchor } from '@/components/MarkdownReader/types';
 import { wordStateColors, wordStateLabels } from './constants';
-import { ChevronRight, RefreshCw, Sparkles, Volume2, X, Zap } from 'lucide-react';
+import { ChevronRight, Maximize2, RefreshCw, Sparkles, Volume2, X, Zap } from 'lucide-react';
 import TargetText from '@/components/TargetText';
 import NestedWordButton from './components/NestedWordButton';
 import Gloss from './components/Gloss';
@@ -17,10 +20,16 @@ import { lookupAnnouncement } from './lookup-announcement';
 export { type ExpandedDictionaryEntry } from './types';
 export { TranslationDrawerSlot } from './slot';
 
+/** Every reader word carries this attribute. */
+const WORD_SELECTOR = '[data-word-state]';
+/** Movement in CSS pixels over which a press is a drag, not a tap. */
+const TAP_SLOP_PX = 10;
+
 export default function TranslationDrawer({
   isOpen: rawIsOpen,
   word,
   sentence,
+  anchor,
   entry,
   aiTranslation,
   aiPartOfSpeech,
@@ -52,6 +61,7 @@ export default function TranslationDrawer({
   const drawerRef = useRef<HTMLDivElement>(null);
   const [relatedExpanded, setRelatedExpanded] = useState(false);
   const screenSize = useScreenSize();
+  const panelStyle = useWordPanelStyle();
   // Anki push status for single-word cards
   const [ankiStatus, setAnkiStatus] = useState<'idle' | 'loading' | 'done' | 'error'>('idle');
   // Cloze picker state for phrase selections
@@ -75,6 +85,47 @@ export default function TranslationDrawer({
   const isOpen = useMemo(() => docked || rawIsOpen, [docked, rawIsOpen]);
   const idle = docked && !word.trim();
 
+  // "All details" moves the lookup to the drawer until the next lookup opens.
+  const [expanded, setExpanded] = useState(false);
+  const [prevRawIsOpen, setPrevRawIsOpen] = useState(rawIsOpen);
+  if (rawIsOpen !== prevRawIsOpen) {
+    setPrevRawIsOpen(rawIsOpen);
+    if (rawIsOpen) setExpanded(false);
+  }
+
+  // A lookup with no anchor (Practice, or a phrase with no word element) has
+  // nowhere to put a popup, so it uses the drawer.
+  const popupMode =
+    !docked && isSmallScreen(screenSize) && panelStyle === 'popup' && !expanded && !!anchor;
+  const popupOpen = popupMode && rawIsOpen;
+
+  // The popup stays mounted for the 150 ms fade after it closes.
+  const [popupMounted, setPopupMounted] = useState(popupOpen);
+  const [popupClosing, setPopupClosing] = useState(false);
+  const [popupEntering, setPopupEntering] = useState(popupOpen);
+  if (popupOpen && !popupMounted) {
+    setPopupMounted(true);
+    setPopupClosing(false);
+    setPopupEntering(true);
+  } else if (popupOpen && popupClosing) {
+    setPopupClosing(false);
+  } else if (!popupOpen && popupMounted && !popupClosing) {
+    setPopupClosing(true);
+  }
+  useEffect(() => {
+    if (!popupEntering) return;
+    const raf = requestAnimationFrame(() => setPopupEntering(false));
+    return () => cancelAnimationFrame(raf);
+  }, [popupEntering]);
+  useEffect(() => {
+    if (!popupClosing) return;
+    const timer = setTimeout(() => {
+      setPopupMounted(false);
+      setPopupClosing(false);
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [popupClosing]);
+
   useEffect(() => {
     if (!isOpen || docked) return;
     const handleKey = (e: KeyboardEvent) => {
@@ -84,13 +135,112 @@ export default function TranslationDrawer({
     return () => document.removeEventListener('keydown', handleKey);
   }, [isOpen, onClose, docked]);
 
-  // Click-outside-to-close intentionally omitted: it races with the
-  // new-word click handler (mousedown closes the drawer before the click
-  // fires on the new word). Users dismiss with Esc or the close button,
-  // and clicking another word simply switches the drawer to that word.
+  // The drawer has no click-outside close, because it races with the click on
+  // the next word. The popup closes on a tap, below.
+
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  const popupRef = useRef<HTMLDivElement>(null);
+  const [popupPos, setPopupPos] = useState<{ top: number; left: number } | null>(null);
+
+  // The popup follows the word on a scroll, a resize or a rotation, and closes
+  // when the word leaves the visible part of the reader.
+  useLayoutEffect(() => {
+    if (!popupOpen || !anchor) return;
+    const el = popupRef.current;
+    if (!el) return;
+    const clicked: WordAnchor = anchor;
+    let frame = 0;
+    const place = (closeIfHidden: boolean) => {
+      frame = 0;
+      const target = clicked.element?.isConnected ? clicked.element : null;
+      const box = target ? target.getBoundingClientRect() : clicked;
+      const viewport = { width: window.innerWidth, height: window.innerHeight };
+      if (target && closeIfHidden) {
+        const scroller = target.closest('[data-reader-content]')?.getBoundingClientRect();
+        const visible = scroller ?? {
+          top: 0,
+          left: 0,
+          bottom: viewport.height,
+          right: viewport.width,
+        };
+        if (!isWordVisible(box, visible)) {
+          onCloseRef.current();
+          return;
+        }
+      }
+      setPopupPos(popupPosition(box, { width: el.offsetWidth, height: el.offsetHeight }, viewport));
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(() => place(true));
+    };
+    place(false);
+    const ro = new ResizeObserver(schedule);
+    ro.observe(el);
+    window.addEventListener('resize', schedule);
+    document.addEventListener('scroll', schedule, true);
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+      window.removeEventListener('resize', schedule);
+      document.removeEventListener('scroll', schedule, true);
+    };
+  }, [popupOpen, anchor]);
+
+  // A tap outside the popup closes it, a tap on a word moves it there, and a
+  // scroll or a drag does neither. A touch scroll ends in pointercancel.
+  useEffect(() => {
+    if (!popupOpen) return;
+    let press: { id: number; x: number; y: number } | null = null;
+    const handleDown = (e: PointerEvent) => {
+      const target = e.target instanceof Element ? e.target : null;
+      const keep =
+        !!target && (!!popupRef.current?.contains(target) || !!target.closest(WORD_SELECTOR));
+      press = keep ? null : { id: e.pointerId, x: e.clientX, y: e.clientY };
+    };
+    const handleUp = (e: PointerEvent) => {
+      if (!press || press.id !== e.pointerId) return;
+      const moved = Math.hypot(e.clientX - press.x, e.clientY - press.y) > TAP_SLOP_PX;
+      press = null;
+      if (!moved) onCloseRef.current();
+    };
+    const handleCancel = () => {
+      press = null;
+    };
+    document.addEventListener('pointerdown', handleDown, true);
+    document.addEventListener('pointerup', handleUp, true);
+    document.addEventListener('pointercancel', handleCancel, true);
+    return () => {
+      document.removeEventListener('pointerdown', handleDown, true);
+      document.removeEventListener('pointerup', handleUp, true);
+      document.removeEventListener('pointercancel', handleCancel, true);
+    };
+  }, [popupOpen]);
 
   const handleSpeakWord = useCallback(() => onSpeak(word), [onSpeak, word]);
   const handleSpeakSentence = useCallback(() => onSpeak(sentence), [onSpeak, sentence]);
+
+  // A popup action shows its colour, then closes 180 ms later. A new lookup
+  // cancels the close, so it never closes the next word.
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useLayoutEffect(
+    () => () => {
+      if (closeTimer.current) clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    },
+    [word, anchor],
+  );
+  const actAndClose = useCallback((action: () => void) => {
+    action();
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(() => {
+      closeTimer.current = null;
+      onCloseRef.current();
+    }, 180);
+  }, []);
 
   // Languages with `pronunciation.audio: 'none'` (#307 §3.2a) have no sensible
   // synthesized voice — the speaker buttons absent themselves entirely.
@@ -116,6 +266,14 @@ export default function TranslationDrawer({
     error,
     hasResult: !!(hasRichEntry || fallbackTranslation || aiContextTranslation || aiPhraseDetails),
   });
+
+  // The popup shows the first sense only. The drawer shows the rest.
+  const firstSense = !aiContextTranslation && hasRichEntry ? senses[0] : null;
+  const primaryPartOfSpeech = aiContextTranslation
+    ? aiContextPartOfSpeech
+    : firstSense
+      ? firstSense.partOfSpeech
+      : aiPartOfSpeech;
 
   const content = (
     <div
@@ -768,7 +926,220 @@ export default function TranslationDrawer({
     </div>
   );
 
+  const popupContent = (
+    <div
+      ref={popupRef}
+      data-testid="word-popup"
+      role="dialog"
+      aria-label={`Definition of ${word}`}
+      className={clsx(
+        'fixed z-50 w-80 max-w-[calc(100vw-16px)] origin-top rounded-xl border border-border bg-popover shadow-2xl transition-[opacity,transform] duration-150 ease-in print:hidden',
+        popupClosing || popupEntering
+          ? 'pointer-events-none scale-95 opacity-0'
+          : 'scale-100 opacity-100',
+      )}
+      style={{
+        top: popupPos?.top ?? -9999,
+        left: popupPos?.left ?? -9999,
+        visibility: popupPos ? 'visible' : 'hidden',
+      }}
+    >
+      <div
+        className="sr-only"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        data-testid="lookup-announcement"
+      >
+        {announcement}
+      </div>
+
+      <div className="flex items-start justify-between gap-2 border-b border-border px-3 py-2.5">
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span
+              className={`h-2 w-2 flex-shrink-0 rounded-full ${stateColors.dot}`}
+              title={wordStateLabels[currentState]}
+            />
+            <h2 className="text-base font-semibold break-words text-foreground">
+              <TargetText>{word}</TargetText>
+            </h2>
+            {speakable && (
+              <button
+                onClick={handleSpeakWord}
+                className="rounded p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                title="Hear pronunciation"
+                aria-label="Hear pronunciation"
+              >
+                <Volume2 className="h-4 w-4" />
+              </button>
+            )}
+            {entry?.ipa && (
+              <TargetText
+                className={`text-xs text-muted-foreground ${
+                  pack.script.direction === 'rtl' ? '' : 'font-mono'
+                }`}
+                as="span"
+              >
+                {entry.ipa}
+              </TargetText>
+            )}
+          </div>
+          {entry?.lemmaInfo && (
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {entry.lemmaInfo.label}{' '}
+              {onLookupWord ? (
+                <NestedWordButton
+                  word={entry.lemmaInfo.stem}
+                  onLookupWord={onLookupWord}
+                  testId="lemma-stem-link"
+                />
+              ) : (
+                <TargetText className="font-medium text-foreground" as="span">
+                  {entry.lemmaInfo.stem}
+                </TargetText>
+              )}
+            </p>
+          )}
+        </div>
+        <button
+          onClick={onClose}
+          className="flex-shrink-0 rounded-lg p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          aria-label="Close"
+          title="Close (Esc)"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+
+      <div className="px-3 py-2.5" data-testid="word-popup-gloss">
+        {isLoading ? (
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+            Looking up…
+          </div>
+        ) : error ? (
+          <p className="text-sm text-destructive">{error}</p>
+        ) : aiContextTranslation || firstSense || fallbackTranslation ? (
+          <div className="text-sm leading-relaxed text-foreground">
+            {primaryPartOfSpeech && (
+              <span className="mr-1.5 inline-block rounded bg-muted px-1.5 py-0.5 align-middle text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">
+                {primaryPartOfSpeech}
+              </span>
+            )}
+            {aiContextTranslation ??
+              (firstSense ? (
+                <Gloss text={firstSense.gloss} onLookupWord={onLookupWord} />
+              ) : (
+                fallbackTranslation
+              ))}
+            {isStreaming && (
+              <span
+                className="-mb-0.5 ml-0.5 inline-block h-3.5 w-1.5 animate-pulse bg-primary"
+                aria-hidden="true"
+              />
+            )}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground italic">No definition found.</p>
+        )}
+      </div>
+
+      {(onSetLevel || onMarkKnown || onIgnore) && (
+        <div className="space-y-2 border-t border-border bg-muted/50 px-3 py-2.5">
+          {onboardingSaveProgress && (
+            <div
+              className="rounded-lg border border-[var(--gold-lip)] bg-[var(--gold-soft)] p-2"
+              data-testid="onboarding-drawer-progress"
+              role="status"
+            >
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-foreground">
+                  {onboardingSaveProgress.currentWordSaved
+                    ? 'Added to your first review'
+                    : 'Choose level 1–4 to add this word'}
+                </span>
+                <span className="shrink-0 font-bold text-[var(--gold-strong)]">
+                  {Math.min(onboardingSaveProgress.savedCount, onboardingSaveProgress.target)}/
+                  {onboardingSaveProgress.target}
+                </span>
+              </div>
+            </div>
+          )}
+          {onSetLevel && (
+            <div className="flex gap-1.5">
+              {[1, 2, 3, 4].map((level) => {
+                const stateKey = `level${level}` as WordState;
+                const isActive = currentState === stateKey;
+                const colors = wordStateColors[stateKey];
+                return (
+                  <button
+                    key={level}
+                    onClick={() => actAndClose(() => onSetLevel(level as 1 | 2 | 3 | 4))}
+                    data-testid={`word-level-${level}`}
+                    aria-label={`Save at learning level ${level}`}
+                    className={`h-8 flex-1 cursor-pointer rounded-lg text-sm font-semibold transition-all ${
+                      isActive
+                        ? `${colors.bg} ${colors.text} ring-2 ring-offset-1 ring-offset-popover ${colors.ring}`
+                        : 'bg-muted text-muted-foreground hover:bg-accent'
+                    }`}
+                    title={`Level ${level} (${level})`}
+                  >
+                    {level}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {(onMarkKnown || onIgnore) && (
+            <div className="flex gap-1.5">
+              {onMarkKnown && (
+                <button
+                  onClick={() => actAndClose(onMarkKnown)}
+                  data-testid="mark-word-known"
+                  className={`h-8 flex-1 cursor-pointer rounded-lg px-2.5 text-sm font-medium transition-colors ${
+                    currentState === 'known'
+                      ? 'bg-primary text-primary-foreground ring-2 ring-primary ring-offset-1 ring-offset-popover'
+                      : 'bg-muted text-foreground hover:bg-[var(--primary-soft)] hover:text-[var(--primary-text)]'
+                  }`}
+                  title="Mark as known (K)"
+                >
+                  ✓ Known
+                </button>
+              )}
+              {onIgnore && (
+                <button
+                  onClick={() => actAndClose(onIgnore)}
+                  data-testid="ignore-word"
+                  className={`h-8 flex-1 cursor-pointer rounded-lg px-2.5 text-sm font-medium transition-colors ${
+                    currentState === 'ignored'
+                      ? 'bg-muted-foreground text-card ring-2 ring-muted-foreground ring-offset-1 ring-offset-popover'
+                      : 'bg-muted text-foreground hover:bg-accent'
+                  }`}
+                  title="Ignore (X)"
+                >
+                  ✕ Ignore
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      <button
+        onClick={() => setExpanded(true)}
+        data-testid="word-popup-details"
+        className="flex w-full items-center justify-center gap-1.5 rounded-b-xl border-t border-border px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground"
+        title="Show all details in the drawer"
+      >
+        <Maximize2 className="h-3.5 w-3.5" />
+        All details
+      </button>
+    </div>
+  );
+
   if (typeof document === 'undefined') return null;
+  if (popupMode) return popupMounted ? createPortal(popupContent, document.body) : null;
   if (docked) return content;
   return createPortal(content, document.body);
 }

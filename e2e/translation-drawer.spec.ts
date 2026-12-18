@@ -134,6 +134,8 @@ test.describe('Translation drawer — dictionary lookup pipeline', () => {
 
     await page.locator('[data-testid="cloze-word"]').first().click();
     await expect(drawer).toHaveClass(/translate-x-0/, { timeout: 5000 });
+    // Practice gives no word anchor, so a small screen uses the drawer, not the popup.
+    await expect(page.getByTestId('word-popup')).toHaveCount(0);
 
     await page.keyboard.press('Escape');
     await expect(drawer).toHaveClass(/translate-x-full/);

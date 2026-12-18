@@ -104,7 +104,7 @@ test.describe('Reader phrase selection on touch', () => {
     if (collectionId) await page.request.delete(apiUrl(`/api/collections/${collectionId}`));
   });
 
-  test('long-press and drag selects a phrase and opens the drawer', async ({ page, context }) => {
+  test('long-press and drag selects a phrase and opens the popup', async ({ page, context }) => {
     const finger = await touch(context, page);
     const from = await centreOf(page, 0);
     const to = await centreOf(page, 2);
@@ -118,9 +118,9 @@ test.describe('Reader phrase selection on touch', () => {
     await expect(page.locator('[data-phrase-dragging]')).toHaveCount(3);
     await finger.end();
 
-    const drawer = page.getByTestId('translation-drawer');
-    await expect(drawer).toHaveClass(/translate-x-0/, { timeout: 5000 });
-    await expect(drawer.getByRole('heading').first()).toHaveText('Die groot hond');
+    const popup = page.getByTestId('word-popup');
+    await expect(popup).toBeVisible({ timeout: 5000 });
+    await expect(popup.getByRole('heading').first()).toHaveText('Die groot hond');
 
     // The drag markers give way to the committed highlight.
     await expect(page.locator('[data-phrase-dragging]')).toHaveCount(0);
@@ -134,9 +134,9 @@ test.describe('Reader phrase selection on touch', () => {
     await finger.move(await centreOf(page, 0));
     await finger.end();
 
-    const drawer = page.getByTestId('translation-drawer');
-    await expect(drawer).toHaveClass(/translate-x-0/, { timeout: 5000 });
-    await expect(drawer.getByRole('heading').first()).toHaveText('Die groot hond');
+    const popup = page.getByTestId('word-popup');
+    await expect(popup).toBeVisible({ timeout: 5000 });
+    await expect(popup.getByRole('heading').first()).toHaveText('Die groot hond');
   });
 
   test('a drag without a hold scrolls and selects nothing', async ({ page, context }) => {
@@ -165,9 +165,9 @@ test.describe('Reader phrase selection on touch', () => {
     await page.waitForTimeout(HOLD_MS);
     await finger.end();
 
-    const drawer = page.getByTestId('translation-drawer');
-    await expect(drawer).toHaveClass(/translate-x-0/, { timeout: 5000 });
-    await expect(drawer.getByRole('heading').first()).toHaveText('groot');
+    const popup = page.getByTestId('word-popup');
+    await expect(popup).toBeVisible({ timeout: 5000 });
+    await expect(popup.getByRole('heading').first()).toHaveText('groot');
     await expect(page.locator('[data-phrase-highlighted]')).toHaveCount(0);
     await expect(page.locator('[data-active-word]')).toHaveCount(1);
   });
@@ -181,8 +181,8 @@ test.describe('Reader phrase selection on touch', () => {
     await finger.move(await centreOf(page, wrapped));
     await finger.end();
 
-    const drawer = page.getByTestId('translation-drawer');
-    await expect(drawer).toHaveClass(/translate-x-0/, { timeout: 5000 });
+    const popup = page.getByTestId('word-popup');
+    await expect(popup).toBeVisible({ timeout: 5000 });
     // Every word from the first line and the wrap target, and nothing after it.
     await expect(page.locator('[data-phrase-highlighted]')).toHaveCount(wrapped + 1);
   });
@@ -194,13 +194,13 @@ test.describe('Reader phrase selection on touch', () => {
     await finger.move(await centreOf(page, 2));
     await finger.end();
 
-    const drawer = page.getByTestId('translation-drawer');
-    await expect(drawer).toHaveClass(/translate-x-0/, { timeout: 5000 });
+    const popup = page.getByTestId('word-popup');
+    await expect(popup).toBeVisible({ timeout: 5000 });
 
     // A click on the word under the finger would clear the phrase and show one
     // word. Give any such click time to land, then prove nothing changed.
     await page.waitForTimeout(400);
-    await expect(drawer.getByRole('heading').first()).toHaveText('Die groot hond');
+    await expect(popup.getByRole('heading').first()).toHaveText('Die groot hond');
     await expect(page.locator('[data-phrase-highlighted]')).toHaveCount(3);
     await expect(page.locator('[data-active-word]')).toHaveCount(0);
   });
@@ -273,9 +273,9 @@ test.describe('Reader phrase selection on touch in a transcript', () => {
     await finger.move(await boxOf(1));
     await finger.end();
 
-    const drawer = page.getByTestId('translation-drawer');
-    await expect(drawer).toHaveClass(/translate-x-0/, { timeout: 5000 });
-    await expect(drawer.getByRole('heading').first()).toHaveText('Sy loop');
+    const popup = page.getByTestId('word-popup');
+    await expect(popup).toBeVisible({ timeout: 5000 });
+    await expect(popup.getByRole('heading').first()).toHaveText('Sy loop');
     await expect(cue.locator('[data-phrase-highlighted]')).toHaveCount(2);
   });
 });
