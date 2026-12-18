@@ -2,6 +2,7 @@
 
 import { BookOpen, Clock } from 'lucide-react';
 import Link from 'next/link';
+import { useTranslations } from '@/i18n';
 import type { Collection } from '@/lib/data-layer';
 
 interface CollectionCardProps {
@@ -9,7 +10,17 @@ interface CollectionCardProps {
 }
 
 export default function CollectionCard({ collection }: CollectionCardProps) {
+  const t = useTranslations('library.collectionCard');
   const progressPercent = Math.round(collection.avgProgress || 0);
+
+  const formatLastRead = (dateStr: string): string => {
+    const days = daysSince(dateStr);
+    if (days === 0) return t('today');
+    if (days === 1) return t('yesterday');
+    if (days < 7) return t('daysAgo', { count: days });
+    if (days < 30) return t('weeksAgo', { count: Math.floor(days / 7) });
+    return t('monthsAgo', { count: Math.floor(days / 30) });
+  };
 
   return (
     <Link
@@ -21,15 +32,12 @@ export default function CollectionCard({ collection }: CollectionCardProps) {
         {collection.coverUrl ? (
           <img
             src={collection.coverUrl}
-            alt={`Cover of ${collection.title}`}
+            alt={t('coverAlt', { title: collection.title })}
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center p-4 text-center">
-            <BookOpen
-              className="mb-2 h-12 w-12 text-muted-foreground"
-              strokeWidth={1.5}
-            />
+            <BookOpen className="mb-2 h-12 w-12 text-muted-foreground" strokeWidth={1.5} />
             <span className="text-sm font-medium text-muted-foreground">
               {collection.title.substring(0, 30)}
             </span>
@@ -40,7 +48,9 @@ export default function CollectionCard({ collection }: CollectionCardProps) {
         {progressPercent > 0 && (
           <div className="absolute right-0 bottom-0 left-0 border-t border-border bg-card p-3">
             <div className="flex items-center justify-between text-muted-foreground">
-              <span className="text-xs font-medium">{progressPercent}% complete</span>
+              <span className="text-xs font-medium">
+                {t('percentComplete', { percent: progressPercent })}
+              </span>
             </div>
             <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-muted">
               <div
@@ -54,22 +64,18 @@ export default function CollectionCard({ collection }: CollectionCardProps) {
 
       {/* Collection Info */}
       <div className="flex flex-1 flex-col p-4">
-        <h3 className="line-clamp-2 text-base font-semibold text-foreground">
-          {collection.title}
-        </h3>
+        <h3 className="line-clamp-2 text-base font-semibold text-foreground">{collection.title}</h3>
         {collection.author && (
-          <p className="mt-1 truncate text-sm text-muted-foreground">
-            {collection.author}
-          </p>
+          <p className="mt-1 truncate text-sm text-muted-foreground">{collection.author}</p>
         )}
         <div className="mt-auto flex items-center justify-between pt-3">
           <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
             <Clock className="h-3.5 w-3.5" />
-            {collection.lastReadAt ? formatLastRead(collection.lastReadAt) : 'Not started'}
+            {collection.lastReadAt ? formatLastRead(collection.lastReadAt) : t('notStarted')}
           </span>
           {collection.lessonCount > 1 && (
             <span className="text-xs text-muted-foreground">
-              {collection.lessonCount} lessons
+              {t('lessonCount', { count: collection.lessonCount })}
             </span>
           )}
         </div>
@@ -78,15 +84,9 @@ export default function CollectionCard({ collection }: CollectionCardProps) {
   );
 }
 
-function formatLastRead(dateStr: string): string {
+function daysSince(dateStr: string): number {
   const now = new Date();
   const date = new Date(dateStr);
   const diff = now.getTime() - date.getTime();
-  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-
-  if (days === 0) return 'Today';
-  if (days === 1) return 'Yesterday';
-  if (days < 7) return `${days} days ago`;
-  if (days < 30) return `${Math.floor(days / 7)} weeks ago`;
-  return `${Math.floor(days / 30)} months ago`;
+  return Math.floor(diff / (1000 * 60 * 60 * 24));
 }

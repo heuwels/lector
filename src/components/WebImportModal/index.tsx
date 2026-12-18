@@ -4,12 +4,14 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { X } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { useTranslations } from '@/i18n';
 import PreviewStep from './components/PreviewStep';
 import UrlInputStep from './components/UrlInputStep';
 import type { ModalState, WebImportModalProps } from './types';
 import { extractArticle } from './utils';
 
 export default function WebImportModal({ isOpen, onClose, onSave }: WebImportModalProps) {
+  const t = useTranslations('library');
   const inputRef = useRef<HTMLInputElement>(null);
   const [url, setUrl] = useState('');
   const [state, setState] = useState<ModalState>({ phase: 'input' });
@@ -59,9 +61,9 @@ export default function WebImportModal({ isOpen, onClose, onSave }: WebImportMod
       onClose();
     } catch (error) {
       console.error('Error saving article:', error);
-      setState({ phase: 'error', message: 'Failed to save article.' });
+      setState({ phase: 'error', message: t('webImport.saveFailed') });
     }
-  }, [state, editedTitle, editedAuthor, onSave, onClose]);
+  }, [state, editedTitle, editedAuthor, onSave, onClose, t]);
 
   const handleKeyPress = useCallback(
     (event: React.KeyboardEvent) => {
@@ -80,8 +82,11 @@ export default function WebImportModal({ isOpen, onClose, onSave }: WebImportMod
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-border px-6 py-4">
-          <DialogTitle>Import from Web</DialogTitle>
-          <DialogClose className={buttonVariants({ variant: 'ghost', size: 'icon' })} aria-label="Close">
+          <DialogTitle>{t('webImport.heading')}</DialogTitle>
+          <DialogClose
+            className={buttonVariants({ variant: 'ghost', size: 'icon' })}
+            aria-label={t('actions.close')}
+          >
             <X size="20" />
           </DialogClose>
         </div>
@@ -121,19 +126,16 @@ export default function WebImportModal({ isOpen, onClose, onSave }: WebImportMod
               onClick={() => setState({ phase: 'input' })}
               disabled={state.phase === 'saving'}
             >
-              Back
+              {t('actions.back')}
             </Button>
-            <Button
-              onClick={handleSave}
-              disabled={state.phase === 'saving' || !editedTitle.trim()}
-            >
+            <Button onClick={handleSave} disabled={state.phase === 'saving' || !editedTitle.trim()}>
               {state.phase === 'saving' ? (
                 <div className="flex items-center gap-2">
                   <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground" />
-                  Saving...
+                  {t('actions.saving')}
                 </div>
               ) : (
-                'Save to Library'
+                t('actions.saveToLibrary')
               )}
             </Button>
           </div>

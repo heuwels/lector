@@ -4,32 +4,32 @@ import type { ImportSource } from './types';
 
 export const IMPORT_OPTIONS: Array<{
   source: ImportSource;
-  label: string;
+  labelKey: `importDropdown.options.${ImportSource}`;
   icon: React.FC<{ size?: string | number }>;
 }> = [
   {
     source: 'file',
-    label: 'Import File',
+    labelKey: 'importDropdown.options.file',
     icon: File,
   },
   {
     source: 'audio',
-    label: 'Import Audio',
+    labelKey: 'importDropdown.options.audio',
     icon: AudioLines,
   },
   {
     source: 'url',
-    label: 'Import from URL',
+    labelKey: 'importDropdown.options.url',
     icon: Link,
   },
   {
     source: 'youtube',
-    label: 'YouTube Transcript',
+    labelKey: 'importDropdown.options.youtube',
     icon: Captions,
   },
   {
     source: 'paste',
-    label: 'Paste Text',
+    labelKey: 'importDropdown.options.paste',
     icon: Text,
   },
 ];
