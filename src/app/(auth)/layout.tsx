@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
+import { useTranslations } from '@/i18n';
 import { useLectorMode } from '@/lib/use-env';
 import { Spinner } from '@/components/ui/spinner';
 
@@ -19,6 +20,7 @@ import { Spinner } from '@/components/ui/spinner';
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const mode = useLectorMode();
+  const t = useTranslations('auth.layout');
   // The subscribe screen shows the plans side by side, so it needs a wider card.
   const wide = usePathname() === '/subscribe';
 
@@ -29,8 +31,8 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 py-10">
       <div className="mb-8 text-center">
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">Lector</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Read your way to a new language</p>
+        <h1 className="text-3xl font-bold tracking-tight text-foreground">{t('brand')}</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{t('tagline')}</p>
       </div>
       <div
         className={`w-full rounded-2xl border border-border bg-card p-6 shadow-sm ${
@@ -41,7 +43,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           children
         ) : (
           <div className="flex justify-center py-8" data-testid="auth-mode-pending">
-            <Spinner size="lg" label="Loading authentication" className="text-primary" />
+            <Spinner size="lg" label={t('loading')} className="text-primary" />
           </div>
         )}
       </div>
