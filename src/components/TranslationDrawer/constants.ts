@@ -9,8 +9,3 @@ export const wordStateColors: Record<WordState, { bg: string; text: string; dot:
   'known':   { bg: 'bg-[var(--primary-soft)]', text: 'text-[var(--primary-text)]', dot: 'bg-primary', ring: 'ring-primary' },
   'ignored': { bg: 'bg-muted',             text: 'text-muted-foreground', dot: 'bg-muted-foreground', ring: 'ring-muted-foreground' },
 };
-
-export const wordStateLabels: Record<WordState, string> = {
-  'new': 'New', 'level1': 'Level 1', 'level2': 'Level 2', 'level3': 'Level 3',
-  'level4': 'Level 4', 'known': 'Known', 'ignored': 'Ignored',
-};
