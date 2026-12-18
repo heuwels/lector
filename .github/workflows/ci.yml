@@ -12,6 +12,11 @@ concurrency:
 # Same-repo PRs and workflow_dispatch can push the tested image to ghcr so
 # docker.yml can retag it. Fork PRs cannot; they load the image locally.
 env:
+  # A cache download that stalls keeps its step alive for 10 minutes by default. In run
+  # 50385321640 the npm cache restore failed with "The server is busy", and setup-node then
+  # held the e2e shard for 10 minutes. A step with no cache continues and installs from the
+  # network, so a short limit costs seconds.
+  SEGMENT_DOWNLOAD_TIMEOUT_MINS: 2
   CAN_PUSH: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
 
 jobs:
