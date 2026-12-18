@@ -79,7 +79,7 @@ describe('buildHeatmapGrid', () => {
     const { weeks, monthLabels } = buildHeatmapGrid([], END);
     const totalSpan = monthLabels.reduce((sum, m) => sum + m.span, 0);
     expect(totalSpan).toBe(weeks.length);
-    expect(monthLabels[0].label).toMatch(/^[A-Z][a-z]{2}$/);
+    expect(monthLabels[0].label).toMatch(/^[a-z]{3}$/);
   });
 });
 
