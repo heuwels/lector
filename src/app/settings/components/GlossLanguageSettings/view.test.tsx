@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import I18nProvider from '@/i18n/provider';
 import type { GlossLanguageState } from '@/lib/gloss-language';
 import { LANGUAGES } from '@/lib/languages';
 import { GlossLanguageSettingsView } from './view';
@@ -28,13 +29,15 @@ const STATE: GlossLanguageState = {
 
 function render(state: GlossLanguageState = STATE) {
   return renderToStaticMarkup(
-    <GlossLanguageSettingsView
-      state={state}
-      studyLanguages={['de', 'es', 'grc']}
-      pending={false}
-      onDefaultChange={noop}
-      onOverrideChange={noop}
-    />,
+    <I18nProvider>
+      <GlossLanguageSettingsView
+        state={state}
+        studyLanguages={['de', 'es', 'grc']}
+        pending={false}
+        onDefaultChange={noop}
+        onOverrideChange={noop}
+      />
+    </I18nProvider>,
   );
 }
 

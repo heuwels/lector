@@ -1,4 +1,5 @@
 import { Label } from '@/components/ui/label';
+import { useTranslations } from '@/i18n';
 import {
   glossFallbackNotice,
   glossLanguageNative,
@@ -19,14 +20,20 @@ export interface GlossLanguageSettingsViewProps {
 const SELECT_CLASS =
   'rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none disabled:opacity-50';
 
+/** The id and the test id of the select for one study language. */
+function overrideSelectId(code: LanguageCode): string {
+  return `gloss-language-override-${code}`;
+}
+
 /** The offered languages, plus a stored value that is no longer offered, so the select shows it. */
 function optionsWith(
   offered: readonly OfferedGlossLanguage[],
   current: GlossLanguageCode | null,
+  notAvailable: (language: string) => string,
 ): Array<{ code: GlossLanguageCode; label: string }> {
   const options = offered.map((o) => ({ code: o.code, label: o.native }));
   if (current && !options.some((o) => o.code === current)) {
-    options.push({ code: current, label: `${glossLanguageNative(current)} (not available)` });
+    options.push({ code: current, label: notAvailable(glossLanguageNative(current)) });
   }
   return options;
 }
@@ -38,19 +45,18 @@ export function GlossLanguageSettingsView({
   onDefaultChange,
   onOverrideChange,
 }: GlossLanguageSettingsViewProps) {
+  const t = useTranslations('settings.glossLanguage');
+  const notAvailable = (language: string) => t('notAvailableOption', { language });
   const byLanguage = new Map(state.languages.map((entry) => [entry.language, entry]));
   const defaultNative = glossLanguageNative(state.default);
 
   return (
     <div className="mt-6 border-t border-border pt-4" data-testid="gloss-language-settings">
-      <h3 className="mb-1 text-sm font-semibold text-foreground">Meanings</h3>
-      <p className="mb-4 text-sm text-muted-foreground">
-        Lector shows meanings, translations and tutor answers in these languages. For a language
-        other than English, most meanings come from the AI model.
-      </p>
+      <h3 className="mb-1 text-sm font-semibold text-foreground">{t('heading')}</h3>
+      <p className="mb-4 text-sm text-muted-foreground">{t('description')}</p>
 
       <div className="mb-4 flex flex-col gap-2">
-        <Label htmlFor="gloss-language-default">Default language for meanings</Label>
+        <Label htmlFor="gloss-language-default">{t('defaultLabel')}</Label>
         <select
           id="gloss-language-default"
           data-testid="gloss-language-default"
@@ -59,7 +65,7 @@ export function GlossLanguageSettingsView({
           onChange={(event) => onDefaultChange(event.target.value as GlossLanguageCode)}
           className={SELECT_CLASS}
         >
-          {optionsWith(state.offered, state.default).map((option) => (
+          {optionsWith(state.offered, state.default, notAvailable).map((option) => (
             <option key={option.code} value={option.code}>
               {option.label}
             </option>
@@ -72,10 +78,11 @@ export function GlossLanguageSettingsView({
           const entry = byLanguage.get(code);
           const override = entry?.override ?? null;
           const notice = entry ? glossFallbackNotice(entry) : null;
-          const selectId = `gloss-language-override-${code}`;
+          const selectId = overrideSelectId(code);
           const choices = optionsWith(
             state.offered.filter((o) => o.code !== code),
             override,
+            notAvailable,
           );
           return (
             <li key={code} data-testid={`gloss-language-${code}`} className="py-3">
@@ -83,7 +90,7 @@ export function GlossLanguageSettingsView({
                 <span className="text-lg">{LANGUAGES[code].flag}</span>
                 <span className="flex-1 text-sm text-foreground">{LANGUAGES[code].native}</span>
                 <Label htmlFor={selectId} className="text-muted-foreground">
-                  Meanings in
+                  {t('overrideLabel')}
                 </Label>
                 <select
                   id={selectId}
@@ -95,7 +102,7 @@ export function GlossLanguageSettingsView({
                   }
                   className={SELECT_CLASS}
                 >
-                  <option value="">Default ({defaultNative})</option>
+                  <option value="">{t('defaultOption', { language: defaultNative })}</option>
                   {choices.map((option) => (
                     <option key={option.code} value={option.code}>
                       {option.label}

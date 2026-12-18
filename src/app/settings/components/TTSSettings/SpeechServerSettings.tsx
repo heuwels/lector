@@ -1,4 +1,5 @@
 import { Input } from '@/components/ui/input';
+import { useTranslations } from '@/i18n';
 import { getSetting, setSetting } from '@/lib/data-layer';
 import { getSpeechOptions, type SpeechOptions } from '@/lib/tts';
 import { useEffect, useState } from 'react';
@@ -20,6 +21,7 @@ export default function SpeechServerSettings({
   language: string;
   languageName: string;
 }) {
+  const t = useTranslations('settings.tts.speechServer');
   const [options, setOptions] = useState<SpeechOptions | null>(null);
   const [model, setModel] = useState('');
   const [voice, setVoice] = useState('');
@@ -60,13 +62,13 @@ export default function SpeechServerSettings({
       const nextVoices = models.find((item) => item.id === next)?.voices ?? [];
       if (nextVoices.length > 0 && !nextVoices.includes(voice)) await saveVoice(nextVoices[0]);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not save the model');
+      toast.error(err instanceof Error ? err.message : t('modelSaveFailed'));
     }
   }
 
   function handleVoice(next: string) {
     saveVoice(next).catch((err) => {
-      toast.error(err instanceof Error ? err.message : 'Could not save the voice');
+      toast.error(err instanceof Error ? err.message : t('voiceSaveFailed'));
     });
   }
 
@@ -74,11 +76,9 @@ export default function SpeechServerSettings({
     <div className="space-y-3" data-testid="speech-server-settings">
       <div>
         <label htmlFor="tts-model" className="block text-sm font-medium text-foreground">
-          Speech model
+          {t('modelLabel')}
         </label>
-        <p className="mb-2 text-xs text-muted-foreground">
-          The model that your speech server uses for the managed voice.
-        </p>
+        <p className="mb-2 text-xs text-muted-foreground">{t('modelHint')}</p>
         {models.length > 0 ? (
           <select
             id="tts-model"
@@ -107,10 +107,10 @@ export default function SpeechServerSettings({
 
       <div>
         <label htmlFor="tts-voice" className="block text-sm font-medium text-foreground">
-          Voice for {languageName}
+          {t('voiceLabel', { language: languageName })}
         </label>
         <p className="mb-2 text-xs text-muted-foreground">
-          Each study language keeps its own voice. Select a voice that speaks {languageName}.
+          {t('voiceHint', { language: languageName })}
         </p>
         {voices.length > 0 ? (
           <select
