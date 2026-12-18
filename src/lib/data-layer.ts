@@ -14,6 +14,8 @@ import {
   lookupByVocabKeys,
 } from './languages';
 import { apiFetch, apiUrl } from './api-base';
+import type { Messages } from '@/i18n/messages';
+import { getTranslator } from '@/i18n/translator';
 import { dateStringInTimeZone } from './dates';
 import { activeTenantId, readLanguageCache } from './language-cache';
 import {
@@ -109,16 +111,24 @@ function invalidateReadingStats(): void {
 /** The error a failed write throws. `status` is the HTTP status of the response. */
 export type ApiError = Error & { status: number };
 
-async function apiError(res: Response, fallback: string): Promise<ApiError> {
+/** A key of the `shared.dataLayer` messages. */
+type DataLayerMessage = keyof Messages['shared']['dataLayer'];
+
+/** The text of a message, in the interface language at the time of the call. */
+function messageText(key: DataLayerMessage): string {
+  return getTranslator('shared.dataLayer')(key);
+}
+
+async function apiError(res: Response, fallback: DataLayerMessage): Promise<ApiError> {
   const body = (await res
     .clone()
     .json()
     .catch(() => ({}))) as { error?: unknown };
-  const message = typeof body.error === 'string' ? body.error : fallback;
+  const message = typeof body.error === 'string' ? body.error : messageText(fallback);
   return Object.assign(new Error(message), { status: res.status });
 }
 
-async function requireOk(res: Response, fallback: string): Promise<void> {
+async function requireOk(res: Response, fallback: DataLayerMessage): Promise<void> {
   if (!res.ok) throw await apiError(res, fallback);
 }
 
@@ -128,7 +138,7 @@ async function requireOk(res: Response, fallback: string): Promise<void> {
 
 /** The API is out of reach and the device has no saved copy of the data. */
 export class OfflineDataError extends Error {
-  constructor(message = 'You are offline, and this page is not saved on this device.') {
+  constructor(message = messageText('offlinePage')) {
     super(message);
     this.name = 'OfflineDataError';
   }
@@ -243,7 +253,7 @@ export async function createCollection(data: {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...data, language: getActiveLanguage() }),
   });
-  if (!res.ok) throw await apiError(res, 'Could not create collection');
+  if (!res.ok) throw await apiError(res, 'collectionCreateFailed');
   const { id } = await res.json();
   invalidateCollections();
   invalidateReadingStats();
@@ -256,13 +266,13 @@ export async function reorderCollections(ids: string[]): Promise<void> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ids }),
   });
-  await requireOk(res, 'Could not reorder collections');
+  await requireOk(res, 'collectionsReorderFailed');
   invalidateCollections();
 }
 
 export async function deleteCollection(id: string): Promise<void> {
   const res = await apiFetch(`/api/collections/${id}`, { method: 'DELETE' });
-  await requireOk(res, 'Could not delete collection');
+  await requireOk(res, 'collectionDeleteFailed');
   invalidateCollections();
   invalidateReadingStats();
 }
@@ -276,7 +286,7 @@ export async function updateCollection(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   });
-  await requireOk(res, 'Could not update collection');
+  await requireOk(res, 'collectionUpdateFailed');
   invalidateCollections();
   invalidateReadingStats();
 }
@@ -295,7 +305,7 @@ export async function createGroup(name: string): Promise<string> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name }),
   });
-  await requireOk(res, 'Could not create group');
+  await requireOk(res, 'groupCreateFailed');
   const { id } = await res.json();
   return id;
 }
@@ -309,13 +319,13 @@ export async function updateGroup(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   });
-  await requireOk(res, 'Could not update group');
+  await requireOk(res, 'groupUpdateFailed');
   invalidateCollections();
 }
 
 export async function deleteGroup(id: string): Promise<void> {
   const res = await apiFetch(`/api/groups/${id}`, { method: 'DELETE' });
-  await requireOk(res, 'Could not delete group');
+  await requireOk(res, 'groupDeleteFailed');
   invalidateCollections();
 }
 
@@ -338,7 +348,7 @@ export async function getLesson(id: string): Promise<Lesson | undefined> {
     `/api/lessons/${id}`,
     (res) => {
       if (isNetworkFailure(res)) {
-        throw new OfflineDataError('You are offline, and this lesson is not saved on this device.');
+        throw new OfflineDataError(messageText('offlineLesson'));
       }
       return undefined;
     },
@@ -354,7 +364,7 @@ export async function addLessonToCollection(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   });
-  if (!res.ok) throw await apiError(res, 'Could not create lesson');
+  if (!res.ok) throw await apiError(res, 'lessonCreateFailed');
   const { id } = await res.json();
   invalidateCollections();
   invalidateReadingStats();
@@ -370,7 +380,7 @@ export async function updateLesson(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   });
-  await requireOk(res, 'Could not update lesson');
+  await requireOk(res, 'lessonUpdateFailed');
   invalidateReadingStats();
   // An edit can add words the cached readings have no entry for, so drop them
   // and let the reader fetch the set for the new text (#289 4.4).
@@ -379,7 +389,7 @@ export async function updateLesson(
 
 export async function deleteLesson(id: string): Promise<void> {
   const res = await apiFetch(`/api/lessons/${id}`, { method: 'DELETE' });
-  await requireOk(res, 'Could not delete lesson');
+  await requireOk(res, 'lessonDeleteFailed');
   invalidateCollections();
   invalidateReadingStats();
 }
@@ -390,7 +400,7 @@ export async function reorderLessons(collectionId: string, ids: string[]): Promi
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ids }),
   });
-  await requireOk(res, 'Could not reorder lessons');
+  await requireOk(res, 'lessonsReorderFailed');
 }
 
 export async function updateLessonProgress(
@@ -430,7 +440,7 @@ export async function importEpub(
   });
   if (!res.ok) {
     const err = await res.json();
-    throw new Error(err.error || 'Failed to import EPUB');
+    throw new Error(err.error || messageText('epubImportFailed'));
   }
   const imported = await res.json();
   invalidateCollections();
@@ -460,7 +470,7 @@ export async function importAudio(
   });
   if (!res.ok) {
     const err = await res.json();
-    throw new Error(err.error || 'Failed to import audio');
+    throw new Error(err.error || messageText('audioImportFailed'));
   }
   const imported = await res.json();
   invalidateCollections();
@@ -482,7 +492,7 @@ export function lessonAudioUrl(lessonId: string): string {
 
 export async function retryTranscription(lessonId: string): Promise<void> {
   const res = await apiFetch(`/api/lessons/${lessonId}/retry-transcription`, { method: 'POST' });
-  await requireOk(res, 'Could not retry transcription');
+  await requireOk(res, 'transcriptionRetryFailed');
   invalidateCollections();
 }
 
@@ -510,7 +520,7 @@ export async function createStandaloneLesson(data: {
     await apiFetch(`/api/collections/${collectionId}`, { method: 'DELETE' });
     invalidateCollections();
     invalidateReadingStats();
-    throw await apiError(res, 'Could not create imported lesson');
+    throw await apiError(res, 'importedLessonCreateFailed');
   }
   const { id: lessonId } = await res.json();
   invalidateCollections();
@@ -552,7 +562,7 @@ export async function resolveYouTubeTranscript(url: string): Promise<YouTubeReso
     return {
       ok: false,
       code: body.code || 'FETCH_FAILED',
-      message: body.error || 'Could not resolve that YouTube video.',
+      message: body.error || messageText('youtubeResolveFailed'),
     };
   }
   return { ok: true, data: body as YouTubeResolveResult };
@@ -570,7 +580,7 @@ export async function importYouTubeTranscript(input: {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...input, language: getActiveLanguage() }),
   });
-  if (!res.ok) throw await apiError(res, 'Could not import the transcript');
+  if (!res.ok) throw await apiError(res, 'transcriptImportFailed');
   const imported = await res.json();
   invalidateCollections();
   invalidateReadingStats();
@@ -621,7 +631,7 @@ export async function getLessonReadings(
       // cache stored it as a real result and the reader drew no ruby until it
       // remounted. A rejection makes `cachedQuery` drop the entry instead, so
       // the next attempt asks again.
-      if (!res.ok) throw await apiError(res, 'Could not load readings');
+      if (!res.ok) throw await apiError(res, 'readingsLoadFailed');
       return (await res.json()) as Record<string, string>;
     },
   );
@@ -850,7 +860,7 @@ export async function updateVocabEntry(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(updates),
   });
-  if (!res.ok) throw await apiError(res, 'Could not update vocabulary entry');
+  if (!res.ok) throw await apiError(res, 'vocabUpdateFailed');
   invalidateVocab();
   invalidateFluencyStats();
 }
@@ -903,7 +913,7 @@ export async function markVocabPushedToAnki(id: string, ankiNoteId: number): Pro
 
 export async function deleteVocabEntry(id: string): Promise<void> {
   const res = await apiFetch(`/api/vocab/${id}`, { method: 'DELETE' });
-  await requireOk(res, 'Could not delete vocabulary entry');
+  await requireOk(res, 'vocabDeleteFailed');
   invalidateVocab();
   invalidateFluencyStats();
 }
@@ -1049,7 +1059,7 @@ export async function bulkUpdateWordStates(
       ...(options.onlyNew ? { onlyNew: true } : {}),
     }),
   });
-  await requireOk(res, 'Could not update known words');
+  await requireOk(res, 'knownWordsUpdateFailed');
   invalidateFluencyStats();
   const data = (await res.json().catch(() => null)) as { words?: unknown } | null;
   return Array.isArray(data?.words) ? (data.words as string[]) : updates.map((u) => u.word);
@@ -1081,7 +1091,7 @@ export async function saveClozeSentence(sentence: ClozeSentence): Promise<string
       language: getActiveLanguage(),
     }),
   });
-  await requireOk(res, 'Could not save practice sentence');
+  await requireOk(res, 'practiceSentenceSaveFailed');
   const { id } = await res.json();
   return id;
 }
@@ -1159,7 +1169,7 @@ export async function bulkSaveClozeSentences(sentences: ClozeSentence[]): Promis
       })),
     ),
   });
-  await requireOk(res, 'Could not save practice sentences');
+  await requireOk(res, 'practiceSentencesSaveFailed');
 }
 
 export async function seedSentenceBank(): Promise<{ seeded: number; total: number }> {
@@ -1175,7 +1185,7 @@ export async function blacklistClozeSentence(id: string): Promise<void> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ blacklisted: 1 }),
   });
-  await requireOk(res, 'Could not hide practice sentence');
+  await requireOk(res, 'practiceSentenceHideFailed');
 }
 
 export async function unblacklistClozeSentence(id: string): Promise<void> {
@@ -1184,7 +1194,7 @@ export async function unblacklistClozeSentence(id: string): Promise<void> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ blacklisted: 0 }),
   });
-  await requireOk(res, 'Could not restore practice sentence');
+  await requireOk(res, 'practiceSentenceRestoreFailed');
 }
 
 export async function getClozeSentencesByCollection(
@@ -1299,7 +1309,7 @@ export async function getFluencyStats(
       const params = new URLSearchParams({ language });
       const res = await apiFetch(`/api/stats/fluency?${params}`);
       // A failed read must not be cached as stats: callers fall back instead.
-      await requireOk(res, 'Could not load the word counts');
+      await requireOk(res, 'wordCountsLoadFailed');
       return res.json();
     },
   );
@@ -1494,14 +1504,16 @@ export async function submitJournalForCorrection(id: string): Promise<{
   if (!res.ok) {
     const err = (await res.json().catch(() => ({}))) as { error?: string };
     // The status rides along so a 429 caller can defer to the plan-limit toast.
-    throw Object.assign(new Error(err.error || 'Correction failed'), { status: res.status });
+    throw Object.assign(new Error(err.error || messageText('correctionFailed')), {
+      status: res.status,
+    });
   }
   return res.json();
 }
 
 export async function deleteJournalEntry(id: string): Promise<void> {
   const res = await apiFetch(`/api/journal/${id}`, { method: 'DELETE' });
-  await requireOk(res, 'Could not delete journal entry');
+  await requireOk(res, 'journalEntryDeleteFailed');
 }
 
 // ============================================================================
@@ -1615,13 +1627,13 @@ export async function setSetting<T>(key: string, value: T): Promise<string> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ value }),
   });
-  await requireOk(res, 'Could not save setting');
+  await requireOk(res, 'settingSaveFailed');
   return key;
 }
 
 export async function deleteSetting(key: string): Promise<void> {
   const res = await apiFetch(`/api/settings/${key}`, { method: 'DELETE' });
-  await requireOk(res, 'Could not delete setting');
+  await requireOk(res, 'settingDeleteFailed');
 }
 
 export async function getAllSettings(): Promise<Record<string, unknown>> {
@@ -1755,14 +1767,14 @@ export async function createApiToken(data: {
   });
   if (!res.ok) {
     const err = await res.json();
-    throw new Error(err.error || 'Failed to create token');
+    throw new Error(err.error || messageText('tokenCreateFailed'));
   }
   return res.json();
 }
 
 export async function revokeApiToken(id: string): Promise<void> {
   const res = await apiFetch(`/api/tokens/${id}`, { method: 'DELETE' });
-  await requireOk(res, 'Could not revoke API token');
+  await requireOk(res, 'tokenRevokeFailed');
 }
 
 // ============================================================================
@@ -1794,7 +1806,7 @@ export async function importFromDexie(data: Record<string, unknown[]>): Promise<
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
   });
-  await requireOk(res, 'Could not import learning data');
+  await requireOk(res, 'learningDataImportFailed');
   const result = await res.json();
   const tenant = activeTenantId();
   if (tenant !== null) clearTenantQueries(tenant);
@@ -1831,12 +1843,12 @@ export async function sendChatMessage(message: string): Promise<{
   });
   if (!res.ok) {
     const err = await res.json();
-    throw new Error(err.error || 'Failed to send message');
+    throw new Error(err.error || messageText('chatSendFailed'));
   }
   return res.json();
 }
 
 export async function clearChatMessages(): Promise<void> {
   const res = await apiFetch(`/api/chat${langParam()}`, { method: 'DELETE' });
-  await requireOk(res, 'Could not clear chat history');
+  await requireOk(res, 'chatClearFailed');
 }

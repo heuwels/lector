@@ -4,9 +4,18 @@ import { clearTenantOfflineData } from './snapshots';
 import { forgetSessionUser, setVerifiedTenant } from './session';
 import { isBrowserOffline } from './status';
 import { clearLocalDrafts, listLocalDrafts } from '@/lib/journal-local-draft';
+import { getTranslator } from '@/i18n/translator';
 
 const PAGE_CACHE_PREFIX = 'lector-pages-';
 const PAGE_ASSETS_CACHE = 'lector-page-assets';
+
+/** The question before sign-out when changes stay on the device only. */
+export function unsyncedWarning(words: number, pages: number): string {
+  const t = getTranslator('shared.signOut');
+  if (pages === 0) return t('unsyncedWords', { words });
+  if (words === 0) return t('unsyncedPages', { pages });
+  return t('unsyncedWordsAndPages', { words, pages });
+}
 
 /**
  * Try to send the account's queued changes before sign-out. Returns false when
@@ -21,16 +30,7 @@ export async function confirmSignOut(tenant: string | null): Promise<boolean> {
   }
   const journalPages = listLocalDrafts(tenant).length;
   if (pending.length === 0 && journalPages === 0) return true;
-  const parts: string[] = [];
-  if (pending.length > 0) {
-    parts.push(pending.length === 1 ? '1 word change' : `${pending.length} word changes`);
-  }
-  if (journalPages > 0) {
-    parts.push(journalPages === 1 ? '1 journal page' : `${journalPages} journal pages`);
-  }
-  return window.confirm(
-    `${parts.join(' and ')} did not sync. If you sign out, Lector deletes them from this device. Sign out?`,
-  );
+  return window.confirm(unsyncedWarning(pending.length, journalPages));
 }
 
 /** Remove everything this account left on the device: saved data, queue, and cached pages. */

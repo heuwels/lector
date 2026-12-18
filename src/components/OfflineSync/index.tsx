@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { Button } from '@/components/ui/button';
+import { useTranslations } from '@/i18n';
 import { lectorMode } from '@/lib/api-base';
 import { sendQueuedOp } from '@/lib/data-layer';
 import { activeTenantId } from '@/lib/language-cache';
@@ -24,6 +25,7 @@ function wordOf(item: QueueItem): string {
  * connection banner. Renders inside the guards, so the account is known.
  */
 export default function OfflineSync() {
+  const t = useTranslations('shared.offlineSync');
   const offline = useSyncExternalStore(subscribeConnection, isOffline, () => false);
   const [rejected, setRejected] = useState<QueueItem[]>([]);
 
@@ -63,7 +65,7 @@ export default function OfflineSync() {
           className="bg-amber-100 px-4 py-2 text-center text-sm font-semibold text-amber-950 dark:bg-amber-950 dark:text-amber-100"
           data-testid="offline-banner"
         >
-          Offline: changes will sync
+          {t('offline')}
         </div>
       )}
       {rejected.length > 0 && (
@@ -73,12 +75,10 @@ export default function OfflineSync() {
           data-testid="offline-rejected"
         >
           <span>
-            The server did not accept{' '}
-            {rejected.length === 1 ? '1 word change' : `${rejected.length} word changes`}:{' '}
-            {rejected.map(wordOf).join(', ')}.
+            {t('rejected', { count: rejected.length, words: rejected.map(wordOf).join(', ') })}
           </span>
           <Button size="sm" variant="outline" onClick={dismiss}>
-            Dismiss
+            {t('dismiss')}
           </Button>
         </div>
       )}
