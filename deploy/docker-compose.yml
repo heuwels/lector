@@ -1,6 +1,11 @@
 services:
+  # Optional local model server. It does not start by default. To start it,
+  # run `docker compose --profile ollama up -d`, then pull a model:
+  # `docker compose exec ollama ollama pull llama3.1:8b`. Then set
+  # LLM_PROVIDER=openai.
   ollama:
     image: ollama/ollama:latest
+    profiles: ["ollama"]
     container_name: lector-ollama
     restart: unless-stopped
     volumes:
@@ -22,8 +27,12 @@ services:
     # image: ghcr.io/heuwels/lector:${LECTOR_VERSION:-latest}
     container_name: lector
     restart: unless-stopped
-    depends_on:
-      - ollama
+    # Every key in .env also goes to the container. This passes the variables
+    # that the list below does not name, for example GOOGLE_CLOUD_API_KEY and
+    # the BETTER_AUTH_* values of cloud mode.
+    env_file:
+      - path: .env
+        required: false
     volumes:
       - ${DATA_PATH:-./data}:/app/data
       # On-device dictionaries (#438). The image ships none of them, so this
