@@ -118,6 +118,14 @@ The server accepts `en` and each pack with `canGloss: true`. The preview variabl
 
 `api/src/lib/gloss-language.test.ts`, `api/src/lib/gloss-consumers.test.ts`, `api/src/lib/prompts-english-baseline.test.ts`, `src/app/settings/components/GlossLanguageSettings/view.test.tsx`, `e2e/gloss-language.spec.ts`.
 
+## Interface language
+
+**App domain:** Settings
+
+The interface language is the language of the app text. It is not the gloss language. English is the only interface language today, and Settings shows no control for it. Read [`docs/i18n.md`](../i18n.md) for the catalogue and the locale rules.
+
+`PracticeSettings` names the gloss language in its translation hint. `useEffectiveGlossLanguage` in `src/lib/use-gloss-language.ts` reads `GET /api/settings/gloss-languages` for that name.
+
 ## API tokens
 
 **App domain:** Settings
