@@ -103,6 +103,9 @@ jobs:
       - name: Typecheck API
         run: bun run typecheck
         working-directory: api
+      # dictionary-lookup.real.test.ts reads the real dictionaries. They are
+      # not in git. Without this step the test fails, because CI must not skip it.
+      - uses: ./.github/actions/fetch-dicts
       # bun run test, not bare bun test — the script isolates DATA_DIR
       - run: bun run test
         working-directory: api
@@ -139,8 +142,8 @@ jobs:
           node-version: 22
           cache: npm
       - uses: oven-sh/setup-bun@v2
-      # eSpeak NG backs the espeak TTS engine (#307 §3.2c) — the Esperanto e2e
-      # spec asserts real WAV synthesis through the dev API server.
+      # eSpeak NG backs the espeak TTS engine (#307 §3.2c). tts-espeak.spec.ts
+      # asserts real WAV synthesis through the dev API server.
       - name: Install eSpeak NG
         run: sudo apt-get update && sudo apt-get install -y espeak-ng
       - run: npm ci
