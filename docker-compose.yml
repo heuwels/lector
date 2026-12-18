@@ -49,6 +49,15 @@ services:
       # forever. Runs on the provider above; set 0 to disable, or point
       # CLASSIFY_LLM_URL at a dedicated OpenAI-compatible endpoint.
       - CLASSIFY_WORKER=${CLASSIFY_WORKER:-1}
+      # Your own text-to-speech server (#663): any OpenAI-compatible
+      # POST /v1/audio/speech backend, for example Speaches or Kokoro-FastAPI.
+      # Unset → Google Cloud TTS, or the browser voice. See .env.example.
+      - TTS_URL=${TTS_URL:-}
+      - TTS_API_KEY=${TTS_API_KEY:-}
+      - TTS_MODEL=${TTS_MODEL:-}
+      - TTS_VOICE=${TTS_VOICE:-}
+      - TTS_FORMAT=${TTS_FORMAT:-}
+      - TTS_SEND_LANGUAGE=${TTS_SEND_LANGUAGE:-}
       # On-device dictionaries (#438). The image ships none of them. Leave this
       # unset and Lector downloads a dictionary when you add its language in
       # the picker. Name languages here to pre-fetch them at boot, or use `all`

@@ -419,6 +419,35 @@ export function resetVoiceCache(): void {
   localStorage.removeItem(VOICE_PREF_KEY);
 }
 
+/** A speech model of the OpenAI-compatible speech server, with its voices. */
+export interface SpeechModel {
+  id: string;
+  name: string;
+  voices: string[];
+}
+
+/** What `GET /api/tts/options` returns (#663). */
+export interface SpeechOptions {
+  configurable: boolean;
+  language?: string;
+  model?: string;
+  voice?: string;
+  models?: SpeechModel[];
+  /** Voices that apply to each model, when the server has one list. */
+  voices?: string[];
+}
+
+/** The speech choices for a language. `configurable: false` on any failure. */
+export async function getSpeechOptions(language: string): Promise<SpeechOptions> {
+  try {
+    const response = await apiFetch(`/api/tts/options?language=${encodeURIComponent(language)}`);
+    if (!response.ok) return { configurable: false };
+    return (await response.json()) as SpeechOptions;
+  } catch {
+    return { configurable: false };
+  }
+}
+
 /**
  * Check if Google Cloud TTS is configured
  * Makes a test request to see if the API key is set
