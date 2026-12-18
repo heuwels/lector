@@ -16,6 +16,7 @@ import { activeTenantId } from '@/lib/language-cache';
 import { listLocalDrafts, removeLocalDraft, writeLocalDraft } from '@/lib/journal-local-draft';
 import { Button } from '@/components/ui/button';
 import PageHeader from '@/components/PageHeader';
+import { useTranslations } from '@/i18n';
 import { useActiveLanguage } from '@/utils/hooks';
 import { countTypedWords } from '@/lib/languages';
 import { dateStringInTimeZone } from '@/lib/dates';
@@ -33,17 +34,8 @@ function todayKey(): string {
   return dateStringInTimeZone(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
 }
 
-const RESTORED_NOTICE =
-  'Lector found text on this device that the server did not have. The text is back in the editor, and Lector saves it now.';
-const RESTORED_NEW_NOTICE =
-  'Lector found text on this device for a page that is finished or deleted. The text is on a new page now.';
-
-/** The header text when the learner has not written a title. */
-function fallbackTitle(body: string, composing: boolean): string {
-  const line = firstLine(body);
-  if (line) return line;
-  return composing ? 'New page' : 'Journal page';
-}
+/** The message key of the note that shows after a device copy returns to the editor. */
+type RestoredNotice = 'restoredNotice' | 'restoredNewNotice';
 
 function facesFor(entry: JournalEntry | null, composing: boolean): JournalFace[] {
   if (composing || !entry || entry.corrections === null) return ['writing'];
@@ -53,6 +45,7 @@ function facesFor(entry: JournalEntry | null, composing: boolean): JournalFace[]
 }
 
 export default function JournalPage() {
+  const t = useTranslations('journal.page');
   const activeLang = useActiveLanguage();
   const [bodyText, setBodyText] = useState('');
   const [titleText, setTitleText] = useState('');
@@ -63,7 +56,7 @@ export default function JournalPage() {
   const [isSavingRevision, setIsSavingRevision] = useState(false);
   const [saveStatus, setSaveStatus] = useState<PipelineStatus>({ state: 'idle' });
   const [keptOnDevice, setKeptOnDevice] = useState(true);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<RestoredNotice | null>(null);
   const [revisionStatus, setRevisionStatus] = useState<string | null>(null);
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [activeId, setActiveId] = useState<string | 'new' | null>('new');
@@ -83,12 +76,18 @@ export default function JournalPage() {
   const faces = facesFor(selected, activeId === 'new');
   const wordCount = countTypedWords(bodyText, activeLang);
   const entryDate = selected?.entryDate ?? todayKey();
+  /** The header text when the learner has not written a title. */
+  const fallbackTitle = (body: string, composing: boolean): string => {
+    const line = firstLine(body);
+    if (line) return line;
+    return composing ? t('newPageTitle') : t('untitled');
+  };
   const titlePlaceholder = fallbackTitle(bodyText, true);
   const title = editorOpen
     ? titleText
     : selected
       ? entryLabel(selected) || fallbackTitle(selected.body, false)
-      : 'Journal page';
+      : t('untitled');
 
   const refresh = async () => {
     const nextEntries = await getJournalEntries(200);
@@ -214,19 +213,19 @@ export default function JournalPage() {
           id: entry.id,
           baseUpdatedAt: copy.baseUpdatedAt ?? entry.updatedAt,
         });
-        setNotice(RESTORED_NOTICE);
+        setNotice('restoredNotice');
       } else if (!entry && copy.entryId === null) {
         // The page never reached the server, or its create answer was lost.
         // The create sends the same id, so it cannot make a second entry.
         setActiveId('new');
         pipeline = startNewPage(copy.page);
-        setNotice(RESTORED_NOTICE);
+        setNotice('restoredNotice');
       } else {
         // Finished, corrected, or deleted: never write over it. Use a new page.
         removeLocalDraft(tenant, copy.page);
         setActiveId('new');
         pipeline = startNewPage();
-        setNotice(RESTORED_NEW_NOTICE);
+        setNotice('restoredNewNotice');
       }
       setFace('writing');
       setRevisionText('');
@@ -369,7 +368,7 @@ export default function JournalPage() {
     try {
       await saveEntry();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to save');
+      toast.error(err instanceof Error ? err.message : t('saveFailed'));
     } finally {
       setIsSavingEntry(false);
     }
@@ -399,7 +398,7 @@ export default function JournalPage() {
       setFace(updated.corrections ? 'corrections' : 'writing');
     } catch (err) {
       if ((err as { status?: number }).status !== 429) {
-        toast.error(err instanceof Error ? err.message : 'Correction failed');
+        toast.error(err instanceof Error ? err.message : t('correctionFailed'));
       }
     } finally {
       setIsCorrecting(false);
@@ -417,7 +416,7 @@ export default function JournalPage() {
     try {
       id = await saveEntry();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to save');
+      toast.error(err instanceof Error ? err.message : t('saveFailed'));
     } finally {
       setIsSavingEntry(false);
     }
@@ -430,20 +429,20 @@ export default function JournalPage() {
     try {
       const res = await updateJournalRevision(selected.id, revisionText);
       if (!res.ok) {
-        if (res.status !== 429) toast.error('Failed to save');
+        if (res.status !== 429) toast.error(t('saveFailed'));
         return;
       }
       await refresh();
-      flash(setRevisionStatus, 'Revision saved');
+      flash(setRevisionStatus, t('revisionSaved'));
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Failed to save');
+      toast.error(err instanceof Error ? err.message : t('saveFailed'));
     } finally {
       setIsSavingRevision(false);
     }
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Delete this journal entry?')) return;
+    if (!confirm(t('deleteConfirm'))) return;
     try {
       const editingThis = pipelineRef.current?.entryId === id;
       if (editingThis) {
@@ -461,7 +460,7 @@ export default function JournalPage() {
         else handleNewEntry();
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not delete journal entry');
+      toast.error(err instanceof Error ? err.message : t('deleteFailed'));
     }
   };
 
@@ -522,10 +521,10 @@ export default function JournalPage() {
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col px-4 py-8 pb-24 sm:px-6 sm:pb-8 md:h-dvh lg:px-8">
-      <PageHeader title="Journal">
+      <PageHeader title={t('heading')}>
         <Button onClick={handleNewEntry}>
           <Plus className="h-4 w-4" />
-          New Entry
+          {t('newEntry')}
         </Button>
       </PageHeader>
 
@@ -559,9 +558,9 @@ export default function JournalPage() {
                   data-testid="journal-restored-notice"
                   className="mx-5 mb-2 flex items-start justify-between gap-3 rounded-md border border-[var(--lip)] bg-accent px-3 py-2 text-sm"
                 >
-                  <span>{notice}</span>
+                  <span>{t(notice)}</span>
                   <Button size="xs" variant="ghost" onClick={() => setNotice(null)}>
-                    Close
+                    {t('closeNotice')}
                   </Button>
                 </div>
               )}
@@ -569,7 +568,7 @@ export default function JournalPage() {
                 ref={textareaRef}
                 value={bodyText}
                 onChange={(event) => handleBodyChange(event.target.value)}
-                placeholder={`Write today's journal entry in ${activeLang.native}...`}
+                placeholder={t('bodyPlaceholder', { language: activeLang.native })}
                 className="flex-1 resize-none overflow-hidden bg-transparent px-5 py-1 font-reading text-base leading-8 text-foreground placeholder:text-muted-foreground focus:outline-none"
                 disabled={isSavingEntry || isCorrecting}
                 autoFocus
@@ -579,9 +578,7 @@ export default function JournalPage() {
                   className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground"
                   data-testid="journal-save-state"
                 >
-                  <span>
-                    {wordCount} word{wordCount === 1 ? '' : 's'}
-                  </span>
+                  <span>{t('wordCount', { count: wordCount })}</span>
                   <SaveState
                     status={saveStatus}
                     keptOnDevice={keptOnDevice}
@@ -599,7 +596,7 @@ export default function JournalPage() {
                     variant="secondary"
                   >
                     {isSavingEntry && !isCorrecting && <Loader2 className="h-4 w-4 animate-spin" />}
-                    {isSavingEntry && !isCorrecting ? 'Finishing...' : 'Finish page'}
+                    {isSavingEntry && !isCorrecting ? t('finishing') : t('finish')}
                   </Button>
                   <Button
                     onClick={handleSaveAndCorrect}
@@ -610,7 +607,7 @@ export default function JournalPage() {
                     ) : (
                       <Sparkles className="h-4 w-4" />
                     )}
-                    {isCorrecting ? 'Correcting...' : 'Finish & get correction'}
+                    {isCorrecting ? t('correcting') : t('finishAndCorrect')}
                   </Button>
                 </div>
               </div>
@@ -623,12 +620,10 @@ export default function JournalPage() {
                 {selected.body}
               </div>
               <div className="journal-actions sticky bottom-16 z-10 -ml-12 flex items-center justify-between gap-3 border-t border-[var(--lip)] bg-card py-3 pr-5 pl-[4.25rem] sm:-ml-16 sm:pl-[5.25rem] md:bottom-0">
-                <span className="text-xs text-muted-foreground">
-                  Finished. Correction is optional.
-                </span>
+                <span className="text-xs text-muted-foreground">{t('finishedHint')}</span>
                 <Button onClick={handleCorrect} disabled={isCorrecting}>
                   {isCorrecting && <Loader2 className="h-4 w-4 animate-spin" />}
-                  {isCorrecting ? 'Correcting...' : 'Get AI correction'}
+                  {isCorrecting ? t('correcting') : t('getCorrection')}
                 </Button>
               </div>
             </div>
@@ -638,8 +633,7 @@ export default function JournalPage() {
             <div className="px-5 py-1 font-reading text-base leading-8 whitespace-pre-wrap">
               {selected.status === 'draft' && selected.corrections !== null && (
                 <p className="mb-2 font-sans text-xs text-muted-foreground">
-                  This draft has a correction. The text stays as it is, so the correction still
-                  fits.
+                  {t('correctedDraftNote')}
                 </p>
               )}
               {selected.body}

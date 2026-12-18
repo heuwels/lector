@@ -1,4 +1,5 @@
 import { Trash2 } from 'lucide-react';
+import { useTranslations } from '@/i18n';
 import type { JournalEntry } from '@/lib/data-layer';
 import { entryLabel, formatMonth, formatTimelineDay, journalBadge } from '../utils';
 import StatusBadge from './StatusBadge';
@@ -28,6 +29,7 @@ export default function EntrySidebar({
   onSelect: (entry: JournalEntry) => void;
   onDelete: (id: string) => void;
 }) {
+  const t = useTranslations('journal.sidebar');
   const items: React.ReactNode[] = [];
   let lastMonth: string | null = null;
 
@@ -45,7 +47,7 @@ export default function EntrySidebar({
       );
     }
     const active = !composing && entry.id === activeId;
-    const label = entryLabel(entry) || 'Empty page';
+    const label = entryLabel(entry) || t('emptyPage');
     items.push(
       <li key={entry.id} className="group relative py-1">
         <Dot colour={DOT_COLOURS[journalBadge(entry)]} active={active} />
@@ -72,16 +74,14 @@ export default function EntrySidebar({
           <div className="mt-1 flex items-center justify-between gap-2">
             <span className="flex items-center gap-2 text-xs text-muted-foreground">
               <StatusBadge entry={entry} />
-              <span>
-                {entry.wordCount} word{entry.wordCount === 1 ? '' : 's'}
-              </span>
+              <span>{t('wordCount', { count: entry.wordCount })}</span>
             </span>
             <button
               type="button"
               onClick={() => onDelete(entry.id)}
               className="text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100"
-              title="Delete entry"
-              aria-label="Delete entry"
+              title={t('deleteEntry')}
+              aria-label={t('deleteEntry')}
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
@@ -96,7 +96,7 @@ export default function EntrySidebar({
       className="flex w-full shrink-0 flex-col md:h-full md:w-60"
       data-testid="journal-timeline"
     >
-      <h2 className="mb-1 px-1 text-sm font-medium text-muted-foreground">Past entries</h2>
+      <h2 className="mb-1 px-1 text-sm font-medium text-muted-foreground">{t('heading')}</h2>
       <ol className="relative max-h-64 min-h-0 flex-1 overflow-y-auto pr-1 pb-4 pl-6 md:max-h-none">
         <div
           aria-hidden="true"
@@ -106,14 +106,18 @@ export default function EntrySidebar({
           <li className="relative py-1">
             <Dot colour="bg-primary" active pulse />
             <div className="-mx-2 rounded-lg bg-accent px-2 py-1.5">
-              <span className="block text-[11px] tracking-wide text-muted-foreground">Today</span>
-              <span className="block truncate text-sm font-semibold text-primary">New page</span>
+              <span className="block text-[11px] tracking-wide text-muted-foreground">
+                {t('today')}
+              </span>
+              <span className="block truncate text-sm font-semibold text-primary">
+                {t('newPage')}
+              </span>
             </div>
           </li>
         )}
         {items}
         {entries.length === 0 && !composing && (
-          <li className="py-2 text-sm text-muted-foreground">No entries yet.</li>
+          <li className="py-2 text-sm text-muted-foreground">{t('empty')}</li>
         )}
       </ol>
     </aside>
