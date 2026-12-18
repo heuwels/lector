@@ -1,1 +1,70 @@
-{}
+{
+  "page": {
+    "eyebrow": "Your first reading session",
+    "heading": "Welcome to Lector",
+    "intro": "Tell us just enough to choose a useful first lesson. Every answer is optional.",
+    "languageHeading": "1. Choose a language",
+    "learnLanguage": "Learn {language}",
+    "preferencesHeading": "2. Personalise the session",
+    "preferencesHint": "Pick what feels closest. You can change direction later.",
+    "optional": "Optional",
+    "levelLegend": "Approximate level",
+    "interestsLegend": "Interests",
+    "dailyTimeLegend": "Daily reading time",
+    "minutes": "{minutes} min",
+    "readyHeading": "Ready for your first text?",
+    "guideNote": "The guide stays inside a real starter lesson and can be left at any time.",
+    "guideUnavailable": "{language} has no starter lesson yet. Go to the library and import a text.",
+    "skip": "Skip to library",
+    "start": "Start guided lesson",
+    "preparing": "Preparing lesson…",
+    "saveFailed": "Could not save your setup"
+  },
+  "levels": {
+    "new": "Just starting",
+    "beginner": "Beginner",
+    "intermediate": "Intermediate",
+    "advanced": "Advanced",
+    "notSure": "Not sure"
+  },
+  "interests": {
+    "everydayLife": "Everyday life",
+    "culture": "Culture",
+    "currentEvents": "Current events",
+    "literature": "Literature",
+    "faithAndTheology": "Faith & theology",
+    "travel": "Travel"
+  },
+  "guard": {
+    "connectFailed": "Could not connect to the server.",
+    "retry": "Retry",
+    "loading": "Loading setup"
+  },
+  "coach": {
+    "label": "Guided first lesson",
+    "wordProgress": "{count} of 3 review words ready",
+    "wordSlot": "Word {number}",
+    "startPractice": "Start 3-word practice",
+    "ready": "{count} of 3 ready",
+    "lookup": {
+      "eyebrow": "Try the reader",
+      "title": "Choose any highlighted word",
+      "body": "Coloured words are still new to you. Tap or click one to see its meaning here in the lesson."
+    },
+    "save": {
+      "titleFirst": "Add this word to your review",
+      "titleNext": "Choose another useful word",
+      "bodyFirst": "Choose level 1-4 in the definition panel. You will see this word fill the review progress below.",
+      "bodyNext": "Close the definition, choose a different highlighted word, then set its level to add it."
+    },
+    "phrase": {
+      "title": "Now translate a whole phrase",
+      "body": "Close the definition, then drag across two or more words (or long-press on mobile). Release to translate the highlighted phrase."
+    },
+    "practice": {
+      "eyebrow": "Your mini-review is ready",
+      "title": "Practise the words you just read",
+      "body": "Three quick cards will close the loop while the lesson is still fresh."
+    }
+  }
+}
