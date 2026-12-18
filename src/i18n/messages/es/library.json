@@ -1,0 +1,168 @@
+{
+  "title": "Tu biblioteca",
+  "loading": "Cargando la biblioteca",
+  "actions": {
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "back": "Atrás",
+    "saving": "Guardando...",
+    "saveChanges": "Guardar los cambios",
+    "saveToLibrary": "Guardar en la biblioteca",
+    "tryAgain": "Reintentar",
+    "dragToReorder": "Arrastra para reordenar {title}"
+  },
+  "fields": {
+    "title": "Título",
+    "text": "Texto",
+    "author": "Autor",
+    "authorSource": "Autor / Fuente",
+    "wordCount": "{count, plural, one {# palabra} other {# palabras}}"
+  },
+  "groups": {
+    "new": "Grupo nuevo",
+    "namePlaceholder": "Nombre del grupo",
+    "add": "Añadir",
+    "createFailed": "No se pudo crear el grupo",
+    "renamePrompt": "Cambiar el nombre del grupo:",
+    "renameFailed": "No se pudo cambiar el nombre del grupo",
+    "deleteConfirm": "¿Eliminar el grupo «{name}»? Las colecciones de este grupo se quedan sin grupo.",
+    "deleteFailed": "No se pudo eliminar el grupo",
+    "expand": "Expandir {name}",
+    "collapse": "Contraer {name}",
+    "itemCount": "{count, plural, one {# elemento} other {# elementos}}",
+    "newCollection": "Colección nueva",
+    "ungrouped": "Sin grupo",
+    "reorderFailed": "No se pudieron reordenar las colecciones"
+  },
+  "groupMenu": {
+    "rename": "Cambiar el nombre",
+    "delete": "Eliminar"
+  },
+  "addCollection": {
+    "titlePlaceholder": "Título de la colección",
+    "create": "Crear"
+  },
+  "fileImport": {
+    "audioUploaded": "«{title}» subido. La transcripción empezó",
+    "audioUploadedWithDuration": "«{title}» subido. La transcripción empezó (unos {minutes} min de audio; suele tardar unos minutos)",
+    "audioFailed": "No se pudo importar el archivo de audio.",
+    "unsupportedFile": "Selecciona un archivo EPUB o Markdown",
+    "failed": "No se pudo importar el archivo. Comprueba que es un archivo válido."
+  },
+  "onboarding": {
+    "heading": "Continúa tu primer ciclo de aprendizaje",
+    "practiceReady": "Tus tres palabras guardadas están listas para un repaso rápido.",
+    "resumeLesson": "Retoma {title} donde lo dejaste.",
+    "resumeStarterLesson": "Retoma tu lección inicial donde la dejaste.",
+    "resume": "Retomar"
+  },
+  "emptyState": {
+    "heading": "No hay libros en tu biblioteca",
+    "description": "Importa un libro (EPUB o Markdown) para empezar a aprender. Lector registra tu vocabulario y tu progreso mientras lees.",
+    "importBook": "Importar un libro",
+    "addStarter": "Añadir contenido inicial",
+    "addingStarter": "Añadiendo…"
+  },
+  "collectionCard": {
+    "coverAlt": "Portada de {title}",
+    "percentComplete": "{percent} % completado",
+    "notStarted": "Sin empezar",
+    "lessonCount": "{count, plural, one {# lección} other {# lecciones}}",
+    "today": "Hoy",
+    "yesterday": "Ayer",
+    "daysAgo": "{count, plural, one {Hace # día} other {Hace # días}}",
+    "weeksAgo": "{count, plural, one {Hace # semana} other {Hace # semanas}}",
+    "monthsAgo": "{count, plural, one {Hace # mes} other {Hace # meses}}"
+  },
+  "importDropdown": {
+    "label": "Importar",
+    "importing": "Importando...",
+    "addTo": "Añadir a",
+    "ungrouped": "Biblioteca (sin grupo)",
+    "options": {
+      "file": "Importar un archivo",
+      "audio": "Importar audio",
+      "url": "Importar desde una URL",
+      "youtube": "Transcripción de YouTube",
+      "paste": "Pegar texto"
+    }
+  },
+  "lessonForm": {
+    "addHeading": "Añadir una lección",
+    "editHeading": "Editar la lección",
+    "create": "Crear la lección",
+    "titlePlaceholder": "Título de la lección",
+    "textPlaceholder": "Texto de la lección. Se admite Markdown."
+  },
+  "pasteImport": {
+    "heading": "Pegar texto",
+    "titlePlaceholder": "Título del artículo o del texto",
+    "authorPlaceholder": "Opcional",
+    "textPlaceholder": "Pega aquí tu texto en {language}..."
+  },
+  "webImport": {
+    "heading": "Importar desde la web",
+    "urlLabel": "URL del artículo",
+    "urlPlaceholder": "https://www.netwerk24.com/...",
+    "extract": "Extraer",
+    "extracting": "Extrayendo...",
+    "hint": "Pega la URL de un artículo de prensa o de blog en {language}. Lector extrae el contenido del artículo y lo añade a tu biblioteca.",
+    "extractFailed": "No se pudo extraer el artículo",
+    "networkError": "Error de red. Comprueba tu conexión.",
+    "saveFailed": "No se pudo guardar el artículo.",
+    "source": "de {siteName}",
+    "contentPreview": "Vista previa del contenido"
+  },
+  "youtubeImport": {
+    "heading": "Importar una transcripción de YouTube",
+    "urlLabel": "URL del vídeo de YouTube",
+    "urlPlaceholder": "https://www.youtube.com/watch?v=...",
+    "findCaptions": "Buscar subtítulos",
+    "finding": "Buscando…",
+    "description": "Importa la transcripción disponible de un vídeo como una lección con marcas de tiempo en las que puedes hacer clic. El vídeo nunca se descarga ni se aloja: al hacer clic en una línea, YouTube se abre en ese momento.",
+    "chooseTrack": "Elige una pista de subtítulos",
+    "autoGenerated": "Automáticos",
+    "creatorCaptions": "Subtítulos del creador",
+    "importing": "Importando la transcripción «{language}»…",
+    "captionNote": "Los subtítulos automáticos pueden tener errores de reconocimiento. Puedes editar el texto de la transcripción después de importarla.",
+    "importFailed": "No se pudo importar la transcripción."
+  },
+  "collection": {
+    "loading": "Cargando la colección",
+    "back": "Biblioteca",
+    "editDetails": "Editar los datos de la colección",
+    "summary": "{author} · {count, plural, one {# lección} other {# lecciones}}",
+    "summaryWithCompleted": "{author} · {count, plural, one {# lección} other {# lecciones}} · {completed} completadas",
+    "groupLabel": "Grupo:",
+    "groupNone": "Ninguno",
+    "newGroupOption": "+ Grupo nuevo...",
+    "newGroupPrompt": "Nombre del grupo nuevo:",
+    "continueReading": "Seguir leyendo",
+    "delete": "Eliminar",
+    "addLesson": "Añadir una lección",
+    "deleteConfirm": "¿Eliminar esta colección y todas sus lecciones?",
+    "deleteFailed": "No se pudo eliminar la colección",
+    "updateFailed": "No se pudo actualizar la colección",
+    "deleteLessonConfirm": "¿Eliminar «{title}»?",
+    "deleteLessonFailed": "No se pudo eliminar la lección",
+    "updateLessonFailed": "No se pudo actualizar la lección",
+    "retryFailed": "No se pudo reintentar la transcripción",
+    "reorderFailed": "No se pudieron reordenar las lecciones"
+  },
+  "collectionForm": {
+    "heading": "Editar la colección",
+    "titlePlaceholder": "Título de la colección",
+    "authorPlaceholder": "Autor"
+  },
+  "lessonRow": {
+    "read": "Leer",
+    "reread": "Releer",
+    "continue": "Continuar",
+    "transcribing": "Transcribiendo…",
+    "transcriptionFailed": "La transcripción falló",
+    "wordsWithProgress": "{count, plural, one {# palabra} other {# palabras}} · {progress} %",
+    "retryTranscription": "Reintentar la transcripción",
+    "edit": "Editar la lección",
+    "delete": "Eliminar la lección"
+  }
+}

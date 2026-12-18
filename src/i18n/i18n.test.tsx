@@ -86,13 +86,39 @@ describe('Spanish catalogue (#592)', () => {
     expect(missing).toEqual([]);
   });
 
+  // A brace opens an argument at the top level and inside a branch. A brace that is directly
+  // inside an argument opens a branch of a plural or a select, so its first word is text.
+  const argumentNames = (message: string) => {
+    const names = new Set<string>();
+    const stack: ('argument' | 'branch')[] = [];
+    for (let index = 0; index < message.length; index += 1) {
+      if (message[index] === '}') stack.pop();
+      if (message[index] !== '{') continue;
+      if (stack.at(-1) === 'argument') {
+        stack.push('branch');
+        continue;
+      }
+      stack.push('argument');
+      const name = /^\s*(\w+)/.exec(message.slice(index + 1));
+      if (name) names.add(name[1]);
+    }
+    return [...names].sort();
+  };
+
+  it('reads the argument names of a message', () => {
+    expect(argumentNames('{count, plural, one {# día} other {{count} días}} de {total}')).toEqual([
+      'count',
+      'total',
+    ]);
+    expect(argumentNames('{cycle, select, year {anual} other {mensual}}')).toEqual(['cycle']);
+  });
+
   it('keeps the arguments and the tags of each English message', () => {
-    const parts = (message: string) =>
-      [...message.matchAll(/\{\s*(\w+)\s*(?=[,}])|<\/?(\w+)>/g)]
-        .map((match) => match[0].trim())
-        .sort();
+    const tags = (message: string) =>
+      [...message.matchAll(/<\/?(\w+)>/g)].map((match) => match[0]).sort();
+    const parts = (message: string) => [...argumentNames(message), ...tags(message)].join();
     const different = spanish
-      .filter(([key, message]) => parts(message).join() !== parts(english.get(key)!).join())
+      .filter(([key, message]) => parts(message) !== parts(english.get(key)!))
       .map(([key]) => key);
     expect(different).toEqual([]);
   });
