@@ -7,6 +7,8 @@ import {
   type WordSegmentation,
 } from '@/lib/languages';
 import type { WordState } from '@/types';
+import { languageName } from '@/i18n/language-names';
+import { getTranslator } from '@/i18n/translator';
 
 interface MarkdownNode {
   type: string;
@@ -83,5 +85,7 @@ export function markRemainingBlockedReason(
   activeLanguage: string,
 ): string | null {
   if (lessonPack.code === activeLanguage) return null;
-  return `This lesson is in ${lessonPack.name}. Make ${lessonPack.name} your active language to use this control.`;
+  return getTranslator('reader.markRemaining')('wrongLanguage', {
+    language: languageName(lessonPack.code),
+  });
 }

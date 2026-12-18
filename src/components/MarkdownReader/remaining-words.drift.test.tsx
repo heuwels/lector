@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { LANGUAGES } from '@/lib/languages';
 import { DEFAULT_PROSE_STYLE } from '@/lib/prose-style';
+import I18nProvider from '@/i18n/provider';
 import ReaderArticle from './ReaderArticle';
 import { markdownWordTokens } from './remaining-words';
 
@@ -34,20 +35,24 @@ const FIXTURE = [
 
 function renderedWords(markdown: string): string[] {
   const html = renderToStaticMarkup(
-    createElement(ReaderArticle, {
-      content: markdown,
-      pack: af,
-      prose: DEFAULT_PROSE_STYLE,
-      segmentation: null,
-      knownWordsMap: new Map(),
-      readings: null,
-      annotationMode: 'off',
-      highlightedPhrase: [],
-      activeWord: null,
-      onWordClick: () => {},
-      onActivateWord: () => {},
-      onClearPhrase: () => {},
-    }),
+    createElement(
+      I18nProvider,
+      null,
+      createElement(ReaderArticle, {
+        content: markdown,
+        pack: af,
+        prose: DEFAULT_PROSE_STYLE,
+        segmentation: null,
+        knownWordsMap: new Map(),
+        readings: null,
+        annotationMode: 'off',
+        highlightedPhrase: [],
+        activeWord: null,
+        onWordClick: () => {},
+        onActivateWord: () => {},
+        onClearPhrase: () => {},
+      }),
+    ),
   );
   return [...html.matchAll(/data-testid="reader-word"[^>]*>([^<]*)</g)].map((m) => m[1]);
 }
