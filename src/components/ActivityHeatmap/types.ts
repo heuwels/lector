@@ -1,3 +1,5 @@
+import type { MONTHS } from './constants';
+
 export interface ActivityParts {
   dictionaryLookups: number;
   clozePracticed: number;
@@ -13,10 +15,12 @@ export interface ActivityDay {
   parts?: ActivityParts;
 }
 
+export type ActivityUnit = 'actions' | 'lookups';
+
 export interface ActivityHeatmapProps {
   data: ActivityDay[];
-  /** Noun for the counted unit, e.g. "actions" or "lookups". Defaults to "lookups". */
-  unit?: string;
+  /** The counted unit. It selects the text of the totals. Defaults to "lookups". */
+  unit?: ActivityUnit;
   /**
    * Today's calendar date (YYYY-MM-DD) in the user's configured time zone — the
    * last cell the grid renders. Must be derived the same way as the data's date
@@ -41,9 +45,10 @@ export interface HeatmapCell {
   parts?: ActivityParts;
 }
 
-/** A month name anchored at the grid column where that month first appears. */
+/** A month anchored at the grid column where that month first appears. `label`
+ *  is a message key below `stats.heatmap.months`. */
 export interface MonthLabel {
-  label: string;
+  label: (typeof MONTHS)[number];
   weekIndex: number;
   span: number;
 }
