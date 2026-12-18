@@ -10,6 +10,7 @@ import {
   acceptedCacheContentBytes,
   acceptedCacheIdentity,
   cacheAcceptedEntry,
+  lookupAcceptedMeaning,
   lookupWord,
   storedAcceptedCacheContentBytes,
   validateCacheAcceptedInput,
@@ -43,6 +44,7 @@ export function makeDictionaryRoutes(
   // GET /api/dictionary/lookup?word=<word>
   // Returns { entry } on a hit, { entry: null } on a miss (always 200 unless the
   // input is malformed). A miss signals the caller to fall back to AI translate.
+  // A dictionary hit also carries `learned` when the user accepted a meaning for the word.
   app.get('/lookup', (c) => {
     try {
       const word = c.req.query('word');
@@ -58,7 +60,14 @@ export function makeDictionaryRoutes(
       const entry = lookupWord(userId, word.trim(), lang, gloss.code);
       if (entry) recordDictionaryLookup(userId, lang);
 
-      return c.json({ entry: entry ?? null });
+      // A dictionary word can also have a meaning that the user accepted (#621). The reader
+      // shows the two together, so a later lookup needs no AI call.
+      const learned =
+        entry && entry.source !== 'cache'
+          ? lookupAcceptedMeaning(userId, word.trim(), lang, gloss.code)
+          : undefined;
+
+      return c.json({ entry: entry ?? null, ...(learned ? { learned } : {}) });
     } catch (error) {
       console.error('Dictionary lookup error:', error);
       return c.json({ error: error instanceof Error ? error.message : 'Lookup failed' }, 500);

@@ -165,6 +165,14 @@
       "sent": "✓ Enviada a Anki",
       "error": "Error: reintentar",
       "cancel": "Cancelar"
+    },
+    "meaning": {
+      "heading": "Significado que se guarda",
+      "dictionary": "Diccionario",
+      "ai": "IA",
+      "custom": "El tuyo",
+      "customPlaceholder": "Escribe tu propio significado",
+      "customHeading": "Tu propio significado"
     }
   }
 }

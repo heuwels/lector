@@ -12,6 +12,7 @@ import { ChevronRight, RefreshCw, Sparkles, Volume2, X, Zap } from 'lucide-react
 import TargetText from '@/components/TargetText';
 import NestedWordButton from './components/NestedWordButton';
 import Gloss from './components/Gloss';
+import MeaningChoice from './components/MeaningChoice';
 import { lookupAnnouncement } from './lookup-announcement';
 import { useTranslations } from '@/i18n';
 
@@ -37,6 +38,7 @@ export default function TranslationDrawer({
   isEnriching,
   error,
   existingEntry,
+  meaning,
   wordState,
   onboardingSaveProgress,
   onClose,
@@ -113,6 +115,8 @@ export default function TranslationDrawer({
   const senses = entry?.senses ?? [];
   const hasRichEntry = senses.length > 0;
   const fallbackTranslation = aiTranslation ?? null;
+  // The AI translation is the main text unless the user selected the dictionary (#621).
+  const showAiContext = !!aiContextTranslation && meaning?.choice !== 'dictionary';
   const announcement = lookupAnnouncement({
     isOpen,
     word,
@@ -213,7 +217,7 @@ export default function TranslationDrawer({
                   </span>
                   {/* Source attribution — always tells the user where the
                   currently-displayed translation came from. */}
-                  {aiContextTranslation ? (
+                  {showAiContext ? (
                     <span className="inline-flex items-center gap-1 rounded-md bg-[var(--clay-soft)] px-2 py-0.5 text-xs font-medium text-[var(--clay)]">
                       <span className="h-1.5 w-1.5 rounded-full bg-[var(--clay)]" />
                       {t('source.aiInContext')}
@@ -261,7 +265,7 @@ export default function TranslationDrawer({
                 </div>
               ) : error ? (
                 <p className="text-sm text-destructive">{error}</p>
-              ) : aiContextTranslation ? (
+              ) : showAiContext ? (
                 <div>
                   <div>
                     {aiContextPartOfSpeech && (
@@ -390,6 +394,7 @@ export default function TranslationDrawer({
               )}
             </section>
 
+            {meaning && !isLoading && <MeaningChoice {...meaning} isStreaming={!!isStreaming} />}
             {/* Rich phrase details (idiom, literal breakdown, usage notes, register) */}
             {aiPhraseDetails &&
               (aiPhraseDetails.literalBreakdown ||

@@ -4335,7 +4335,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The entry, or null on a miss.",
+            "description": "The entry, or null on a miss. A hit from the built-in dictionary also has `learned` when you accepted a meaning for the word.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4350,6 +4350,9 @@
                           "type": "null"
                         }
                       ]
+                    },
+                    "learned": {
+                      "$ref": "#/components/schemas/DictionaryEntry"
                     }
                   },
                   "required": [

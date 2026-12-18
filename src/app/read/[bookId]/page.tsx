@@ -36,6 +36,15 @@ import { queueForAnki } from '@/lib/anki-queue';
 import { useAnkiTransport } from '@/lib/anki-transport';
 import { translateWord, translatePhrase, streamWordGloss, enrichWord } from '@/lib/claude';
 import {
+  acceptedMeaning,
+  activeMeaningChoice,
+  aiMeaning,
+  customMeaningText,
+  dictionaryMeaning,
+  hasDictionaryMeaning,
+  type MeaningChoice,
+} from '../meaning';
+import {
   lookupWordRemote,
   cacheAcceptedTranslation,
   type ExpandedDictionaryEntry,
@@ -120,6 +129,10 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     isDictionaryResult: false,
     error: null,
     existingEntry: null,
+    aiTranslated: false,
+    aiMeaningCached: false,
+    meaningChoice: null,
+    customMeaning: null,
   });
 
   const [onboarding, setOnboarding] = useState<OnboardingSnapshot | null>(null);
@@ -476,6 +489,10 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         isDictionaryResult: false,
         error: null,
         existingEntry: null,
+        aiTranslated: false,
+        aiMeaningCached: false,
+        meaningChoice: null,
+        customMeaning: null,
       });
 
       incrementDailyStat('dictionaryLookups');
@@ -538,11 +555,17 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
 
         if (dictEntry && dictEntry.senses.length > 0) {
           const translation = dictEntry.senses.map((s) => s.gloss).join('; ');
+          // A dictionary word can have a meaning that the user accepted before (#621). It
+          // goes in the AI slot, next to the dictionary entry, with no AI call.
+          const learned = dictEntry.learned?.senses.length ? dictEntry.learned : null;
           setWordPanel((prev) => ({
             ...prev,
             translation,
             partOfSpeech: dictEntry!.senses[0]?.partOfSpeech || null,
             dictEntry,
+            aiContextTranslation: learned ? learned.senses.map((s) => s.gloss).join('; ') : null,
+            aiContextPartOfSpeech: learned?.senses[0]?.partOfSpeech || null,
+            aiMeaningCached: !!learned,
             isLoading: false,
             isDictionaryResult: true,
           }));
@@ -559,6 +582,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
                 partOfSpeech: null,
                 dictEntry: null,
                 aiStructured: null,
+                aiTranslated: true,
                 isLoading: false,
                 isStreamingGloss: true,
                 isDictionaryResult: false,
@@ -568,6 +592,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
             setWordPanel((prev) => ({
               ...prev,
               translation: gloss,
+              aiTranslated: true,
               isLoading: false,
               isStreamingGloss: false,
             }));
@@ -625,11 +650,15 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         // (dict's joined senses) alone — that's what save handlers persist.
         // When the dict has no entry: the AI gloss IS the most authoritative
         // translation we have, so overwrite canonical too.
+        // A new AI translation becomes the selected meaning (#621). The dictionary entry
+        // stays as the other option.
         if (prev.dictEntry) {
           return {
             ...prev,
             aiContextTranslation: result.translation,
             aiContextPartOfSpeech: result.partOfSpeech || null,
+            aiMeaningCached: false,
+            meaningChoice: 'ai',
             isContextLoading: false,
           };
         }
@@ -638,6 +667,8 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
           translation: result.translation,
           partOfSpeech: result.partOfSpeech || prev.partOfSpeech,
           aiStructured: structured ?? prev.aiStructured,
+          aiTranslated: true,
+          meaningChoice: 'ai',
           isContextLoading: false,
           isDictionaryResult: false,
         };
@@ -677,6 +708,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         partOfSpeech: result.partOfSpeech || prev.partOfSpeech,
         aiStructured: structured ?? prev.aiStructured,
         isEnriching: false,
+        aiTranslated: true,
       }));
     } catch (err) {
       if (requestId !== translationRequestId.current) return;
@@ -697,41 +729,65 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     return undefined;
   }, [wordPanel.existingEntry]);
 
-  // Persist the current AI translation into the on-device dictionary cache.
-  // Called from accept actions (Save / Known / level). No-op for phrases,
-  // dictionary hits (already canonical), and when the AI didn't return
-  // structured senses. Fire-and-forget — never blocks the UI action.
-  const persistAcceptedTranslation = useCallback(() => {
-    if (wordPanel.word.includes(' ')) return;
-    if (wordPanel.dictEntry) return;
-    // Prefer the rich enriched entry; otherwise persist the streamed gloss as a
-    // single minimal sense so an accepted fast-path word still becomes a
-    // "learned" dictionary entry (Enrich beforehand upgrades it to the full one).
-    const senses =
-      wordPanel.aiStructured?.senses ??
-      (wordPanel.translation
-        ? [{ partOfSpeech: wordPanel.partOfSpeech || '', gloss: wordPanel.translation }]
-        : null);
-    if (!senses) return;
-    void cacheAcceptedTranslation({
-      word: wordPanel.word,
-      senses,
-      ipa: wordPanel.aiStructured?.ipa,
-      etymology: wordPanel.aiStructured?.etymology,
-      relatedForms: wordPanel.aiStructured?.relatedForms,
-      sourceSentence: wordPanel.sentence,
-    });
-  }, [
-    wordPanel.word,
-    wordPanel.sentence,
-    wordPanel.dictEntry,
-    wordPanel.aiStructured,
-    wordPanel.translation,
-    wordPanel.partOfSpeech,
-  ]);
+  // Persist the AI translation into the accepted cache when the user accepts it
+  // (Save / Known / level, or a change of the selected meaning on a saved word).
+  // No-op for phrases, and when the selected meaning is the dictionary or the
+  // free text. Fire-and-forget: never blocks the UI action.
+  const persistAcceptedTranslation = useCallback(
+    (panel: WordPanelState = wordPanel) => {
+      if (panel.word.includes(' ')) return;
+      if (activeMeaningChoice(panel) !== 'ai') return;
+      const text = aiMeaning(panel);
+      if (!text) return;
+      // The cache already holds this meaning.
+      if (panel.aiMeaningCached) return;
+      if (panel.dictEntry?.source === 'cache' && !panel.aiTranslated) return;
+      // A dictionary word keeps its rich entry in the dictionary, so the cache holds the
+      // accepted text as one sense (#621). The next lookup then shows the same text.
+      // For other words, prefer the rich enriched entry. Otherwise the streamed gloss is a
+      // single minimal sense (Enrich beforehand upgrades it to the full one).
+      const senses = hasDictionaryMeaning(panel)
+        ? [{ partOfSpeech: panel.aiContextPartOfSpeech || '', gloss: text }]
+        : (panel.aiStructured?.senses ?? [{ partOfSpeech: panel.partOfSpeech || '', gloss: text }]);
+      const rich = hasDictionaryMeaning(panel) ? null : panel.aiStructured;
+      void cacheAcceptedTranslation({
+        word: panel.word,
+        senses,
+        ipa: rich?.ipa,
+        etymology: rich?.etymology,
+        relatedForms: rich?.relatedForms,
+        sourceSentence: panel.sentence,
+      });
+    },
+    [wordPanel],
+  );
+
+  // An accept action on a saved word sets the state. It also saves the selected meaning
+  // when that differs from the saved one (#621). Returns the entry, or null on a failure.
+  const acceptExistingEntry = useCallback(
+    async (existing: VocabEntry, state: VocabEntry['state']): Promise<VocabEntry | null> => {
+      const meaning = existing.type === 'word' ? acceptedMeaning(wordPanel) : '';
+      if (meaning && meaning !== existing.translation) {
+        const entry: VocabEntry = {
+          ...existing,
+          translation: meaning,
+          state,
+          stateUpdatedAt: new Date(),
+        };
+        return (await saveVocab(entry, { queueOffline: true })) ? entry : null;
+      }
+      const saved = await updateVocabState(existing.id, state, {
+        queueOffline: true,
+        text: foldWord(existing.text, activeLang),
+      });
+      return saved ? { ...existing, state } : null;
+    },
+    [wordPanel, activeLang],
+  );
 
   const saveWordToVocab = useCallback(async () => {
-    if (!wordPanel.translation) return;
+    const meaning = acceptedMeaning(wordPanel);
+    if (!meaning) return;
 
     const existing = await resolveExistingEntry();
     const isPhrase = wordPanel.word.includes(' ');
@@ -740,7 +796,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       text: foldWord(wordPanel.word, activeLang),
       type: isPhrase ? 'phrase' : 'word',
       sentence: wordPanel.sentence,
-      translation: wordPanel.translation,
+      translation: meaning,
       state: existing?.state || 'level1',
       stateUpdatedAt: new Date(),
       reviewCount: existing?.reviewCount || 0,
@@ -794,7 +850,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         text: foldWord(wordPanel.word, activeLang),
         type: 'word',
         sentence: wordPanel.sentence,
-        translation: wordPanel.translation || '',
+        translation: acceptedMeaning(wordPanel),
         state: 'known',
         stateUpdatedAt: new Date(),
         reviewCount: 0,
@@ -809,17 +865,13 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       }
       trackedEntry = entry;
     } else {
-      if (
-        !(await updateVocabState(existing.id, 'known', {
-          queueOffline: true,
-          text: foldWord(existing.text, activeLang),
-        }))
-      ) {
+      const updated = await acceptExistingEntry(existing, 'known');
+      if (!updated) {
         rollbackReaderState();
         toast.error(t('markKnownFailed'));
         return;
       }
-      trackedEntry = { ...existing, state: 'known' };
+      trackedEntry = updated;
     }
 
     await incrementDailyStat('wordsMarkedKnown');
@@ -834,6 +886,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     applyReaderWordState,
     closeWordPanel,
     resolveExistingEntry,
+    acceptExistingEntry,
     persistAcceptedTranslation,
     trackOnboardingVocab,
   ]);
@@ -899,7 +952,8 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
 
   const setWordLevel = useCallback(
     async (level: 1 | 2 | 3 | 4) => {
-      if (!wordPanel.translation) return;
+      const meaning = acceptedMeaning(wordPanel);
+      if (!meaning) return;
 
       const state = `level${level}` as 'level1' | 'level2' | 'level3' | 'level4';
       const rollbackReaderState = applyReaderWordState(wordPanel.word, state);
@@ -919,7 +973,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
           text: foldWord(wordPanel.word, activeLang),
           type: wordPanel.word.includes(' ') ? 'phrase' : 'word',
           sentence: wordPanel.sentence,
-          translation: wordPanel.translation,
+          translation: meaning,
           state,
           stateUpdatedAt: new Date(),
           reviewCount: 0,
@@ -936,23 +990,14 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         setWordPanel((prev) => ({ ...prev, existingEntry: entry }));
         trackedEntry = entry;
       } else {
-        if (
-          !(await updateVocabState(existing.id, state, {
-            queueOffline: true,
-            text: foldWord(existing.text, activeLang),
-          }))
-        ) {
+        const updated = await acceptExistingEntry(existing, state);
+        if (!updated) {
           rollbackReaderState();
           toast.error(t('setLevelFailed'));
           return;
         }
-        setWordPanel((prev) => ({
-          ...prev,
-          existingEntry: prev.existingEntry
-            ? { ...prev.existingEntry, state }
-            : { ...existing, state },
-        }));
-        trackedEntry = { ...existing, state };
+        setWordPanel((prev) => ({ ...prev, existingEntry: updated }));
+        trackedEntry = updated;
       }
 
       persistAcceptedTranslation();
@@ -980,6 +1025,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       onboardingActive,
       closeWordPanel,
       resolveExistingEntry,
+      acceptExistingEntry,
       persistAcceptedTranslation,
       trackOnboardingVocab,
     ],
@@ -1021,7 +1067,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       text: foldWord(wordPanel.word, activeLang),
       type: isPhrase ? 'phrase' : 'word',
       sentence: wordPanel.sentence,
-      translation: wordPanel.translation || '',
+      translation: acceptedMeaning(wordPanel),
       state: 'level1',
       stateUpdatedAt: new Date(),
       reviewCount: 0,
@@ -1167,6 +1213,43 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     [wordPanel, getAnkiDecks, ensureVocabEntry, ankiTransport, lessonPack],
   );
 
+  // A saved word has an accepted meaning already. A change of the selected meaning is then
+  // an accept, so Lector saves it at once (#621). A word that is not saved waits for Known,
+  // a level, or Save.
+  const saveSelectedMeaning = useCallback(
+    async (panel: WordPanelState) => {
+      const existing = panel.existingEntry;
+      if (!existing || existing.type !== 'word') return;
+      if (activeMeaningChoice(panel) === 'custom' && !customMeaningText(panel).trim()) return;
+      const meaning = acceptedMeaning(panel);
+      if (!meaning || meaning === existing.translation) return;
+      const entry: VocabEntry = { ...existing, translation: meaning };
+      if (!(await saveVocab(entry, { queueOffline: true }))) {
+        toast.error(t('wordSaveFailed'));
+        return;
+      }
+      persistAcceptedTranslation(panel);
+      setWordPanel((prev) => (prev.word === panel.word ? { ...prev, existingEntry: entry } : prev));
+    },
+    [t, persistAcceptedTranslation],
+  );
+
+  const chooseMeaning = useCallback(
+    (choice: MeaningChoice) => {
+      setWordPanel((prev) => ({ ...prev, meaningChoice: choice }));
+      void saveSelectedMeaning({ ...wordPanel, meaningChoice: choice });
+    },
+    [wordPanel, saveSelectedMeaning],
+  );
+
+  const changeCustomMeaning = useCallback((text: string) => {
+    setWordPanel((prev) => ({ ...prev, customMeaning: text, meaningChoice: 'custom' }));
+  }, []);
+
+  const commitCustomMeaning = useCallback(() => {
+    void saveSelectedMeaning(wordPanel);
+  }, [wordPanel, saveSelectedMeaning]);
+
   const retranslateWithAi = useCallback(async () => {
     setWordPanel((prev) => ({ ...prev, isLoading: true, error: null }));
     const isPhrase = wordPanel.word.includes(' ');
@@ -1198,16 +1281,36 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
                 relatedForms: result.relatedForms,
               }
             : null;
-        setWordPanel((prev) => ({
-          ...prev,
-          translation: result.translation,
-          partOfSpeech: result.partOfSpeech || null,
-          dictEntry: null,
-          aiStructured: structured,
-          phraseDetails: null,
-          isLoading: false,
-          isDictionaryResult: false,
-        }));
+        setWordPanel((prev) => {
+          // The dictionary entry stays next to the new AI translation (#621), and the AI
+          // translation becomes the selected meaning.
+          if (hasDictionaryMeaning(prev)) {
+            return {
+              ...prev,
+              aiContextTranslation: result.translation,
+              aiContextPartOfSpeech: result.partOfSpeech || null,
+              aiMeaningCached: false,
+              meaningChoice: 'ai',
+              phraseDetails: null,
+              isLoading: false,
+            };
+          }
+          return {
+            ...prev,
+            translation: result.translation,
+            partOfSpeech: result.partOfSpeech || null,
+            dictEntry: null,
+            aiContextTranslation: null,
+            aiContextPartOfSpeech: null,
+            aiStructured: structured,
+            aiTranslated: true,
+            aiMeaningCached: false,
+            meaningChoice: 'ai',
+            phraseDetails: null,
+            isLoading: false,
+            isDictionaryResult: false,
+          };
+        });
       }
     } catch {
       setWordPanel((prev) => ({ ...prev, isLoading: false, error: t('retranslateFailed') }));
@@ -1260,6 +1363,10 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const key = e.key.toLowerCase();
+      // The drawer has a text entry for the meaning (#621). A letter or a digit that the
+      // user types there is text, not a shortcut. Escape still closes the drawer.
+      const typing = e.target instanceof HTMLElement && !!e.target.closest('input, textarea');
+      if (typing && key !== 'escape') return;
       if (key === 'escape') {
         e.preventDefault();
         e.stopPropagation();
@@ -1272,11 +1379,11 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         e.preventDefault();
         e.stopPropagation();
         ignoreWord();
-      } else if (key === 's' && !wordPanel.existingEntry && wordPanel.translation) {
+      } else if (key === 's' && !wordPanel.existingEntry && acceptedMeaning(wordPanel)) {
         e.preventDefault();
         e.stopPropagation();
         saveWordToVocab();
-      } else if (['1', '2', '3', '4'].includes(e.key) && wordPanel.translation) {
+      } else if (['1', '2', '3', '4'].includes(e.key) && acceptedMeaning(wordPanel)) {
         e.preventDefault();
         e.stopPropagation();
         setWordLevel(parseInt(e.key) as 1 | 2 | 3 | 4);
@@ -1285,18 +1392,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
 
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [
-    t,
-    wordPanel.isOpen,
-    wordPanel.word,
-    wordPanel.existingEntry,
-    wordPanel.translation,
-    closeWordPanel,
-    markAsKnown,
-    ignoreWord,
-    saveWordToVocab,
-    setWordLevel,
-  ]);
+  }, [t, wordPanel, closeWordPanel, markAsKnown, ignoreWord, saveWordToVocab, setWordLevel]);
 
   if (isLoading) {
     return (
@@ -1469,6 +1565,19 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
           isEnriching={wordPanel.isEnriching}
           error={wordPanel.error}
           existingEntry={wordPanel.existingEntry}
+          meaning={
+            wordPanel.word.includes(' ')
+              ? undefined
+              : {
+                  dictionary: dictionaryMeaning(wordPanel),
+                  ai: aiMeaning(wordPanel),
+                  custom: customMeaningText(wordPanel),
+                  choice: activeMeaningChoice(wordPanel),
+                  onChoose: chooseMeaning,
+                  onCustomChange: changeCustomMeaning,
+                  onCustomCommit: commitCustomMeaning,
+                }
+          }
           wordState={readerWordStates.get(foldWord(wordPanel.word, activeLang))}
           onboardingSaveProgress={
             onboardingActive && !wordPanel.word.includes(' ')
