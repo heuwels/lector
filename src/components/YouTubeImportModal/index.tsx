@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Sparkles, UserRound, X } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { useTranslations } from '@/i18n';
 import {
   importYouTubeTranscript,
   resolveYouTubeTranscript,
@@ -17,6 +18,7 @@ export default function YouTubeImportModal({
   onImported,
   groupId = null,
 }: YouTubeImportModalProps) {
+  const t = useTranslations('library');
   const inputRef = useRef<HTMLInputElement>(null);
   const [url, setUrl] = useState('');
   const [state, setState] = useState<YouTubeModalState>({ phase: 'input' });
@@ -62,11 +64,11 @@ export default function YouTubeImportModal({
       } catch (err) {
         setState({
           phase: 'error',
-          message: err instanceof Error ? err.message : 'Could not import the transcript.',
+          message: err instanceof Error ? err.message : t('youtubeImport.importFailed'),
         });
       }
     },
-    [url, groupId, onImported, onClose],
+    [url, groupId, onImported, onClose, t],
   );
 
   const handleKeyPress = useCallback(
@@ -85,10 +87,10 @@ export default function YouTubeImportModal({
         className="flex max-h-[85vh] max-w-2xl flex-col overflow-hidden"
       >
         <div className="flex items-center justify-between border-b border-border px-6 py-4">
-          <DialogTitle>Import YouTube Transcript</DialogTitle>
+          <DialogTitle>{t('youtubeImport.heading')}</DialogTitle>
           <DialogClose
             className={buttonVariants({ variant: 'ghost', size: 'icon' })}
-            aria-label="Close"
+            aria-label={t('actions.close')}
           >
             <X size="20" />
           </DialogClose>
@@ -102,7 +104,7 @@ export default function YouTubeImportModal({
                   htmlFor="yt-url-input"
                   className="mb-2 block text-sm font-medium text-foreground"
                 >
-                  YouTube video URL
+                  {t('youtubeImport.urlLabel')}
                 </label>
                 <div className="flex gap-3">
                   <input
@@ -113,7 +115,7 @@ export default function YouTubeImportModal({
                     value={url}
                     onChange={(e) => setUrl(e.target.value)}
                     onKeyDown={handleKeyPress}
-                    placeholder="https://www.youtube.com/watch?v=..."
+                    placeholder={t('youtubeImport.urlPlaceholder')}
                     disabled={state.phase === 'resolving'}
                     className="flex-1 rounded-lg border border-input bg-background px-4 py-2.5 text-foreground placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none disabled:opacity-50"
                   />
@@ -126,10 +128,10 @@ export default function YouTubeImportModal({
                     {state.phase === 'resolving' ? (
                       <div className="flex items-center gap-2">
                         <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground" />
-                        Finding…
+                        {t('youtubeImport.finding')}
                       </div>
                     ) : (
-                      'Find captions'
+                      t('youtubeImport.findCaptions')
                     )}
                   </Button>
                 </div>
@@ -145,16 +147,12 @@ export default function YouTubeImportModal({
                     onClick={() => setState({ phase: 'input' })}
                     className="mt-2 text-sm font-medium text-destructive hover:underline"
                   >
-                    Try again
+                    {t('actions.tryAgain')}
                   </button>
                 </div>
               )}
 
-              <p className="text-sm text-muted-foreground">
-                Imports a video&apos;s available transcript as a lesson with clickable timestamps.
-                The video is never downloaded or hosted — clicking a line opens YouTube at that
-                moment.
-              </p>
+              <p className="text-sm text-muted-foreground">{t('youtubeImport.description')}</p>
             </div>
           )}
 
@@ -170,7 +168,9 @@ export default function YouTubeImportModal({
                 )}
               </div>
               <div>
-                <p className="mb-2 text-sm font-medium text-foreground">Choose a caption track</p>
+                <p className="mb-2 text-sm font-medium text-foreground">
+                  {t('youtubeImport.chooseTrack')}
+                </p>
                 <ul className="space-y-2" data-testid="yt-track-list">
                   {state.data.tracks.map((track) => (
                     <li key={`${track.languageCode}-${track.kind}`}>
@@ -193,7 +193,9 @@ export default function YouTubeImportModal({
                               : 'bg-primary/10 text-primary'
                           }`}
                         >
-                          {track.kind === 'asr' ? 'Auto-generated' : 'Creator captions'}
+                          {track.kind === 'asr'
+                            ? t('youtubeImport.autoGenerated')
+                            : t('youtubeImport.creatorCaptions')}
                         </span>
                       </button>
                     </li>
@@ -203,13 +205,10 @@ export default function YouTubeImportModal({
               {state.phase === 'importing' && (
                 <p className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Sparkles className="h-4 w-4 animate-pulse" />
-                  Importing “{state.track.languageName}” transcript…
+                  {t('youtubeImport.importing', { language: state.track.languageName })}
                 </p>
               )}
-              <p className="text-xs text-muted-foreground">
-                Auto-generated captions can contain recognition errors. You can edit the transcript
-                text after importing.
-              </p>
+              <p className="text-xs text-muted-foreground">{t('youtubeImport.captionNote')}</p>
             </div>
           )}
         </div>
@@ -217,7 +216,7 @@ export default function YouTubeImportModal({
         {state.phase === 'select' && (
           <div className="flex items-center justify-end gap-3 border-t border-border bg-muted px-6 py-4">
             <Button variant="ghost" onClick={() => setState({ phase: 'input' })}>
-              Back
+              {t('actions.back')}
             </Button>
           </div>
         )}
