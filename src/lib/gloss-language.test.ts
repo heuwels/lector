@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   glossFallbackNotice,
   glossLanguageNative,
-  previewGlossLanguagesFromEnv,
   withGlossOverride,
   type StudyLanguageGloss,
 } from './gloss-language';
@@ -18,21 +17,6 @@ function entry(partial: Partial<StudyLanguageGloss>): StudyLanguageGloss {
     ...partial,
   };
 }
-
-describe('previewGlossLanguagesFromEnv', () => {
-  it('is empty with no env, an empty value, or only English', () => {
-    expect(previewGlossLanguagesFromEnv(undefined)).toEqual([]);
-    expect(previewGlossLanguagesFromEnv({})).toEqual([]);
-    expect(previewGlossLanguagesFromEnv({ PREVIEW_GLOSS_LANGUAGES: '' })).toEqual([]);
-    expect(previewGlossLanguagesFromEnv({ PREVIEW_GLOSS_LANGUAGES: 'en' })).toEqual([]);
-  });
-
-  it('keeps known packs that can gloss, in order, once', () => {
-    expect(
-      previewGlossLanguagesFromEnv({ PREVIEW_GLOSS_LANGUAGES: ' es,FR, grc ,xx,es,eo' }),
-    ).toEqual(['es', 'fr']);
-  });
-});
 
 describe('glossFallbackNotice', () => {
   it('says nothing when the request uses what the settings ask for', () => {

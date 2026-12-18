@@ -3,15 +3,10 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { db } from '../db';
 import { makeTatoebaRoutes, type TatoebaSearchResult } from './tatoeba';
 
-const PREVIEW_ENV = 'LECTOR_PREVIEW_GLOSS_LANGUAGES';
-const savedPreview = process.env[PREVIEW_ENV];
-
 function clearSettings() {
   db.prepare(
     "DELETE FROM settings WHERE key IN ('targetLanguage', 'glossLanguage', 'glossLanguageOverrides')",
   ).run();
-  if (savedPreview === undefined) delete process.env[PREVIEW_ENV];
-  else process.env[PREVIEW_ENV] = savedPreview;
 }
 
 function stubResult(
@@ -60,7 +55,6 @@ describe('tatoeba route — gloss language', () => {
   });
 
   test('requests spa and selects the Spanish translation when glossLanguage is es', async () => {
-    process.env[PREVIEW_ENV] = 'es';
     db.prepare('INSERT OR REPLACE INTO settings (userId, key, value) VALUES (?, ?, ?)').run(
       'local',
       'glossLanguage',
@@ -92,7 +86,6 @@ describe('tatoeba route — gloss language', () => {
   });
 
   test('never asks Tatoeba for the study language as its own gloss', async () => {
-    process.env[PREVIEW_ENV] = 'af';
     db.prepare('INSERT OR REPLACE INTO settings (userId, key, value) VALUES (?, ?, ?)').run(
       'local',
       'glossLanguage',
@@ -110,11 +103,11 @@ describe('tatoeba route — gloss language', () => {
     expect(requestedPath).not.toContain('to=afr');
   });
 
-  test('a stored gloss language the env no longer offers asks for eng', async () => {
+  test('a stored gloss language that cannot gloss asks for eng', async () => {
     db.prepare('INSERT OR REPLACE INTO settings (userId, key, value) VALUES (?, ?, ?)').run(
       'local',
       'glossLanguage',
-      JSON.stringify('es'),
+      JSON.stringify('la'),
     );
     let requestedPath = '';
     const app = makeTatoebaRoutes(async (path) => {
@@ -126,7 +119,6 @@ describe('tatoeba route — gloss language', () => {
   });
 
   test('two study languages with different overrides get different targets', async () => {
-    process.env[PREVIEW_ENV] = 'es,fr';
     db.prepare('INSERT OR REPLACE INTO settings (userId, key, value) VALUES (?, ?, ?)').run(
       'local',
       'glossLanguageOverrides',

@@ -4,7 +4,6 @@
 import {
   DEFAULT_GLOSS_LANGUAGE,
   LANGUAGES,
-  parsePreviewGlossLanguages,
   type GlossLanguageCode,
   type LanguageCode,
 } from './languages';
@@ -37,13 +36,6 @@ export interface GlossLanguageState {
 }
 
 export type GlossLanguageOverrides = Partial<Record<LanguageCode, GlossLanguageCode>>;
-
-/** The preview list from `/__env.js`. Empty means this deployment offers English only. */
-export function previewGlossLanguagesFromEnv(
-  env: { PREVIEW_GLOSS_LANGUAGES?: string } | undefined,
-): LanguageCode[] {
-  return parsePreviewGlossLanguages(env?.PREVIEW_GLOSS_LANGUAGES);
-}
 
 export function glossLanguageNative(code: GlossLanguageCode | null | undefined): string {
   if (!code || code === DEFAULT_GLOSS_LANGUAGE) return 'English';

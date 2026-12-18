@@ -159,16 +159,11 @@ describe('dictionary accepted cache routes', () => {
 });
 
 describe('the accepted cache keeps each gloss language apart (#584)', () => {
-  const PREVIEW_ENV = 'LECTOR_PREVIEW_GLOSS_LANGUAGES';
-  const savedPreview = process.env[PREVIEW_ENV];
-
   function clean() {
     reset();
     db.prepare(
       "DELETE FROM settings WHERE key IN ('glossLanguage', 'glossLanguageOverrides') AND userId IN ('alice', 'bob')",
     ).run();
-    if (savedPreview === undefined) delete process.env[PREVIEW_ENV];
-    else process.env[PREVIEW_ENV] = savedPreview;
   }
   beforeEach(clean);
   afterEach(clean);
@@ -228,7 +223,6 @@ describe('the accepted cache keeps each gloss language apart (#584)', () => {
     expect((await cache('alice', 'zzglossword', 'af', 'dog')).status).toBe(200);
     expect((await lookup('alice', 'zzglossword', 'af')).entry?.senses[0].gloss).toBe('dog');
 
-    process.env[PREVIEW_ENV] = 'es';
     setOverrides('alice', { af: 'es' });
 
     // The Spanish read does not get the English row.
@@ -257,7 +251,6 @@ describe('the accepted cache keeps each gloss language apart (#584)', () => {
 
   test('a second Spanish write replaces only the Spanish row', async () => {
     expect((await cache('alice', 'zzglossword', 'af', 'dog')).status).toBe(200);
-    process.env[PREVIEW_ENV] = 'es';
     setOverrides('alice', { af: 'es' });
     expect((await cache('alice', 'zzglossword', 'af', 'perro')).status).toBe(200);
     expect((await cache('alice', 'zzglossword', 'af', 'can')).status).toBe(200);
@@ -269,7 +262,6 @@ describe('the accepted cache keeps each gloss language apart (#584)', () => {
   });
 
   test('the server sets the gloss language, and a value from the client is not used', async () => {
-    process.env[PREVIEW_ENV] = 'es,fr';
     setOverrides('alice', { af: 'es' });
 
     const asFrench = await cache('alice', 'zzglossword', 'af', 'perro', { glossLanguage: 'fr' });
@@ -284,7 +276,6 @@ describe('the accepted cache keeps each gloss language apart (#584)', () => {
   });
 
   test('a gloss language is per study language in one account', async () => {
-    process.env[PREVIEW_ENV] = 'es';
     setOverrides('alice', { af: 'es' });
 
     expect((await cache('alice', 'zzglossword', 'nl', 'dog')).status).toBe(200);
@@ -294,7 +285,6 @@ describe('the accepted cache keeps each gloss language apart (#584)', () => {
   });
 
   test('two users with the same word and different gloss languages do not see the row of the other', async () => {
-    process.env[PREVIEW_ENV] = 'es';
     setOverrides('alice', { af: 'es' });
 
     expect((await cache('alice', 'zzglossword', 'af', 'perro')).status).toBe(200);
@@ -303,27 +293,9 @@ describe('the accepted cache keeps each gloss language apart (#584)', () => {
     expect((await lookup('alice', 'zzglossword', 'af')).entry?.senses[0].gloss).toBe('perro');
     expect((await lookup('bob', 'zzglossword', 'af')).entry?.senses[0].gloss).toBe('dog');
   });
-
-  test('a Spanish row stays out of the read when the server no longer offers Spanish', async () => {
-    process.env[PREVIEW_ENV] = 'es';
-    setOverrides('alice', { af: 'es' });
-    expect((await cache('alice', 'zzglossword', 'af', 'perro')).status).toBe(200);
-
-    delete process.env[PREVIEW_ENV];
-    expect((await lookup('alice', 'zzglossword', 'af')).entry).toBeNull();
-    const write = await cache('alice', 'zzglossword', 'af', 'dog');
-    expect(await write.json()).toEqual({ word: 'zzglossword' });
-    expect(storedRows('alice', 'zzglossword')).toEqual([
-      { language: 'af', glossLanguage: 'en' },
-      { language: 'af', glossLanguage: 'es' },
-    ]);
-    expect((await lookup('alice', 'zzglossword', 'af')).entry?.senses[0].gloss).toBe('dog');
-  });
 });
 
 describe('a pair dictionary answers a non-English gloss language (#586)', () => {
-  const PREVIEW_ENV = 'LECTOR_PREVIEW_GLOSS_LANGUAGES';
-  const savedPreview = process.env[PREVIEW_ENV];
   const savedDictDir = process.env.DICT_DIR;
   const FIXTURE_DIR = path.resolve('.test-data', 'dict-pair-fixture');
   const PAIR_KEYS = ['en', 'en-es', 'en-fr'];
@@ -368,8 +340,6 @@ describe('a pair dictionary answers a non-English gloss language (#586)', () => 
     db.prepare(
       "DELETE FROM settings WHERE key IN ('glossLanguage', 'glossLanguageOverrides') AND userId IN ('alice', 'bob')",
     ).run();
-    if (savedPreview === undefined) delete process.env[PREVIEW_ENV];
-    else process.env[PREVIEW_ENV] = savedPreview;
   }
 
   beforeAll(() => {
@@ -414,7 +384,6 @@ describe('a pair dictionary answers a non-English gloss language (#586)', () => 
   });
 
   test('English glossed in Spanish returns the Spanish sense from the pair dictionary', async () => {
-    process.env[PREVIEW_ENV] = 'es';
     setOverrides('alice', { en: 'es' });
 
     const body = await lookup('alice', 'Water');
@@ -438,7 +407,6 @@ describe('a pair dictionary answers a non-English gloss language (#586)', () => 
   });
 
   test('an inflected form resolves to its lemma in the pair dictionary', async () => {
-    process.env[PREVIEW_ENV] = 'es';
     setOverrides('alice', { en: 'es' });
 
     const body = await lookup('alice', 'ran');
@@ -449,14 +417,12 @@ describe('a pair dictionary answers a non-English gloss language (#586)', () => 
 
   test('the pair lookup never reads the English cache', async () => {
     expect((await cacheEnglish('alice', 'zzpaironly', 'English meaning')).status).toBe(200);
-    process.env[PREVIEW_ENV] = 'es';
     setOverrides('alice', { en: 'es' });
 
     expect(await lookup('alice', 'zzpaironly')).toEqual({ entry: null });
   });
 
   test('an English gloss ignores the pair dictionary, as on master', async () => {
-    process.env[PREVIEW_ENV] = 'es';
     // No override: the account resolves English for en, and there is no dictionary-en.db.
     expect(await lookup('alice', 'water')).toEqual({ entry: null });
 
@@ -470,14 +436,8 @@ describe('a pair dictionary answers a non-English gloss language (#586)', () => 
     });
   });
 
-  test('a Spanish override the deployment does not offer falls back to English', async () => {
-    setOverrides('alice', { en: 'es' });
-    expect(await lookup('alice', 'water')).toEqual({ entry: null });
-  });
-
   test('a pair with no dictionary misses and reads no cache, as on master', async () => {
     expect((await cacheEnglish('alice', 'zzfrench', 'English meaning')).status).toBe(200);
-    process.env[PREVIEW_ENV] = 'es,fr';
     setOverrides('alice', { en: 'fr' });
 
     expect(await lookup('alice', 'water')).toEqual({ entry: null });

@@ -53,8 +53,6 @@ declare global {
       OIDC_PROVIDER_NAME?: string;
       /** '1' when cloud analytics is configured. The forwarding URL stays on the server. */
       ANALYTICS?: string;
-      /** `LECTOR_PREVIEW_GLOSS_LANGUAGES`: comma-separated gloss languages beside English. */
-      PREVIEW_GLOSS_LANGUAGES?: string;
       /** `LECTOR_PREVIEW_LANGUAGES`: comma-separated hidden language packs
        *  that the pickers offer (#585), e.g. "en". Read by languages/availability.ts. */
       PREVIEW_LANGUAGES?: string;

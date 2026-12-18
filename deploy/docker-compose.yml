@@ -85,10 +85,6 @@ services:
       # as a comma-separated list of codes, for example `en`. Interface only:
       # the API accepts every pack. Injected into /__env.js at startup.
       - LECTOR_PREVIEW_LANGUAGES=${LECTOR_PREVIEW_LANGUAGES:-}
-      # Languages for meanings beside English (#583), as a comma-separated list
-      # of codes, for example `es,fr`. Empty means English only. The server
-      # refuses every other language, and Settings hides the choice.
-      - LECTOR_PREVIEW_GLOSS_LANGUAGES=${LECTOR_PREVIEW_GLOSS_LANGUAGES:-}
       # Set to 0 to never download. Use it with the `:full` image tag, which
       # bakes every dictionary, for an install with no internet.
       - DICT_FETCH=${DICT_FETCH:-}
