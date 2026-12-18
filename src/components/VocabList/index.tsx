@@ -2,7 +2,6 @@
 
 import { Check, ChevronDown, ChevronUp, Loader2, RefreshCw, Trash, Upload } from 'lucide-react';
 import { useState, useMemo, useCallback, useEffect } from 'react';
-import type { WordState } from '@/lib/data-layer';
 import { getPageCount, clampPage, paginate } from '@/lib/pagination';
 import { SETTINGS_KEYS } from '@/app/settings/constants';
 import VocabRow from './components/VocabRow';
@@ -14,12 +13,14 @@ import {
   DEFAULT_PAGE_SIZE,
   PAGE_SIZE_OPTIONS,
   type AnkiFilter,
+  type StateFilter,
 } from './constants';
 import { AnkiCardType, SortDirection, SortField, VocabListProps } from './types';
 import { useActiveLanguage } from '@/utils/hooks';
 import { Button, buttonVariants } from '../ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
 import OnboardingTip from '@/components/OnboardingTip';
+import { useTranslations } from '@/i18n';
 
 export default function VocabList({
   entries,
@@ -33,8 +34,10 @@ export default function VocabList({
   isLoading = false,
   onBulkDelete,
 }: VocabListProps) {
+  const t = useTranslations('vocab');
+
   // Filter state
-  const [stateFilter, setStateFilter] = useState<WordState | 'all' | 'learning'>('all');
+  const [stateFilter, setStateFilter] = useState<StateFilter>('all');
   const [bookFilter, setBookFilter] = useState<string>('all');
   const [ankiFilter, setAnkiFilter] = useState<AnkiFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -266,7 +269,7 @@ export default function VocabList({
   const handleBulkDeleteButtonPressed = async () => {
     if (selectedIds.size === 0) return;
 
-    if (window.confirm(`Are you sure you want to delete ${selectedIds.size} vocab entries?`)) {
+    if (window.confirm(t('actions.confirmDelete', { count: selectedIds.size }))) {
       setIsDeleting(true);
       try {
         await onBulkDelete(Array.from(selectedIds));
@@ -312,7 +315,7 @@ export default function VocabList({
         <div className="min-w-[200px] flex-1">
           <input
             type="text"
-            placeholder="Search words, translations, or sentences..."
+            placeholder={t('filters.searchPlaceholder')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full rounded-lg border border-input bg-background px-4 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none"
@@ -322,12 +325,12 @@ export default function VocabList({
         {/* State Filter */}
         <select
           value={stateFilter}
-          onChange={(e) => setStateFilter(e.target.value as WordState | 'all' | 'learning')}
+          onChange={(e) => setStateFilter(e.target.value as StateFilter)}
           className="rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none"
         >
           {stateFilters.map((filter) => (
             <option key={filter.value} value={filter.value}>
-              {filter.label}
+              {filter.group ? t(`filters.state.${filter.value}`) : t(`states.${filter.value}`)}
             </option>
           ))}
         </select>
@@ -338,7 +341,7 @@ export default function VocabList({
           onChange={(e) => setBookFilter(e.target.value)}
           className="rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none"
         >
-          <option value="all">All Collections</option>
+          <option value="all">{t('filters.allCollections')}</option>
           {collections.map((c) => (
             <option key={c.id} value={c.id}>
               {c.title}
@@ -350,12 +353,12 @@ export default function VocabList({
         <select
           value={ankiFilter}
           onChange={(e) => setAnkiFilter(e.target.value as AnkiFilter)}
-          aria-label="Anki sync status"
+          aria-label={t('filters.ankiLabel')}
           className="rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none"
         >
           {ankiFilters.map((filter) => (
             <option key={filter.value} value={filter.value}>
-              {filter.label}
+              {t(`filters.anki.${filter.labelKey}`)}
             </option>
           ))}
         </select>
@@ -367,12 +370,12 @@ export default function VocabList({
           {isExporting ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              Exporting...
+              {t('actions.exporting')}
             </>
           ) : (
             <>
               <Upload className="h-4 w-4" />
-              Export to Anki ({selectedIds.size})
+              {t('actions.exportToAnki', { count: selectedIds.size })}
             </>
           )}
         </Button>
@@ -381,12 +384,12 @@ export default function VocabList({
           {isMarkingKnown ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              Updating...
+              {t('actions.updating')}
             </>
           ) : (
             <>
               <Check className="h-4 w-4" />
-              Mark as Known ({selectedIds.size})
+              {t('actions.markAsKnown', { count: selectedIds.size })}
             </>
           )}
         </Button>
@@ -398,12 +401,12 @@ export default function VocabList({
           {isDeleting ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
-              Deleting...
+              {t('actions.deleting')}
             </>
           ) : (
             <>
               <Trash className="h-4 w-4" />
-              Delete ({selectedIds.size})
+              {t('actions.delete', { count: selectedIds.size })}
             </>
           )}
         </Button>
@@ -425,19 +428,19 @@ export default function VocabList({
               {isSyncing ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  Syncing...
+                  {t('actions.syncing')}
                 </>
               ) : (
                 <>
                   <RefreshCw className="h-4 w-4" />
-                  Sync with Anki
+                  {t('actions.syncWithAnki')}
                 </>
               )}
             </Button>
             {showAnkiOnboardingTip && onAnkiOnboardingTipDone && (
               <OnboardingTip
-                title="Anki setup"
-                body="Click here if you need help setting up your Anki."
+                title={t('ankiTip.title')}
+                body={t('ankiTip.body')}
                 onDismiss={onAnkiOnboardingTipDone}
                 testId="post-onboarding-anki-tip"
                 className="absolute top-[calc(100%+0.75rem)] right-0"
@@ -450,8 +453,11 @@ export default function VocabList({
       {/* Results count — the filtered total (the page footer shows the visible
           range). The page count itself is paginated below. */}
       <div className="text-sm text-muted-foreground">
-        {filteredEntries.length} of {entries.length} entries
-        {someSelected && ` (${selectedIds.size} selected)`}
+        {t('list.resultCount', {
+          shown: filteredEntries.length,
+          total: entries.length,
+          selected: selectedIds.size,
+        })}
       </div>
 
       {/* Table */}
@@ -467,7 +473,7 @@ export default function VocabList({
                     if (el) el.indeterminate = pagePartlySelected;
                   }}
                   onChange={(e) => handleSelectAll(e.target.checked)}
-                  aria-label="Select all on this page"
+                  aria-label={t('list.selectAll')}
                   className="h-4 w-4 rounded border-input text-primary focus:ring-ring"
                 />
               </th>
@@ -475,32 +481,34 @@ export default function VocabList({
                 className="cursor-pointer px-4 py-3 text-sm font-semibold text-foreground hover:text-foreground"
                 onClick={() => handleSort('text')}
               >
-                Word/Phrase
+                {t('list.wordPhrase')}
                 <SortIndicator field="text" />
               </th>
-              <th className="px-4 py-3 text-sm font-semibold text-foreground">Translation</th>
+              <th className="px-4 py-3 text-sm font-semibold text-foreground">
+                {t('list.translation')}
+              </th>
               <th
                 className="cursor-pointer px-4 py-3 text-center text-sm font-semibold text-foreground hover:text-foreground"
                 onClick={() => handleSort('state')}
               >
-                State
+                {t('list.state')}
                 <SortIndicator field="state" />
               </th>
               <th
                 className="cursor-pointer px-4 py-3 text-sm font-semibold text-foreground hover:text-foreground"
                 onClick={() => handleSort('bookId')}
               >
-                Source
+                {t('list.source')}
                 <SortIndicator field="bookId" />
               </th>
               <th
                 className="cursor-pointer px-4 py-3 text-sm font-semibold text-foreground hover:text-foreground"
                 onClick={() => handleSort('createdAt')}
               >
-                Date Added
+                {t('list.dateAdded')}
                 <SortIndicator field="createdAt" />
               </th>
-              <th className="px-4 py-3 text-sm font-semibold text-foreground">Anki</th>
+              <th className="px-4 py-3 text-sm font-semibold text-foreground">{t('list.anki')}</th>
             </tr>
           </thead>
           <tbody>
@@ -509,16 +517,14 @@ export default function VocabList({
                 <td colSpan={7} className="px-4 py-12 text-center">
                   <div className="flex flex-col items-center gap-3">
                     <Loader2 className="h-8 w-8 animate-spin text-primary" />
-                    <span className="text-muted-foreground">Loading vocabulary...</span>
+                    <span className="text-muted-foreground">{t('list.loading')}</span>
                   </div>
                 </td>
               </tr>
             ) : filteredEntries.length === 0 ? (
               <tr>
                 <td colSpan={7} className="px-4 py-12 text-center text-muted-foreground">
-                  {entries.length === 0
-                    ? 'No vocabulary entries yet. Start reading to add words!'
-                    : 'No entries match your filters.'}
+                  {entries.length === 0 ? t('list.empty') : t('list.noMatch')}
                 </td>
               </tr>
             ) : (
@@ -552,10 +558,9 @@ export default function VocabList({
       {/* Export-to-Anki modal */}
       <Dialog open={exportModalOpen} onOpenChange={setExportModalOpen}>
         <DialogContent className="max-w-md rounded-xl p-6">
-          <DialogTitle className="mb-1">Export to Anki</DialogTitle>
+          <DialogTitle className="mb-1">{t('exportModal.title')}</DialogTitle>
           <DialogDescription className="mb-5">
-            {selectedIds.size} {selectedIds.size === 1 ? 'word' : 'words'} selected. Choose a card
-            type.
+            {t('exportModal.description', { count: selectedIds.size })}
           </DialogDescription>
 
           <div className="mb-6 grid grid-cols-2 gap-3">
@@ -571,11 +576,11 @@ export default function VocabList({
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="font-medium text-foreground">Basic</span>
+                <span className="font-medium text-foreground">{t('exportModal.basic')}</span>
                 {cardType === 'basic' && <Check className="h-4 w-4 text-primary" strokeWidth={3} />}
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
-                Front/back card. Sentence on front, translation on back.
+                {t('exportModal.basicDescription')}
               </p>
             </button>
 
@@ -591,19 +596,21 @@ export default function VocabList({
               }`}
             >
               <div className="flex items-center justify-between">
-                <span className="font-medium text-foreground">Cloze</span>
+                <span className="font-medium text-foreground">{t('exportModal.cloze')}</span>
                 {cardType === 'cloze' && <Check className="h-4 w-4 text-primary" strokeWidth={3} />}
               </div>
               <p className="mt-1 text-xs text-muted-foreground">
-                Word is hidden in the sentence; recall it from context.
+                {t('exportModal.clozeDescription')}
               </p>
             </button>
           </div>
 
           <div className="flex justify-end gap-2">
-            <DialogClose className={buttonVariants({ variant: 'ghost' })}>Cancel</DialogClose>
+            <DialogClose className={buttonVariants({ variant: 'ghost' })}>
+              {t('exportModal.cancel')}
+            </DialogClose>
             <Button type="button" data-testid="anki-export-confirm" onClick={confirmExportToAnki}>
-              Export {selectedIds.size} {selectedIds.size === 1 ? 'card' : 'cards'}
+              {t('exportModal.confirm', { count: selectedIds.size })}
             </Button>
           </div>
         </DialogContent>

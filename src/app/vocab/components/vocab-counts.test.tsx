@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import I18nProvider from '@/i18n/provider';
 import type { WordState } from '@/types';
 import VocabStats from './VocabStats';
 import { knownGapNote, vocabTileCounts, type VocabRowCounts } from './vocab-counts';
@@ -63,6 +64,19 @@ describe('knownGapNote', () => {
     );
   });
 
+  it('does not group the digits, as the tiles do not', () => {
+    const many = vocabTileCounts(
+      { total: 1, byState: states({ known: 1 }) },
+      { byState: states({ known: 1 }) },
+    );
+    expect(knownGapNote({ ...many, known: 1, savedKnown: 0 })).toBe(
+      '1 known word. Of these, 0 are saved entries. The list and its Known filter show saved entries only.',
+    );
+    expect(knownGapNote({ ...many, known: 12345, savedKnown: 1200 })).toBe(
+      '12345 known words. Of these, 1200 are saved entries. The list and its Known filter show saved entries only.',
+    );
+  });
+
   it('is null when the two figures agree', () => {
     expect(knownGapNote(vocabTileCounts(rows, null))).toBeNull();
   });
@@ -70,13 +84,16 @@ describe('knownGapNote', () => {
 
 describe('VocabStats', () => {
   const render = (counts: ReturnType<typeof vocabTileCounts>) =>
-    renderToStaticMarkup(createElement(VocabStats, { counts }));
+    renderToStaticMarkup(createElement(I18nProvider, null, createElement(VocabStats, { counts })));
 
   it('shows the Known figure and the note when the figures differ', () => {
     const html = render(vocabTileCounts(rows, fluency));
     expect(html).toMatch(/data-testid="vocab-known-count"[^>]*>312</);
     expect(html).toContain('data-testid="vocab-known-note"');
     expect(html).toContain('Saved entries');
+    expect(html).toContain(
+      '312 known words. Of these, 14 are saved entries. The list and its Known filter show saved entries only.',
+    );
   });
 
   it('hides the note when the figures agree', () => {
