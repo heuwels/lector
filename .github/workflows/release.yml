@@ -127,13 +127,10 @@ jobs:
         # the specs hardcode) and :3457 maps to host :3457 (the Hono API the
         # browser calls directly). DICT_FETCH=0 keeps the job off GitHub's
         # release endpoint, so an outage there cannot fail a release.
-        # LECTOR_PREVIEW_GLOSS_LANGUAGES matches the e2e-docker job in ci.yml.
-        # e2e/gloss-language.spec.ts needs it, and the v3.17.0 release failed
-        # without it. Keep the two docker run commands the same.
+        # Keep this docker run command the same as the e2e-docker job in ci.yml.
         run: |
           docker run -d --name lector-e2e -p 3456:3000 -p 3457:3457 \
             -e DICT_FETCH=0 \
-            -e LECTOR_PREVIEW_GLOSS_LANGUAGES=es,fr \
             -v "$PWD/data:/app/dict:ro" \
             --add-host=host.docker.internal:host-gateway lector:e2e
       - run: npm ci

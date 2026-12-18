@@ -1,20 +1,8 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test';
 import { apiUrl } from './api';
 
-// Gloss language per study language (#583). Both e2e API servers run with
-// LECTOR_PREVIEW_GLOSS_LANGUAGES=es,fr (playwright.config.ts and the e2e-docker
-// container). Each test stubs /__env.js, so the client side of the gate is per test.
-
-const PREVIEW = 'es,fr';
-
-async function stubEnv(page: Page, env: Record<string, string>) {
-  await page.route('**/__env.js', (route) =>
-    route.fulfill({
-      contentType: 'application/javascript',
-      body: `window.__ENV__ = ${JSON.stringify(env)};`,
-    }),
-  );
-}
+// Gloss language per study language (#583). Every deployment offers each pack that can
+// gloss since #584, so the Settings block needs no preview variable.
 
 async function reset(page: Page) {
   await page.request.put(apiUrl('/api/settings/targetLanguage'), { data: { value: 'af' } });
@@ -50,21 +38,10 @@ test.describe('Gloss language settings', () => {
     await reset(page);
   });
 
-  test('without the preview env the block is absent', async ({ page }, testInfo) => {
-    await stubEnv(page, {});
-    const section = await openSettings(page);
-    await expect(section.getByTestId('enabled-language-af')).toBeVisible();
-    await expect(page.getByTestId('gloss-language-settings')).toHaveCount(0);
-    await attachShot(page, testInfo, 'settings-preview-off');
-  });
-
-  test('with the preview env, the default and two overrides persist', async ({
-    page,
-  }, testInfo) => {
+  test('the default and two overrides persist', async ({ page }, testInfo) => {
     await page.request.put(apiUrl('/api/settings/enabledLanguages'), {
       data: { value: ['af', 'de', 'es'] },
     });
-    await stubEnv(page, { PREVIEW_GLOSS_LANGUAGES: PREVIEW });
     await openSettings(page);
 
     const block = page.getByTestId('gloss-language-settings');
@@ -95,16 +72,15 @@ test.describe('Gloss language settings', () => {
     await expect(block.getByTestId('gloss-language-override-af')).toHaveValue('fr');
     await expect(block.getByTestId('gloss-language-override-de')).toHaveValue('en');
     await expect(block.getByTestId('gloss-language-override-es')).toHaveValue('');
-    await attachShot(page, testInfo, 'settings-preview-on');
+    await attachShot(page, testInfo, 'settings-gloss-languages');
 
     await block.getByTestId('gloss-language-override-af').selectOption('');
     await expect.poll(() => storedSetting(page, 'glossLanguageOverrides')).toEqual({ de: 'en' });
   });
 
-  test('a gloss language the server no longer offers shows the notice', async ({
+  test('a gloss language that the server cannot use shows the notice', async ({
     page,
   }, testInfo) => {
-    await stubEnv(page, { PREVIEW_GLOSS_LANGUAGES: PREVIEW });
     await page.route('**/api/settings/gloss-languages', (route) =>
       route.fulfill({
         contentType: 'application/json',
@@ -135,20 +111,14 @@ test.describe('Gloss language settings', () => {
     await attachShot(page, testInfo, 'settings-fallback-notice');
   });
 
-  test('the server rejects a gloss language it does not offer', async ({ page }) => {
+  test('the server rejects a language that cannot gloss', async ({ page }) => {
     const res = await page.request.put(apiUrl('/api/settings/glossLanguageOverrides'), {
-      data: { value: { af: 'it' } },
+      data: { value: { af: 'la' } },
     });
     expect(res.status()).toBe(400);
     const same = await page.request.put(apiUrl('/api/settings/glossLanguageOverrides'), {
       data: { value: { es: 'es' } },
     });
     expect(same.status()).toBe(400);
-  });
-
-  test('the image writes the preview list into /__env.js', async ({ page }) => {
-    test.skip(!process.env.E2E_EXTERNAL_SERVER, 'dev mode serves the checked-in /__env.js stub');
-    const body = await (await page.request.get('/__env.js')).text();
-    expect(body).toContain(`"PREVIEW_GLOSS_LANGUAGES":"${PREVIEW}"`);
   });
 });

@@ -2499,7 +2499,7 @@ const settingsOps: Record<string, OperationDoc> = {
           properties: {
             offered: {
               type: 'array',
-              description: 'English first, then the languages in `LECTOR_PREVIEW_GLOSS_LANGUAGES`.',
+              description: 'English first, then every language that can be a gloss language.',
               items: {
                 type: 'object',
                 properties: {
