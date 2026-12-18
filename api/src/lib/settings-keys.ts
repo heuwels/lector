@@ -37,6 +37,9 @@ export const SENSITIVE_KEYS = new Set([
 ]);
 
 export const REDACTION_SENTINEL = '__REDACTED__';
+/** A model id or a voice name for the OpenAI-compatible speech server (#663). */
+const TTS_MODEL_MAX_BYTES = 160;
+const TTS_VOICE_MAX_BYTES = 120;
 export const MAX_SETTING_VALUE_BYTES = 64 * 1024;
 
 /**
@@ -50,6 +53,9 @@ const SETTING_VALUE_BYTE_LIMITS: Record<string, number> = {
   // it can hold.
   enabledLanguages: Buffer.byteLength(JSON.stringify(Object.keys(LANGUAGES)), 'utf8'),
   glossLanguage: 16,
+  ttsModel: TTS_MODEL_MAX_BYTES,
+  // One entry per registry code, each mapped to a voice name.
+  ttsVoices: Object.keys(LANGUAGES).length * (TTS_VOICE_MAX_BYTES + 16),
   // One entry per registry code, each mapped to the longest gloss code.
   glossLanguageOverrides: Buffer.byteLength(
     JSON.stringify(Object.fromEntries(Object.keys(LANGUAGES).map((c) => [c, LONGEST_GLOSS_CODE]))),
@@ -79,6 +85,9 @@ export const KNOWN_SETTING_KEYS = new Set([
   'anthropicApiKey',
   'claudeOauthToken',
   'anthropicAuthMode',
+  // The model and the voices for the OpenAI-compatible speech server (#663).
+  'ttsModel',
+  'ttsVoices',
   // Anki
   'ankiConnectUrl',
   // Anki transport (#241): 'ankiconnect' (browser→localhost, the selfhost
@@ -147,6 +156,22 @@ export function validateSettingWrite(key: string, value: unknown): string | null
     // would let the value grow past it.
     if (new Set(value).size !== value.length) {
       return 'enabledLanguages must not repeat a language';
+    }
+  }
+  if (key === 'ttsModel' && value !== '' && value !== null) {
+    if (typeof value !== 'string') return 'ttsModel must be a string';
+    if (Buffer.byteLength(value, 'utf8') > TTS_MODEL_MAX_BYTES - 2) return 'ttsModel is too long';
+  }
+  if (key === 'ttsVoices' && value !== null) {
+    if (typeof value !== 'object' || Array.isArray(value)) {
+      return 'ttsVoices must be an object of language code to voice name';
+    }
+    for (const [code, voice] of Object.entries(value as Record<string, unknown>)) {
+      if (!isValidLanguageCode(code)) return 'ttsVoices must use supported language codes';
+      if (typeof voice !== 'string' || voice === '') return 'ttsVoices values must be voice names';
+      if (Buffer.byteLength(voice, 'utf8') > TTS_VOICE_MAX_BYTES) {
+        return 'ttsVoices has a voice name that is too long';
+      }
     }
   }
   if (key === 'ankiTransport' && value !== '' && value !== null) {
