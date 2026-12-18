@@ -18,6 +18,7 @@ import {
 } from '@/lib/data-layer';
 import { lectorMode } from '@/lib/api-base';
 import { dateStringInTimeZone, isValidTimeZone } from '@/lib/dates';
+import { useTranslations } from '@/i18n';
 import { compositeActivityCount, deriveVocabGrowth, sliceSeriesByDays } from '@/lib/stats-derive';
 import ActivityHeatmap from '@/components/ActivityHeatmap';
 import AnkiReviewsChart from '@/components/AnkiReviewsChart';
@@ -35,7 +36,19 @@ import {
 } from './components';
 import { StatsData } from './types';
 
+// The date in the page header. The locale is fixed (docs/i18n.md, "Fixed
+// formats"), so this text is the same in each interface language.
+function formatToday(): string {
+  return new Date().toLocaleDateString('en-US', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+}
+
 export default function StatsPage() {
+  const t = useTranslations('stats.page');
   const [stats, setStats] = useState<StatsData | null>(null);
   const [loading, setLoading] = useState(true);
   // Time window for the vocabulary-growth chart. Defaults to one year.
@@ -197,9 +210,9 @@ export default function StatsPage() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <div className="text-center">
-          <p className="mb-4 text-destructive">Failed to load statistics</p>
+          <p className="mb-4 text-destructive">{t('loadFailed')}</p>
           <Link href="/" className="text-primary hover:underline">
-            Return home
+            {t('returnHome')}
           </Link>
         </div>
       </div>
@@ -208,15 +221,8 @@ export default function StatsPage() {
 
   return (
     <main className="mx-auto max-w-7xl px-6 py-8">
-      <PageHeader title="Statistics">
-        <p className="text-sm text-muted-foreground">
-          {new Date().toLocaleDateString('en-US', {
-            weekday: 'long',
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-          })}
-        </p>
+      <PageHeader title={t('title')}>
+        <p className="text-sm text-muted-foreground">{formatToday()}</p>
       </PageHeader>
       <FluencyBadge fluency={stats.fluency} />
 
@@ -228,29 +234,29 @@ export default function StatsPage() {
         className="mb-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
       >
         <StatCard
-          label="Words Known"
+          label={t('wordsKnown')}
           value={stats.totalKnown}
           color="green"
           icon={<CheckCircle size="24" />}
         />
         <StatCard
-          label="Learning (L1-L4)"
+          label={t('learning')}
           value={stats.totalLearning}
-          sublabel="Words in progress"
+          sublabel={t('learningHint')}
           color="yellow"
           icon={<Book size="24" />}
         />
         <StatCard
-          label="Words Read"
+          label={t('wordsRead')}
           value={stats.reading.wordsRead}
-          sublabel="Estimated from reading position"
+          sublabel={t('wordsReadHint')}
           color="blue"
           icon={<BookOpen size="24" />}
         />
         <StatCard
-          label="Current Streak"
-          value={`${stats.currentStreak} days`}
-          sublabel={`Longest: ${stats.longestStreak} days`}
+          label={t('currentStreak')}
+          value={t('streakDays', { count: stats.currentStreak })}
+          sublabel={t('longestStreak', { count: stats.longestStreak })}
           color="orange"
           icon={<Flame size="24" />}
         />
@@ -258,21 +264,21 @@ export default function StatsPage() {
 
       <div className="mb-8 grid grid-cols-1 gap-6 sm:grid-cols-3" data-testid="journal-word-stats">
         <StatCard
-          label="Journal words this month"
+          label={t('journalMonth')}
           value={stats.journalWords.month}
           color="green"
           icon={<PenLine size="24" />}
         />
         <StatCard
-          label="Journal words this year"
+          label={t('journalYear')}
           value={stats.journalWords.year}
           color="blue"
           icon={<PenLine size="24" />}
         />
         <StatCard
-          label="Journal words all time"
+          label={t('journalLifetime')}
           value={stats.journalWords.lifetime}
-          sublabel="Finished pages only"
+          sublabel={t('journalHint')}
           color="purple"
           icon={<PenLine size="24" />}
         />
