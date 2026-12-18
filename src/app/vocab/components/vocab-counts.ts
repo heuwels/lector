@@ -1,3 +1,4 @@
+import { getTranslator } from '@/i18n/translator';
 import type { FluencyStats } from '@/lib/data-layer';
 import type { WordState } from '@/types';
 
@@ -38,8 +39,8 @@ export function vocabTileCounts(
 /** The note under the tiles, or null when the two known figures agree. */
 export function knownGapNote(counts: VocabTileCounts): string | null {
   if (counts.known === counts.savedKnown) return null;
-  const known = counts.known === 1 ? '1 known word' : `${counts.known} known words`;
-  const saved =
-    counts.savedKnown === 1 ? '1 is a saved entry' : `${counts.savedKnown} are saved entries`;
-  return `${known}. Of these, ${saved}. The list and its Known filter show saved entries only.`;
+  return getTranslator('vocab.stats')('knownGapNote', {
+    known: counts.known,
+    savedKnown: counts.savedKnown,
+  });
 }
