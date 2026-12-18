@@ -41,6 +41,11 @@ function getDb(): Database {
   }
 
   _db = new Database(DB_PATH);
+  // Wait for a lock, and do not fail at once with SQLITE_BUSY. In cloud mode
+  // Litestream opens the same file and locks it for a checkpoint. A write at
+  // startup that met that lock stopped the API, and the deploy rolled back.
+  // The timeout goes first, so it also covers the journal_mode change.
+  _db.exec('PRAGMA busy_timeout = 5000');
   _db.exec('PRAGMA journal_mode = WAL');
 
   _db.exec(`
