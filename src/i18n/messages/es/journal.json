@@ -1,0 +1,101 @@
+{
+  "page": {
+    "heading": "Diario",
+    "newEntry": "Nueva entrada",
+    "newPageTitle": "Página nueva",
+    "untitled": "Página del diario",
+    "restoredNotice": "Lector encontró en este dispositivo texto que el servidor no tenía. El texto vuelve a estar en el editor y Lector lo guarda ahora.",
+    "restoredNewNotice": "Lector encontró en este dispositivo texto de una página terminada o eliminada. El texto está ahora en una página nueva.",
+    "closeNotice": "Cerrar",
+    "bodyPlaceholder": "Escribe la entrada de hoy en {language}...",
+    "wordCount": "{count, plural, one {{count} palabra} other {{count} palabras}}",
+    "finish": "Terminar la página",
+    "finishing": "Terminando...",
+    "finishAndCorrect": "Terminar y pedir corrección",
+    "correcting": "Corrigiendo...",
+    "finishedHint": "Terminada. La corrección es opcional.",
+    "getCorrection": "Pedir corrección de la IA",
+    "correctedDraftNote": "Este borrador tiene una corrección. El texto se queda como está para que la corrección siga encajando.",
+    "saveFailed": "No se pudo guardar",
+    "correctionFailed": "La corrección falló",
+    "revisionSaved": "Revisión guardada",
+    "deleteConfirm": "¿Eliminar esta entrada del diario?",
+    "deleteFailed": "No se pudo eliminar la entrada del diario"
+  },
+  "sidebar": {
+    "heading": "Entradas anteriores",
+    "emptyPage": "Página vacía",
+    "wordCount": "{count, plural, one {{count} palabra} other {{count} palabras}}",
+    "deleteEntry": "Eliminar la entrada",
+    "today": "Hoy",
+    "newPage": "Página nueva",
+    "empty": "Todavía no hay entradas."
+  },
+  "status": {
+    "draft": "Borrador",
+    "finished": "Terminada",
+    "perfect": "Perfecta",
+    "corrections": "{count, plural, one {{count} corrección} other {{count} correcciones}}"
+  },
+  "correctionTypes": {
+    "grammar": "Gramática",
+    "spelling": "Ortografía",
+    "wordChoice": "Elección de palabra",
+    "wordOrder": "Orden de las palabras",
+    "missingWord": "Falta una palabra",
+    "extraWord": "Sobra una palabra"
+  },
+  "corrections": {
+    "yourText": "Tu texto",
+    "hint": "Toca una palabra marcada para ver la corrección.",
+    "corrected": "Corregido",
+    "count": "{count, plural, one {{count} corrección:} other {{count} correcciones:}}",
+    "perfect": "Perfecto. Sin correcciones."
+  },
+  "critique": {
+    "none": "Esta página no tiene crítica. Una corrección nueva escribe una.",
+    "strengths": "Puntos fuertes",
+    "weaknesses": "Puntos débiles"
+  },
+  "notebook": {
+    "titleLabel": "Título de la entrada",
+    "older": "Anterior",
+    "olderLabel": "Entrada anterior",
+    "newer": "Siguiente",
+    "newerLabel": "Entrada siguiente",
+    "faces": {
+      "writing": "Tu texto",
+      "corrections": "Correcciones",
+      "critique": "Crítica",
+      "revision": "Revisión"
+    }
+  },
+  "revision": {
+    "yourText": "Tu texto",
+    "corrected": "Corregido",
+    "heading": "Tu revisión",
+    "placeholder": "Escribe la página de nuevo. Usa las correcciones.",
+    "noModelNote": "Este guardado no llama al modelo.",
+    "saving": "Guardando...",
+    "save": "Guardar la revisión"
+  },
+  "saveState": {
+    "saving": "Guardando…",
+    "saved": "Borrador guardado",
+    "dirty": "Cambios sin guardar",
+    "loadTheirs": "Cargar la versión más reciente",
+    "keepMine": "Conservar mi texto",
+    "signIn": "Iniciar sesión",
+    "openBilling": "Abrir la facturación",
+    "retry": "Reintentar"
+  },
+  "saveFailure": {
+    "offline": "No se guardó. No hay conexión. {kept, select, yes {El texto se queda en este dispositivo.} other {Este dispositivo no puede conservar una copia. No cierres la pestaña.}}",
+    "signedOut": "No se guardó. Tu sesión terminó. {kept, select, yes {El texto se queda en este dispositivo.} other {Este dispositivo no puede conservar una copia. No cierres la pestaña.}}",
+    "subscription": "No se guardó. Tu suscripción no está activa. {kept, select, yes {El texto se queda en este dispositivo.} other {Este dispositivo no puede conservar una copia. No cierres la pestaña.}}",
+    "planLimit": "No se guardó. Alcanzaste un límite del plan. {kept, select, yes {El texto se queda en este dispositivo.} other {Este dispositivo no puede conservar una copia. No cierres la pestaña.}}",
+    "conflict": "Esta página cambió en otra pestaña o en otro dispositivo.",
+    "refused": "No se guardó. El servidor rechazó el texto ({reason}). {kept, select, yes {El texto se queda en este dispositivo.} other {Este dispositivo no puede conservar una copia. No cierres la pestaña.}}",
+    "noId": "Sin id"
+  }
+}

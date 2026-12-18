@@ -1,0 +1,15 @@
+{
+  "widget": {
+    "open": "Abrir el chat",
+    "close": "Cerrar el chat",
+    "heading": "Tutor de {language}",
+    "subheading": "Pregunta lo que quieras sobre {language}",
+    "clearTitle": "Borrar el chat",
+    "clear": "Borrar",
+    "loadingOlder": "Cargando mensajes anteriores...",
+    "empty": "Haz una pregunta sobre {language}",
+    "provider": "vía {provider}",
+    "placeholder": "Pregunta sobre {nativeName}...",
+    "sendFailed": "Lo siento, no pude responder. Comprueba en Ajustes que hay un proveedor de LLM configurado."
+  }
+}
