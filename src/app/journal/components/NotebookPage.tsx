@@ -1,16 +1,10 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { useTranslations } from '@/i18n';
 import { splitDateParts } from '../utils';
 
 export type JournalFace = 'writing' | 'corrections' | 'critique' | 'revision';
-
-const FACE_LABELS: Record<JournalFace, string> = {
-  writing: 'Your writing',
-  corrections: 'Corrections',
-  critique: 'Critique',
-  revision: 'Revision',
-};
 
 export default function NotebookPage({
   title,
@@ -41,6 +35,7 @@ export default function NotebookPage({
   onNext: () => void;
   children: ReactNode;
 }) {
+  const t = useTranslations('journal.notebook');
   const { day, month, year } = splitDateParts(entryDate);
 
   return (
@@ -55,7 +50,7 @@ export default function NotebookPage({
               onChange={(event) => onTitleChange(event.target.value)}
               placeholder={titlePlaceholder}
               maxLength={120}
-              aria-label="Entry title"
+              aria-label={t('titleLabel')}
               data-testid="journal-title-input"
               className="mr-auto min-w-0 flex-1 truncate bg-transparent font-reading text-lg text-foreground placeholder:text-muted-foreground/70 focus:outline-none sm:text-xl"
             />
@@ -90,10 +85,10 @@ export default function NotebookPage({
             size="sm"
             onClick={onPrev}
             disabled={!canPrev}
-            aria-label="Older entry"
+            aria-label={t('olderLabel')}
           >
             <ChevronLeft className="h-4 w-4" />
-            Older
+            {t('older')}
           </Button>
           {faces.length > 1 && (
             <div className="flex flex-wrap justify-center gap-1">
@@ -105,7 +100,7 @@ export default function NotebookPage({
                   variant={item === face ? 'secondary' : 'ghost'}
                   onClick={() => onFaceChange(item)}
                 >
-                  {FACE_LABELS[item]}
+                  {t(`faces.${item}`)}
                 </Button>
               ))}
             </div>
@@ -116,9 +111,9 @@ export default function NotebookPage({
             size="sm"
             onClick={onNext}
             disabled={!canNext}
-            aria-label="Newer entry"
+            aria-label={t('newerLabel')}
           >
-            Newer
+            {t('newer')}
             <ChevronRight className="h-4 w-4" />
           </Button>
         </footer>
