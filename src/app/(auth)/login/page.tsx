@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import TurnstileWidget, { turnstileSiteKey } from '@/components/TurnstileWidget';
+import { useTranslations } from '@/i18n';
 import { authClient } from '@/lib/auth-client';
 import { authHref, sanitizeAuthReturnPath } from '@/lib/auth-return';
 import { rememberedSessionUser } from '@/lib/offline/session';
@@ -24,6 +25,7 @@ export default function LoginPage() {
 
 function LoginForm() {
   const router = useRouter();
+  const t = useTranslations('auth.login');
   const params = useSearchParams();
   const { data: session, isPending } = authClient.useSession();
   const githubEnabled = useGithubLogin();
@@ -85,9 +87,7 @@ function LoginForm() {
       setUnverifiedEmail(email);
       return;
     }
-    toast.error(
-      error.status === 401 ? 'Invalid email or password.' : (error.message ?? 'Sign-in failed.'),
-    );
+    toast.error(error.status === 401 ? t('invalidCredentials') : (error.message ?? t('failed')));
   }
 
   async function resendVerification() {
@@ -96,8 +96,8 @@ function LoginForm() {
       email: unverifiedEmail,
       callbackURL: `${window.location.origin}${destination}`,
     });
-    if (error) toast.error(error.message ?? 'Could not resend the email.');
-    else toast.success('Verification email sent — check your inbox.');
+    if (error) toast.error(error.message ?? t('resendFailed'));
+    else toast.success(t('resendSent'));
   }
 
   async function handleGithub() {
@@ -117,14 +117,14 @@ function LoginForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <h2 className="text-lg font-semibold text-foreground">Sign in</h2>
+      <h2 className="text-lg font-semibold text-foreground">{t('heading')}</h2>
 
       {params.get('deleted') === '1' && (
         <div
           className="rounded-lg border border-border bg-[var(--primary-soft)] p-3 text-sm text-foreground"
           data-testid="login-deleted-notice"
         >
-          Your account and all of its data have been permanently deleted.
+          {t('accountDeleted')}
         </div>
       )}
 
@@ -134,21 +134,23 @@ function LoginForm() {
           data-testid="login-unverified-notice"
         >
           <p>
-            <span className="font-medium">{unverifiedEmail}</span> hasn&apos;t been verified yet.
-            Check your inbox for the link.
+            {t.rich('unverified', {
+              email: unverifiedEmail,
+              highlight: (chunks) => <span className="font-medium">{chunks}</span>,
+            })}
           </p>
           <button
             type="button"
             onClick={resendVerification}
             className="mt-1 font-medium text-primary hover:underline"
           >
-            Resend verification email
+            {t('resendVerification')}
           </button>
         </div>
       )}
 
       <div className="space-y-2">
-        <Label htmlFor="email">Email</Label>
+        <Label htmlFor="email">{t('email')}</Label>
         <Input
           id="email"
           type="email"
@@ -162,12 +164,12 @@ function LoginForm() {
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <Label htmlFor="password">Password</Label>
+          <Label htmlFor="password">{t('password')}</Label>
           <Link
             href={authHref('/reset-password', returnPath)}
             className="text-xs text-primary hover:underline"
           >
-            Forgot password?
+            {t('forgotPassword')}
           </Link>
         </div>
         <Input
@@ -189,7 +191,7 @@ function LoginForm() {
         disabled={submitting || (!!turnstileSiteKey() && !captchaToken)}
         data-testid="login-submit"
       >
-        {submitting ? 'Signing in…' : 'Sign in'}
+        {submitting ? t('submitting') : t('submit')}
       </Button>
 
       {githubEnabled && (
@@ -200,7 +202,7 @@ function LoginForm() {
           onClick={handleGithub}
           data-testid="login-github"
         >
-          Continue with GitHub
+          {t('continueWithGithub')}
         </Button>
       )}
 
@@ -212,18 +214,21 @@ function LoginForm() {
           onClick={handleOidc}
           data-testid="login-oidc"
         >
-          Continue with {oidcName}
+          {t('continueWithProvider', { provider: oidcName })}
         </Button>
       )}
 
       <p className="text-center text-sm text-muted-foreground">
-        No account yet?{' '}
-        <Link
-          href={authHref('/register', returnPath)}
-          className="font-medium text-primary hover:underline"
-        >
-          Create one
-        </Link>
+        {t.rich('noAccount', {
+          link: (chunks) => (
+            <Link
+              href={authHref('/register', returnPath)}
+              className="font-medium text-primary hover:underline"
+            >
+              {chunks}
+            </Link>
+          ),
+        })}
       </p>
     </form>
   );
