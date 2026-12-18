@@ -92,7 +92,7 @@ services:
       # volume above. Both paths must agree.
       - DICT_DIR=${DICT_DIR:-/app/dict}
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://localhost:3000').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      test: ["CMD", "node", "-e", "Promise.all([fetch('http://localhost:3000'), fetch('http://localhost:3457/health')]).then(rs => process.exit(rs.every(r => r.ok) ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 30s
       timeout: 10s
       retries: 3

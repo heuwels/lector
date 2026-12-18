@@ -1867,6 +1867,20 @@ export const db = new Proxy({} as Database, {
 });
 
 /**
+ * Storage probe for /health. Returns the error message, or null when the data
+ * dir is writable and the database opens.
+ */
+export function checkStorage(): string | null {
+  try {
+    getDb();
+    fs.accessSync(DATA_DIR, fs.constants.W_OK);
+    return null;
+  } catch (err) {
+    return (err as Error).message;
+  }
+}
+
+/**
  * The raw bun:sqlite handle behind the lazy proxy. Better Auth's adapter
  * detection inspects the instance itself (#218), which the proxy defeats —
  * everything else should keep importing `db`. Calling this boots the DB
