@@ -17,6 +17,7 @@ import {
   knownBillingPrices,
   parseFreeTierCutoff,
   parseFreeTierEnabled,
+  signupOffer,
   trialPriceFor,
   parseTrialOfferEnabled,
   trialPricesFromEnv,
@@ -706,6 +707,50 @@ describe('billing middleware', () => {
   });
 });
 
+describe('signupOffer', () => {
+  const base = {
+    enforced: true,
+    freeTierEnabled: false,
+    freeTierCutoffMs: null as number | null,
+    prices: [
+      { id: 'pri_monthly', plan: 'cloud' as const, cycle: 'month' as const },
+      { id: 'pri_annual', plan: 'cloud' as const, cycle: 'year' as const },
+    ],
+    trialPrices: [{ id: 'pri_trial', plan: 'cloud' as const, cycle: 'month' as const }],
+    trialOfferEnabled: true,
+  };
+  const NOW = Date.parse('2026-12-18T00:00:00Z');
+
+  test('no billing: a new account is not paid', () => {
+    expect(signupOffer({ ...base, enforced: false }, NOW)).toEqual({ paid: false, trial: false });
+  });
+
+  test('billing with no Free: paid, with the trial', () => {
+    expect(signupOffer(base, NOW)).toEqual({ paid: true, trial: true });
+  });
+
+  test('Free with no cutoff: not paid', () => {
+    expect(signupOffer({ ...base, freeTierEnabled: true }, NOW)).toEqual({
+      paid: false,
+      trial: false,
+    });
+  });
+
+  test('Free with a cutoff: not paid before it, paid from it', () => {
+    const cfg = { ...base, freeTierEnabled: true, freeTierCutoffMs: NOW };
+    expect(signupOffer(cfg, NOW - 1)).toEqual({ paid: false, trial: false });
+    expect(signupOffer(cfg, NOW)).toEqual({ paid: true, trial: true });
+  });
+
+  test('no trial price, or the offer off: paid, with no trial', () => {
+    expect(signupOffer({ ...base, trialPrices: [] }, NOW)).toEqual({ paid: true, trial: false });
+    expect(signupOffer({ ...base, trialOfferEnabled: false }, NOW)).toEqual({
+      paid: true,
+      trial: false,
+    });
+  });
+});
+
 describe('billing routes', () => {
   beforeEach(resetBillingTables);
 
@@ -728,6 +773,17 @@ describe('billing routes', () => {
     ...enforcedCfg,
     discountCodes: new Map([['PRODUCTHUNT', 'dsc_01k_producthunt']]),
   };
+
+  test('GET /offer answers without a session and returns no account data', async () => {
+    const app = new Hono();
+    app.route(
+      '/api/billing',
+      makeBillingRoutes(enforcedCfg, () => null),
+    );
+    const res = await app.request('/api/billing/offer');
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ paid: true, trial: false });
+  });
 
   const managedCfg: typeof billingConfig = {
     ...enforcedCfg,
