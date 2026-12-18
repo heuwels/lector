@@ -12,6 +12,7 @@ import {
 import { clearOtherTenantSnapshots } from '@/lib/offline/snapshots';
 import { isOffline, subscribeConnection } from '@/lib/offline/status';
 import { requestOfflineSync } from '@/lib/offline/sync';
+import { useTranslations } from '@/i18n';
 import { useLectorMode } from '@/lib/use-env';
 import { authClient, isAuthRoute } from '@/lib/auth-client';
 import { getImpersonationStatus, type ImpersonationStatus } from '@/lib/admin-client';
@@ -32,11 +33,12 @@ import { Spinner } from '@/components/ui/spinner';
  */
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
   const mode = useLectorMode();
+  const t = useTranslations('auth.guard');
 
   if (mode === 'unknown') {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
-        <Spinner size="lg" label="Loading Lector" className="text-primary" />
+        <Spinner size="lg" label={t('loadingApp')} className="text-primary" />
       </div>
     );
   }
@@ -48,6 +50,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
 
 function CloudSessionGate({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const t = useTranslations('auth.guard');
   const { data: session, isPending, error: sessionError, refetch } = authClient.useSession();
   const onAuthRoute = isAuthRoute(pathname);
   const [impersonation, setImpersonation] = useState<ImpersonationStatus | null>(null);
@@ -134,7 +137,7 @@ function CloudSessionGate({ children }: { children: React.ReactNode }) {
   if (!session && !offlineUser) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
-        <Spinner size="lg" label="Loading session" className="text-primary" />
+        <Spinner size="lg" label={t('loadingSession')} className="text-primary" />
       </div>
     );
   }
