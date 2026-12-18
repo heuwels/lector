@@ -1,0 +1,70 @@
+{
+  "page": {
+    "eyebrow": "Tu primera sesión de lectura",
+    "heading": "Te damos la bienvenida a Lector",
+    "intro": "Cuéntanos lo justo para elegir una primera lección útil. Todas las respuestas son opcionales.",
+    "languageHeading": "1. Elige un idioma",
+    "learnLanguage": "Aprender {language}",
+    "preferencesHeading": "2. Personaliza la sesión",
+    "preferencesHint": "Elige lo que más se acerque. Puedes cambiar de rumbo más tarde.",
+    "optional": "Opcional",
+    "levelLegend": "Nivel aproximado",
+    "interestsLegend": "Intereses",
+    "dailyTimeLegend": "Tiempo de lectura diario",
+    "minutes": "{minutes} min",
+    "readyHeading": "¿Todo listo para tu primer texto?",
+    "guideNote": "La guía te acompaña dentro de una lección inicial real y puedes dejarla en cualquier momento.",
+    "guideUnavailable": "{language} todavía no tiene una lección inicial. Ve a la biblioteca e importa un texto.",
+    "skip": "Ir a la biblioteca",
+    "start": "Empezar la lección guiada",
+    "preparing": "Preparando la lección…",
+    "saveFailed": "No se pudo guardar tu configuración"
+  },
+  "levels": {
+    "new": "Acabo de empezar",
+    "beginner": "Principiante",
+    "intermediate": "Intermedio",
+    "advanced": "Avanzado",
+    "notSure": "No lo sé"
+  },
+  "interests": {
+    "everydayLife": "Vida cotidiana",
+    "culture": "Cultura",
+    "currentEvents": "Actualidad",
+    "literature": "Literatura",
+    "faithAndTheology": "Fe y teología",
+    "travel": "Viajes"
+  },
+  "guard": {
+    "connectFailed": "No se pudo conectar con el servidor.",
+    "retry": "Reintentar",
+    "loading": "Cargando la configuración"
+  },
+  "coach": {
+    "label": "Primera lección guiada",
+    "wordProgress": "{count} de 3 palabras de repaso listas",
+    "wordSlot": "Palabra {number}",
+    "startPractice": "Empezar la práctica de 3 palabras",
+    "ready": "{count} de 3 listas",
+    "lookup": {
+      "eyebrow": "Prueba el lector",
+      "title": "Elige cualquier palabra resaltada",
+      "body": "Las palabras en color todavía son nuevas para ti. Toca o haz clic en una para ver su significado aquí, en la lección."
+    },
+    "save": {
+      "titleFirst": "Añade esta palabra a tu repaso",
+      "titleNext": "Elige otra palabra útil",
+      "bodyFirst": "Elige un nivel del 1 al 4 en el panel de definición. Verás que esta palabra completa el progreso de repaso de abajo.",
+      "bodyNext": "Cierra la definición, elige otra palabra resaltada y asígnale un nivel para añadirla."
+    },
+    "phrase": {
+      "title": "Ahora traduce una frase entera",
+      "body": "Cierra la definición y arrastra sobre dos o más palabras (o mantén pulsado en el móvil). Suelta para traducir la frase resaltada."
+    },
+    "practice": {
+      "eyebrow": "Tu minirrepaso está listo",
+      "title": "Practica las palabras que acabas de leer",
+      "body": "Tres tarjetas rápidas cierran el ciclo mientras la lección sigue fresca."
+    }
+  }
+}

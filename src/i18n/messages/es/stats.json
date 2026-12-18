@@ -1,0 +1,141 @@
+{
+  "page": {
+    "title": "Estadísticas",
+    "loadFailed": "No se pudieron cargar las estadísticas",
+    "returnHome": "Volver al inicio",
+    "wordsKnown": "Palabras conocidas",
+    "learning": "En aprendizaje (N1-N4)",
+    "learningHint": "Palabras en curso",
+    "wordsRead": "Palabras leídas",
+    "wordsReadHint": "Estimación según la posición de lectura",
+    "currentStreak": "Racha actual",
+    "streakDays": "{count, plural, one {# día} other {# días}}",
+    "longestStreak": "La más larga: {count, plural, one {# día} other {# días}}",
+    "journalMonth": "Palabras del diario este mes",
+    "journalYear": "Palabras del diario este año",
+    "journalLifetime": "Palabras del diario en total",
+    "journalHint": "Solo páginas terminadas"
+  },
+  "range": {
+    "days30": "30 d",
+    "days90": "90 d",
+    "year": "1 a",
+    "all": "Todo"
+  },
+  "fluency": {
+    "level": "{code} — {label}",
+    "estimatedLevel": "Nivel MCER estimado",
+    "weeklyChange": "{count} frente a la semana pasada",
+    "weeklySame": "{count} esta semana (igual que la pasada)",
+    "progressTo": "Progreso hacia {level}",
+    "topLevel": "Nivel máximo alcanzado",
+    "wordsTo": "{count, plural, one {Falta # palabra} other {Faltan {count, number} palabras}} para {level}",
+    "known": "Conocidas",
+    "learning": "En aprendizaje"
+  },
+  "wordStates": {
+    "heading": "Palabras por estado",
+    "states": {
+      "known": "Conocidas",
+      "level4": "Nivel 4",
+      "level3": "Nivel 3",
+      "level2": "Nivel 2",
+      "level1": "Nivel 1",
+      "new": "Nuevas",
+      "ignored": "Ignoradas"
+    }
+  },
+  "cloze": {
+    "heading": "Práctica de cloze",
+    "practiced": "Frases practicadas",
+    "accuracy": "Precisión",
+    "points": "Puntos totales"
+  },
+  "sentenceMastery": {
+    "heading": "Dominio de frases",
+    "overall": "{percentage} % en total",
+    "mastered": "{mastered, number} / {total, number} dominadas",
+    "due": "{count, plural, one {# pendiente} other {# pendientes}} de repaso",
+    "collections": {
+      "top500": "Top 500",
+      "top1000": "Top 1000",
+      "top2000": "Top 2000",
+      "mined": "Extraídas",
+      "random": "Aleatorias"
+    }
+  },
+  "heatmap": {
+    "heading": "Actividad",
+    "total": "{unit, select, lookups {{count, plural, one {# consulta} other {{count, number} consultas}} en el último año} other {{count, plural, one {# acción} other {{count, number} acciones}} en el último año}}",
+    "dayTotal": "{unit, select, lookups {{count, plural, one {# consulta} other {{count, number} consultas}}} other {{count, plural, one {# acción} other {{count, number} acciones}}}}",
+    "noActivity": "Sin actividad",
+    "less": "Menos",
+    "more": "Más",
+    "activeDays": "<label>Días activos: </label><value>{count}</value>",
+    "average": "<label>Media por día activo: </label><value>{count, number}</value>",
+    "minutes": "{count, number} min",
+    "types": {
+      "dictionaryLookups": "Consultas",
+      "clozePracticed": "Cloze",
+      "minutesRead": "Lectura",
+      "ankiReviews": "Anki"
+    },
+    "weekdays": {
+      "sun": "dom",
+      "mon": "lun",
+      "tue": "mar",
+      "wed": "mié",
+      "thu": "jue",
+      "fri": "vie",
+      "sat": "sáb"
+    },
+    "months": {
+      "jan": "ene",
+      "feb": "feb",
+      "mar": "mar",
+      "apr": "abr",
+      "may": "may",
+      "jun": "jun",
+      "jul": "jul",
+      "aug": "ago",
+      "sep": "sept",
+      "oct": "oct",
+      "nov": "nov",
+      "dec": "dic"
+    }
+  },
+  "ankiReviews": {
+    "heading": "Repasos de Anki",
+    "window": "Últimos 90 días",
+    "series": "Repasos",
+    "reviews": "Repasos",
+    "reviewDays": "Días con repaso",
+    "average": "Media / día con repaso",
+    "connectPrompt": "Conecta tu Anki para ver tu historial de repasos",
+    "connectHint": "Los repasos se sincronizan solos y cuentan para tu racha.",
+    "connect": "Conectar Anki"
+  },
+  "domains": {
+    "heading": "Áreas de fluidez",
+    "description": "Dónde es más fuerte tu vocabulario",
+    "pending": "{count, plural, one {# palabra pendiente} other {# palabras pendientes}} de clasificación",
+    "emptyHeading": "Todavía no hay áreas",
+    "emptyPending": "Tus palabras conocidas todavía se están ordenando por temas. Vuelve en un momento.",
+    "emptyIdle": "Lee y aprende palabras para ver en qué temas eres más fuerte.",
+    "mastery": "Dominio",
+    "tooltip": "{band} · {count, plural, one {# palabra conocida} other {# palabras conocidas}}",
+    "bandCount": "{band} · {count, number}"
+  },
+  "vocabGrowth": {
+    "heading": "Crecimiento del vocabulario",
+    "knownWords": "Palabras conocidas",
+    "learning": "En aprendizaje",
+    "total": "Total",
+    "tooltipRow": "<label>{series}: </label><value>{count, number}</value>",
+    "series": {
+      "total": "Total",
+      "known": "Conocidas",
+      "learning": "En aprendizaje"
+    }
+  }
+}
