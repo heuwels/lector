@@ -37,6 +37,7 @@ from lector.sync import (  # noqa: E402
     post_acks,
     post_reviews,
     review_state_for_card,
+    reviews_by_day,
     strip_cloze,
 )
 
@@ -143,6 +144,34 @@ class ChunkContract(unittest.TestCase):
         post_reviews(api, [], [["2026-07-10", 3]])
         self.assertEqual(len(api.review_calls), 1)
         self.assertEqual(api.review_calls[0][0], [])
+
+
+class ReviewDaysContract(unittest.TestCase):
+    def test_reviews_by_day_queries_only_lector_owned_cards(self):
+        class Database:
+            def all(self, query, *args):
+                self.query = query
+                self.args = args
+                return [("2026-07-10", 1)]
+
+        class Collection:
+            db = Database()
+            models = types.SimpleNamespace(
+                by_name=lambda name: {"id": 1 if name == "Lector" else 2}
+            )
+
+            def get_config(self, key, default):
+                return 4
+
+        col = Collection()
+        self.assertEqual(reviews_by_day(col), [["2026-07-10", 1]])
+        query = col.db.query.lower()
+        self.assertIn("join cards", query)
+        self.assertIn("join notes", query)
+        self.assertIn("notes.mid in (?, ?)", query)
+        self.assertIn("notes.flds", query)
+        self.assertIn("notes.tags", query)
+        self.assertEqual(col.db.args, (4 * 3600, 1, 2))
 
 
 class InventoryContract(unittest.TestCase):
