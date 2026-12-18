@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { apiUrl } from './api';
 
 // The interface language (#592). The key is the one in src/i18n/config.ts.
 const KEY = 'lector-interface-language';
@@ -44,6 +45,33 @@ test.describe('Interface language of a Spanish browser', () => {
   test.use({ locale: 'es-ES' });
 
   // Spanish is a partial locale, so the browser language does not select it.
+  test('a lang parameter in a link selects Spanish and the Spanish meanings', async ({ page }) => {
+    try {
+      await page.goto('/?lang=es');
+      await expect(page.locator('aside').getByRole('link', { name: 'Biblioteca' })).toBeVisible();
+      await expect(page).not.toHaveURL(/lang=/);
+      await expect
+        .poll(async () => (await page.request.get(apiUrl('/api/settings/glossLanguage'))).json())
+        .toBe('es');
+
+      // A second link does not change a default that the account has.
+      await page.request.put(apiUrl('/api/settings/glossLanguage'), { data: { value: 'de' } });
+      await page.evaluate((key) => localStorage.removeItem(key), KEY);
+      await page.goto('/?lang=es');
+      await expect(page.locator('aside').getByRole('link', { name: 'Biblioteca' })).toBeVisible();
+      await expect
+        .poll(() => page.evaluate(() => localStorage.getItem('lector-signup-language')))
+        .toBeNull();
+      expect(await (await page.request.get(apiUrl('/api/settings/glossLanguage'))).json()).toBe(
+        'de',
+      );
+    } finally {
+      // The other specs expect English meanings.
+      await page.request.put(apiUrl('/api/settings/glossLanguage'), { data: { value: 'en' } });
+      await page.evaluate((key) => localStorage.removeItem(key), KEY);
+    }
+  });
+
   test('stays English until the user selects Spanish', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/settings');

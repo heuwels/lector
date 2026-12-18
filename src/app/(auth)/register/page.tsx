@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { pendingSignupLanguage, withSignupLanguage } from '@/i18n/signup-language';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -68,7 +69,12 @@ function RegisterForm() {
       password,
       // Absolute: the verification link lives on the API origin and redirects
       // here after confirming; a bare '/' would resolve against the API.
-      callbackURL: `${window.location.origin}${destination}`,
+      // The link can open in a different browser, so it carries the language
+      // that this browser has from a `lang` link.
+      callbackURL: withSignupLanguage(
+        `${window.location.origin}${destination}`,
+        pendingSignupLanguage(),
+      ),
       fetchOptions: {
         headers: captchaToken ? { 'x-captcha-response': captchaToken } : {},
       },
