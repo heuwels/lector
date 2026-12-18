@@ -1,0 +1,8 @@
+[
+  "src/app/stats/components.tsx",
+  "src/app/stats/page.tsx",
+  "src/components/ActivityHeatmap/index.tsx",
+  "src/components/AnkiReviewsChart/index.tsx",
+  "src/components/DomainFluencyRadar/index.tsx",
+  "src/components/VocabGrowthChart/index.tsx"
+]

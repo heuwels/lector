@@ -1,0 +1,7 @@
+[
+  "src/components/Loaders/index.tsx",
+  "src/components/OfflineSync/index.tsx",
+  "src/lib/cefr.ts",
+  "src/lib/data-layer.ts",
+  "src/lib/offline/sign-out.ts"
+]

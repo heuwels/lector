@@ -2,6 +2,7 @@
 
 import clsx from 'clsx';
 import { usePathname } from 'next/navigation';
+import { useTranslations } from '@/i18n';
 import ThemeToggle from '@/components/ThemeToggle';
 import LanguageSelector from '@/components/LanguageSelector';
 import { isBareRoute } from '@/lib/auth-client';
@@ -23,12 +24,13 @@ export default function NavHeader() {
   const pathname = usePathname();
   const postOnboardingTour = usePostOnboardingTour();
   const { collapsed, setCollapsed } = useSidebarCollapsed();
+  const t = useTranslations('nav');
 
   const tourTipFor = (href: string): NavTourTip | undefined => {
     if (postOnboardingTour?.stage === 'practice' && href === '/practice') {
       return {
-        title: 'Practice later',
-        body: 'Go to the Practice tab to review words later.',
+        title: t('tour.practiceTitle'),
+        body: t('tour.practiceBody'),
         testId: 'post-onboarding-practice-tip',
         onNavigate: () => advancePostOnboardingTour('vocab'),
         onDismiss: finishPostOnboardingTour,
@@ -36,8 +38,8 @@ export default function NavHeader() {
     }
     if (postOnboardingTour?.stage === 'vocab' && href === '/vocab') {
       return {
-        title: 'Your vocabulary',
-        body: "Review the vocabulary you've interacted with in the Vocabulary tab.",
+        title: t('tour.vocabTitle'),
+        body: t('tour.vocabBody'),
         testId: 'post-onboarding-vocab-tip',
         onNavigate: () => advancePostOnboardingTour('anki'),
         onDismiss: finishPostOnboardingTour,
@@ -82,7 +84,7 @@ export default function NavHeader() {
             return (
               <NavLink
                 key={link.href}
-                link={link}
+                link={{ href: link.href, label: t(`links.${link.labelKey}`) }}
                 isMobile={false}
                 collapsed={collapsed}
                 tourTip={tourTipFor(link.href)}
@@ -113,7 +115,14 @@ export default function NavHeader() {
       <nav className="fixed right-0 bottom-0 left-0 z-50 border-t border-border bg-card sm:hidden print:hidden">
         <div className="flex items-stretch">
           {navLinks.map((link) => {
-            return <NavLink key={link.href} link={link} isMobile tourTip={tourTipFor(link.href)} />;
+            return (
+              <NavLink
+                key={link.href}
+                link={{ href: link.href, label: t(`links.${link.labelKey}`) }}
+                isMobile
+                tourTip={tourTipFor(link.href)}
+              />
+            );
           })}
           <AdminNavLink isMobile />
         </div>

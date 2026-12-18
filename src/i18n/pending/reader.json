@@ -1,0 +1,12 @@
+[
+  "src/app/read/[bookId]/page.tsx",
+  "src/components/ListenAlong/index.tsx",
+  "src/components/MarkRemainingKnown/index.tsx",
+  "src/components/MarkdownReader/TranscriptReader.tsx",
+  "src/components/MarkdownReader/index.tsx",
+  "src/components/StateIndicator/index.tsx",
+  "src/components/TranslationDrawer/components/NestedWordButton/index.tsx",
+  "src/components/TranslationDrawer/index.tsx",
+  "src/components/WordCell/index.tsx",
+  "src/components/YouTubePlayer/index.tsx"
+]

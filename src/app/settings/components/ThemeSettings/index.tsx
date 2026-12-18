@@ -1,8 +1,12 @@
+import { useTranslations } from '@/i18n';
 import { type Theme } from '@/types/theme';
 import { useTheme } from '@/utils/hooks';
 
+const THEMES: Theme[] = ['light', 'dark', 'system'];
+
 export default function ThemeSettings() {
   const { theme, setTheme } = useTheme();
+  const t = useTranslations('settings.theme');
 
   const handleThemeChanged = (theme: Theme) => {
     setTheme(theme);
@@ -10,13 +14,11 @@ export default function ThemeSettings() {
 
   return (
     <section className="panel p-6">
-      <h2 className="mb-4 text-lg font-semibold text-foreground">Appearance</h2>
+      <h2 className="mb-4 text-lg font-semibold text-foreground">{t('heading')}</h2>
       <div>
-        <label className="mb-2 block text-sm font-medium text-foreground">
-          Theme
-        </label>
+        <label className="mb-2 block text-sm font-medium text-foreground">{t('label')}</label>
         <div className="flex gap-2">
-          {(['light', 'dark', 'system'] as Theme[]).map((themeOpt) => (
+          {THEMES.map((themeOpt) => (
             <button
               key={themeOpt}
               data-theme={themeOpt}
@@ -27,7 +29,7 @@ export default function ThemeSettings() {
                   : 'border-border bg-card text-foreground hover:bg-accent'
               }`}
             >
-              {themeOpt}
+              {t(`options.${themeOpt}`)}
             </button>
           ))}
         </div>
