@@ -15,7 +15,7 @@ The gloss language is the language of meanings, translations and tutor explanati
 
 - One resolver, `resolveGlossLanguage`, picks it for each study language. See [Settings: Gloss language](flows/settings.md#gloss-language).
 - The prompts, the journal tutor, the chat tutor, the sentence breakdown and the Tatoeba route all use it.
-- `LECTOR_PREVIEW_GLOSS_LANGUAGES` controls every language beside English. The gate stays off until the gloss caches have a gloss language in their key (#584).
+- `LECTOR_PREVIEW_GLOSS_LANGUAGES` controls every language beside English. The gate stays off by default until a pair is ready for every user (#588).
 - The sentence banks hold English meanings only. The curated dictionaries hold English meanings, with one exception. The build can write a pair dictionary from a non-English Wiktionary edition (#586). `dictionary-en-es.db` holds English words with Spanish meanings. When the gloss language for English is Spanish, the lookup reads it.
 - `vocab.translation` does not record its gloss language. The classifier therefore does not label the language of that text.
 

@@ -43,7 +43,7 @@ flowchart TD
 1. Exact key in `dictionary-{lang}.db` `entries`. With a gloss language other than English, the pack is `dictionary-{lang}-{gloss}.db`.
 2. Inflection table. Then the lemma row.
 3. Language rules. Esperanto uses morphology. The Koine-Greek pack (`grc`) folds marks. Afrikaans strips affixes.
-4. User cache in `cached_entries`. Only an English gloss reads this step.
+4. User cache in `cached_entries`. The step reads only the rows of the gloss language.
 
 If the pack file does not exist, the curated steps skip. Only the user cache can hit.
 
@@ -51,13 +51,13 @@ If the pack file does not exist, the curated steps skip. Only the user cache can
 
 Each prompt writes in the gloss language of the study language. `resolveGlossLanguage` decides it. See [Gloss language](settings.md#gloss-language). With English, every prompt is the same text as before #583.
 
-A curated pack has one gloss language. `dictionary-{lang}.db` holds English meanings. A pair pack, `dictionary-{lang}-{gloss}.db`, holds meanings in another gloss language (#586). For example, `dictionary-en-es.db` holds English words with Spanish meanings. `cached_entries` holds English meanings, and its key has no gloss language.
+A curated pack has one gloss language. `dictionary-{lang}.db` holds English meanings. A pair pack, `dictionary-{lang}-{gloss}.db`, holds meanings in another gloss language (#586). For example, `dictionary-en-es.db` holds English words with Spanish meanings. The key of `cached_entries` holds the gloss language (#584). A row from before #584 has the gloss language `en`.
 
 When the gloss language of the study language is not English:
 
-- `GET /api/dictionary/lookup` reads only the pair pack for the study language and the gloss language. It does not read `cached_entries`.
-- If the pair pack does not exist, the lookup returns a miss. The client then asks the LLM.
-- `POST /api/dictionary/cache` stores nothing and returns `cached: false`.
+- `GET /api/dictionary/lookup` reads the pair pack for the study language and the gloss language. It then reads the rows of that gloss language in `cached_entries`.
+- If the pair pack does not exist, only the user cache can hit. On a miss, the client asks the LLM.
+- `POST /api/dictionary/cache` stores the entry with that gloss language. The server sets the gloss language from the settings. It does not use a value from the client.
 
 The build writes a pair pack with `--lang en --gloss es`. The release does not publish a pair pack yet, and `dict.env` has no pin for one. To use a pair pack, put the file into `DICT_DIR`.
 

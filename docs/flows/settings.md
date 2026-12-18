@@ -92,7 +92,7 @@ The data export carries both keys. A restore skips a gloss row that this server 
 
 ### Gate
 
-The server accepts only `en` until `LECTOR_PREVIEW_GLOSS_LANGUAGES` lists more codes, for example `es,fr`. The gloss caches have no gloss language in their key yet (#584). So the gate stays off by default.
+The server accepts only `en` until `LECTOR_PREVIEW_GLOSS_LANGUAGES` lists more codes, for example `es,fr`. The gate stays off by default until a pair is ready for every user (#588).
 
 - Every write path checks the gate: `PUT /api/settings`, `PUT /api/settings/:key`, and the restore.
 - A pack with `canGloss: false` is never a gloss language. Ancient Greek, Latin, Biblical Hebrew and Esperanto are such packs.
