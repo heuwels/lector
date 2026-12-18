@@ -9,6 +9,13 @@
 #   scripts/release-dict.sh                  # af (default), tag dict-af-YYYY-MM-DD
 #   scripts/release-dict.sh de               # German, tag dict-de-YYYY-MM-DD
 #   scripts/release-dict.sh de dict-de-v2    # explicit tag
+#   scripts/release-dict.sh en-es            # English with Spanish meanings (#586),
+#                                            # tag dict-en-es-YYYY-MM-DD
+#
+# A pair `<lang>-<gloss>` builds data/dictionary-<lang>-<gloss>.db. Its pin goes in
+# DICT_PAIRS, with DICT_VERSION_<LANG>_<GLOSS> and DICT_SHA256_<LANG>_<GLOSS>. It
+# stays out of DICT_LANGS, because the Dockerfile and the CI scripts loop over that
+# list and expect one English dictionary for each code.
 #
 # Requires: gh (authenticated to heuwels/lector), npx, sqlite3, sha256sum (or shasum).
 
@@ -19,11 +26,21 @@ cd "$(dirname "$0")/.."
 LANG_CODE="${1:-af}"
 TAG="${2:-dict-${LANG_CODE}-$(date -u +%Y-%m-%d)}"
 DB_PATH="data/dictionary-${LANG_CODE}.db"
-LUP=$(printf '%s' "$LANG_CODE" | tr '[:lower:]' '[:upper:]')
+# `en-es` → EN_ES. A `-` is not valid in a shell name.
+LUP=$(printf '%s' "$LANG_CODE" | tr '[:lower:]-' '[:upper:]_')
+
+IS_PAIR=0
+BUILD_ARGS=(--lang "$LANG_CODE")
+case "$LANG_CODE" in
+  *-*)
+    IS_PAIR=1
+    BUILD_ARGS=(--lang "${LANG_CODE%%-*}" --gloss "${LANG_CODE#*-}")
+    ;;
+esac
 
 echo ">> Building ${LANG_CODE} dictionary…"
 # de's in-memory maps need a larger heap; harmless for af.
-NODE_OPTIONS=--max-old-space-size=8192 npx tsx scripts/build-dictionary.ts --lang "$LANG_CODE"
+NODE_OPTIONS=--max-old-space-size=8192 npx tsx scripts/build-dictionary.ts "${BUILD_ARGS[@]}"
 
 if [[ ! -f "$DB_PATH" ]]; then
   echo "!! Build did not produce $DB_PATH" >&2
@@ -76,15 +93,25 @@ fi
 eval "DICT_VERSION_${LUP}=\$TAG"
 eval "DICT_SHA256_${LUP}=\$SHA"
 
-# Union of existing DICT_LANGS with this language (order-preserving, de-duped).
-NEW_LANGS=""
-for L in ${DICT_LANGS:-} "$LANG_CODE"; do
-  case " $NEW_LANGS " in
-    *" $L "*) ;;
-    *) NEW_LANGS="${NEW_LANGS:+$NEW_LANGS }$L" ;;
-  esac
-done
-DICT_LANGS="$NEW_LANGS"
+# Union of the existing list with this language or pair (order-preserving, de-duped).
+union() {
+  local out="" item
+  for item in "$@"; do
+    case " $out " in
+      *" $item "*) ;;
+      *) out="${out:+$out }$item" ;;
+    esac
+  done
+  printf '%s' "$out"
+}
+if [[ "$IS_PAIR" == 1 ]]; then
+  # shellcheck disable=SC2086
+  DICT_PAIRS=$(union ${DICT_PAIRS:-} "$LANG_CODE")
+else
+  # shellcheck disable=SC2086
+  DICT_LANGS=$(union ${DICT_LANGS:-} "$LANG_CODE")
+fi
+DICT_PAIRS="${DICT_PAIRS:-}"
 
 {
   echo '# Pinned on-device dictionary releases — single source of truth.'
@@ -96,9 +123,14 @@ DICT_LANGS="$NEW_LANGS"
   echo '# by default: the app downloads what a box asks for and checks it against'
   echo '# the sha256 here (#438).'
   echo '# Regenerate a language with: scripts/release-dict.sh <lang>'
+  echo '# DICT_PAIRS lists every published pair, as <lang>-<gloss> (#586). A pair holds'
+  echo '# meanings in a language other than English, in dictionary-<lang>-<gloss>.db.'
+  echo '# Its pins are DICT_VERSION_<LANG>_<GLOSS> and DICT_SHA256_<LANG>_<GLOSS>.'
+  echo '# Regenerate a pair with: scripts/release-dict.sh <lang>-<gloss>'
   echo "DICT_LANGS=\"${DICT_LANGS}\""
-  for L in $DICT_LANGS; do
-    U=$(printf '%s' "$L" | tr '[:lower:]' '[:upper:]')
+  echo "DICT_PAIRS=\"${DICT_PAIRS}\""
+  for L in $DICT_LANGS $DICT_PAIRS; do
+    U=$(printf '%s' "$L" | tr '[:lower:]-' '[:upper:]_')
     eval "v=\${DICT_VERSION_${U}:-}"
     eval "s=\${DICT_SHA256_${U}:-}"
     echo ""
@@ -116,6 +148,7 @@ Release published and dict.env updated for ${LANG_CODE}:
   DICT_VERSION_${LUP}=${TAG}
   DICT_SHA256_${LUP}=${SHA}
   DICT_LANGS="${DICT_LANGS}"
+  DICT_PAIRS="${DICT_PAIRS}"
 
 Commit dict.env to pin this dictionary into the image + CI, then open a PR.
 

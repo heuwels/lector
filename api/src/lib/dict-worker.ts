@@ -8,6 +8,8 @@
  * fetch would leave that box on the AI fallback forever.
  *
  *   want = DICT_LANGS  ∪  the languages the accounts opted into
+ *          ∪  the pairs the accounts use (a study language with a gloss language
+ *             other than English, #586)
  *   have = the installed manifest in DICT_DIR
  *   fetch(want − have)
  *
@@ -34,7 +36,8 @@ import {
   readInstalledManifest,
   sweepPartFiles,
 } from './dict-install';
-import { dictionaryDir } from './dictionary-db';
+import { dictionaryDir, dictionaryKey } from './dictionary-db';
+import { DEFAULT_GLOSS_LANGUAGE, resolveGlossLanguage } from './gloss-language';
 import { isValidLanguageCode, normalizeEnabledLanguages } from './languages';
 
 /** Where one language sits. The Settings panel in Phase 2 reads these. */
@@ -86,7 +89,9 @@ export function dictStatuses(): DictStatus[] {
 export function requestedLanguages(raw = process.env.DICT_LANGS): string[] {
   const value = (raw || '').trim();
   if (!value) return [];
-  if (value.toLowerCase() === 'all') return [...dictPins().published];
+  if (value.toLowerCase() === 'all') {
+    return [...dictPins().published, ...dictPins().publishedPairs];
+  }
   return value
     .split(/[\s,]+/)
     .map((code) => code.trim().toLowerCase())
@@ -103,7 +108,9 @@ export function accountLanguages(database: Database = db): string[] {
   const codes = new Set<string>();
   try {
     const rows = database
-      .prepare("SELECT key, value FROM settings WHERE key IN ('enabledLanguages', 'targetLanguage')")
+      .prepare(
+        "SELECT key, value FROM settings WHERE key IN ('enabledLanguages', 'targetLanguage')",
+      )
       .all() as { key: string; value: string }[];
     for (const row of rows) {
       let parsed: unknown;
@@ -122,14 +129,59 @@ export function accountLanguages(database: Database = db): string[] {
   return [...codes];
 }
 
-/** The full want-set, with unpinned and unknown codes dropped. */
+/**
+ * The pair dictionaries the accounts on this box use, as `<study>-<gloss>` keys (#586).
+ * A pair is in use when an account studies a language with a gloss language other than
+ * English. Only an account with a gloss setting can have one, so the read starts there.
+ */
+export function accountPairs(database: Database = db): string[] {
+  const keys = new Set<string>();
+  try {
+    const users = database
+      .prepare(
+        "SELECT DISTINCT userId FROM settings WHERE key IN ('glossLanguage', 'glossLanguageOverrides')",
+      )
+      .all() as { userId: string }[];
+    const languageRows = database.prepare(
+      "SELECT value FROM settings WHERE userId = ? AND key IN ('enabledLanguages', 'targetLanguage')",
+    );
+    for (const { userId } of users) {
+      const studied = new Set<string>();
+      for (const row of languageRows.all(userId) as { value: string }[]) {
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(row.value);
+        } catch {
+          continue;
+        }
+        const list = Array.isArray(parsed) ? parsed : [parsed];
+        for (const code of normalizeEnabledLanguages(list)) studied.add(code);
+      }
+      for (const language of studied) {
+        if (!isValidLanguageCode(language)) continue;
+        const gloss = resolveGlossLanguage(userId, language, database).code;
+        if (gloss !== DEFAULT_GLOSS_LANGUAGE) keys.add(dictionaryKey(language, gloss));
+      }
+    }
+  } catch (err) {
+    console.warn('[dict-worker] could not read the pairs in use:', err);
+  }
+  return [...keys];
+}
+
+/** The full want-set of languages and pairs, with unpinned and unknown keys dropped. */
 export function wantedLanguages(database: Database = db): string[] {
-  const pins = dictPins().pins;
+  const { pins, publishedPairs } = dictPins();
   const wanted = new Set(requestedLanguages());
   if (process.env.DICT_AUTO_INSTALL !== '0') {
     for (const code of accountLanguages(database)) wanted.add(code);
+    for (const key of accountPairs(database)) wanted.add(key);
   }
-  return [...wanted].filter((code) => isValidLanguageCode(code) && Boolean(pins[code])).sort();
+  return [...wanted]
+    .filter(
+      (key) => Boolean(pins[key]) && (isValidLanguageCode(key) || publishedPairs.includes(key)),
+    )
+    .sort();
 }
 
 /** The want-set minus what DICT_DIR already holds at the pinned version. */
@@ -174,8 +226,7 @@ export async function reconcileDictionaries(
       entry.attempts += 1;
       entry.state = 'error';
       entry.error = String(err);
-      const backoff =
-        RETRY_BACKOFF_MS[Math.min(entry.attempts - 1, RETRY_BACKOFF_MS.length - 1)]!;
+      const backoff = RETRY_BACKOFF_MS[Math.min(entry.attempts - 1, RETRY_BACKOFF_MS.length - 1)]!;
       entry.retryAfter = now() + backoff;
       console.warn(
         `[dict-worker] ${language} failed (attempt ${entry.attempts}, retry in ${Math.round(backoff / 1000)}s): ${entry.error}`,
@@ -280,10 +331,7 @@ export function startDictWorker(): boolean {
   if (!dictWorkerEnabled()) return false;
   if (loopTimer) return true;
 
-  const intervalMs = Math.max(
-    5000,
-    parseInt(process.env.DICT_INTERVAL_MS || '60000', 10) || 60000,
-  );
+  const intervalMs = Math.max(5000, parseInt(process.env.DICT_INTERVAL_MS || '60000', 10) || 60000);
   controller = new AbortController();
 
   const tick = async () => {

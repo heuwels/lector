@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { reloadDictPins } from './dict-pins';
 import {
   accountLanguages,
+  accountPairs,
   dictStatuses,
   dictWorkerEnabled,
   missingLanguages,
@@ -144,6 +145,89 @@ describe('wantedLanguages', () => {
     const db = freshDb();
     process.env.DICT_LANGS = 'de it';
     expect(wantedLanguages(db)).toEqual(['de']);
+  });
+});
+
+describe('pair dictionaries (#586)', () => {
+  // A pair is a study language with a gloss language other than English. Its
+  // dictionary is `dictionary-<study>-<gloss>.db`, pinned under DICT_PAIRS.
+  function pinPair() {
+    writeFileSync(
+      envFile,
+      [
+        'DICT_LANGS="af de fr"',
+        'DICT_PAIRS="de-es"',
+        'DICT_VERSION_AF=dict-af-1',
+        `DICT_SHA256_AF=${'a'.repeat(64)}`,
+        'DICT_VERSION_DE=dict-de-1',
+        `DICT_SHA256_DE=${'b'.repeat(64)}`,
+        'DICT_VERSION_FR=dict-fr-1',
+        `DICT_SHA256_FR=${'c'.repeat(64)}`,
+        'DICT_VERSION_DE_ES=dict-de-es-1',
+        `DICT_SHA256_DE_ES=${'d'.repeat(64)}`,
+        '',
+      ].join('\n'),
+    );
+    reloadDictPins();
+  }
+
+  test('an account that reads German with Spanish meanings wants the pair', () => {
+    pinPair();
+    const db = freshDb();
+    setSetting(db, 'alice', 'enabledLanguages', ['de', 'fr']);
+    setSetting(db, 'alice', 'glossLanguageOverrides', { de: 'es' });
+    expect(accountPairs(db)).toEqual(['de-es']);
+    // The account still studies German, so the German dictionary stays wanted.
+    expect(wantedLanguages(db)).toEqual(['de', 'de-es', 'fr']);
+  });
+
+  test('the account default applies to each language the account studies', () => {
+    pinPair();
+    const db = freshDb();
+    setSetting(db, 'bob', 'enabledLanguages', ['de', 'fr']);
+    setSetting(db, 'bob', 'glossLanguage', 'es');
+    expect(accountPairs(db).sort()).toEqual(['de-es', 'fr-es']);
+    // fr-es has no pin, so the box does not want it.
+    expect(wantedLanguages(db)).toEqual(['de', 'de-es', 'fr']);
+  });
+
+  test('an account with English meanings wants no pair', () => {
+    pinPair();
+    const db = freshDb();
+    setSetting(db, 'carol', 'enabledLanguages', ['de']);
+    expect(accountPairs(db)).toEqual([]);
+    expect(wantedLanguages(db)).toEqual(['de']);
+  });
+
+  test('a language that the account stopped does not keep its pair wanted', () => {
+    pinPair();
+    const db = freshDb();
+    setSetting(db, 'dana', 'enabledLanguages', ['fr']);
+    setSetting(db, 'dana', 'glossLanguageOverrides', { de: 'es' });
+    expect(accountPairs(db)).toEqual([]);
+  });
+
+  test('`all` takes every pinned pair, which is what cloud sets', () => {
+    pinPair();
+    expect(requestedLanguages('all')).toEqual(['af', 'de', 'fr', 'de-es']);
+  });
+
+  test('DICT_LANGS can name a pair, and DICT_AUTO_INSTALL=0 keeps the others out', () => {
+    pinPair();
+    const db = freshDb();
+    setSetting(db, 'alice', 'enabledLanguages', ['de']);
+    setSetting(db, 'alice', 'glossLanguageOverrides', { de: 'es' });
+    process.env.DICT_AUTO_INSTALL = '0';
+    process.env.DICT_LANGS = 'af';
+    expect(wantedLanguages(db)).toEqual(['af']);
+    process.env.DICT_LANGS = 'de-es';
+    expect(wantedLanguages(db)).toEqual(['de-es']);
+  });
+
+  test('a pair key with no pin is dropped', () => {
+    const db = freshDb();
+    process.env.DICT_LANGS = 'de-es';
+    expect(wantedLanguages(db)).toEqual([]);
   });
 });
 
