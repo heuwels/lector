@@ -98,6 +98,20 @@ test.describe.serial('billing gate lifecycle', () => {
     await page.waitForURL((url) => url.pathname === '/register');
     expect(new URL(page.url()).searchParams.get('next')).toBe('/subscribe?plan=plus');
 
+    // The register page states the price before the account exists. This
+    // server has billing with no Free plan and no trial price.
+    const notice = page.getByTestId('register-price-notice');
+    await expect(notice).toContainText('Lector Cloud is a paid service.');
+    await expect(notice).toContainText('Plans start at $5 a month.');
+    await expect(notice).toContainText('Lector is free when you host it yourself.');
+    await expect(page.getByTestId('register-self-host-link')).toHaveAttribute(
+      'href',
+      'https://lector.dev/docs/installation/',
+    );
+    await expect(page.getByTestId('register-submit')).toHaveText(
+      'Create account and choose a plan',
+    );
+
     await page.getByTestId('register-name').fill('Payer');
     await page.getByTestId('register-email').fill(EMAIL);
     await page.getByTestId('register-password').fill(PASSWORD);

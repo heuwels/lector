@@ -359,6 +359,36 @@ export function trialPriceFor(
   return (cfg.trialPrices ?? []).find((p) => p.plan === standard.plan) ?? null;
 }
 
+/** What a new account gets on this deployment. The register page shows it. */
+export interface SignupOffer {
+  /** A new account must subscribe before it can use the app. */
+  paid: boolean;
+  /** A monthly plan opens with the paid trial for a first-time subscriber. */
+  trial: boolean;
+}
+
+/**
+ * The offer for an account created at `nowMs`. A new account is paid when
+ * billing is on and Free is off, or when the Free cutoff is in the past.
+ */
+export function signupOffer(
+  cfg: {
+    enforced: boolean;
+    freeTierEnabled: boolean;
+    freeTierCutoffMs: number | null;
+    prices: readonly BillingPrice[];
+    trialPrices?: readonly BillingPrice[];
+    trialOfferEnabled?: boolean;
+  },
+  nowMs: number,
+): SignupOffer {
+  if (!cfg.enforced) return { paid: false, trial: false };
+  const freeOpen =
+    cfg.freeTierEnabled && (cfg.freeTierCutoffMs === null || nowMs < cfg.freeTierCutoffMs);
+  if (freeOpen) return { paid: false, trial: false };
+  return { paid: true, trial: cfg.prices.some((price) => trialPriceFor(cfg, price, 0) !== null) };
+}
+
 /**
  * Paddle's own rule for a redeemable code: letters and numbers, at most 32
  * characters (developer.paddle.com → Discounts). Matching it here is what

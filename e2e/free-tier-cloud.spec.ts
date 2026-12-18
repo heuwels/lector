@@ -52,7 +52,12 @@ async function signIn(page: Page) {
 test.describe.serial('Free cloud learning loop', () => {
   test('a verified no-card account reaches setup and the app', async ({ page }) => {
     await configureFreeEnv(page);
+    // Free is open on this server, so the register page shows no price notice.
+    const offer = page.waitForResponse((res) => res.url().endsWith('/api/billing/offer'));
     await page.goto('/register');
+    expect(await (await offer).json()).toEqual({ paid: false, trial: false });
+    await expect(page.getByTestId('register-price-notice')).toHaveCount(0);
+    await expect(page.getByTestId('register-submit')).toHaveText('Create account');
     await page.getByTestId('register-name').fill('Free Reader');
     await page.getByTestId('register-email').fill(EMAIL);
     await page.getByTestId('register-password').fill(PASSWORD);
