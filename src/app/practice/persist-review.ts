@@ -6,6 +6,7 @@ import {
   type ClozeMasteryLevel,
 } from '@/lib/data-layer';
 import { splitTrailingPunctuation } from '@/lib/words';
+import { getTranslator } from '@/i18n/translator';
 
 /**
  * Persist one graded practice answer (#232).
@@ -26,7 +27,7 @@ export async function persistReview(
 ): Promise<boolean> {
   const saved = await updateClozeAfterReview(sentenceId, isCorrect, newMastery, nextReview);
   if (!saved) {
-    toast.error('Could not save your answer — check your connection and try again.');
+    toast.error(getTranslator('practice.persist')('saveFailed'));
     return false;
   }
 
@@ -41,7 +42,7 @@ export async function persistReview(
     secondaryOk = (await incrementDailyStat('points', earnedPoints)) && secondaryOk;
   }
   if (!secondaryOk) {
-    toast.error('Your answer was saved, but updating your stats failed.');
+    toast.error(getTranslator('practice.persist')('statsFailed'));
   }
 
   return true;
