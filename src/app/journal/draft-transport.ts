@@ -1,3 +1,4 @@
+import { getTranslator } from '@/i18n/translator';
 import { createJournalEntry, updateJournalDraft } from '@/lib/data-layer';
 import { isNetworkFailure } from '@/lib/offline/status';
 import type { DraftTransport, SaveFailure, SaveOutcome } from './save-pipeline';
@@ -48,7 +49,14 @@ export const journalDraftTransport: DraftTransport = {
     if (!res.ok) return { ok: false, failure: await failureFor(res) };
     const payload = await readJson(res);
     if (typeof payload.id !== 'string') {
-      return { ok: false, failure: { kind: 'refused', status: res.status, message: 'No id' } };
+      return {
+        ok: false,
+        failure: {
+          kind: 'refused',
+          status: res.status,
+          message: getTranslator('journal.saveFailure')('noId'),
+        },
+      };
     }
     const existing = payload.existing as { body?: unknown; title?: unknown } | undefined;
     return {

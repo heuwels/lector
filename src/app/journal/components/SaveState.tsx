@@ -1,24 +1,25 @@
 import { Button } from '@/components/ui/button';
+import { useTranslations } from '@/i18n';
+import { getTranslator } from '@/i18n/translator';
 import type { PipelineStatus, SaveFailure } from '../save-pipeline';
 
 /** Why a save failed, in words for the learner. */
 export function failureText(failure: SaveFailure, keptOnDevice: boolean): string {
-  const kept = keptOnDevice
-    ? 'The text stays on this device.'
-    : 'This device cannot keep a copy. Do not close the tab.';
+  const t = getTranslator('journal.saveFailure');
+  const kept = keptOnDevice ? 'yes' : 'no';
   switch (failure.kind) {
     case 'offline':
-      return `Not saved. There is no connection. ${kept}`;
+      return t('offline', { kept });
     case 'signed-out':
-      return `Not saved. Your session ended. ${kept}`;
+      return t('signedOut', { kept });
     case 'subscription':
-      return `Not saved. Your subscription is not active. ${kept}`;
+      return t('subscription', { kept });
     case 'plan-limit':
-      return `Not saved. You reached a plan limit. ${kept}`;
+      return t('planLimit', { kept });
     case 'conflict':
-      return 'This page changed in another tab or on another device.';
+      return t('conflict');
     case 'refused':
-      return `Not saved. The server refused the text (${failure.message}). ${kept}`;
+      return t('refused', { reason: failure.message, kept });
   }
 }
 
@@ -39,10 +40,11 @@ export default function SaveState({
   onLoadTheirs: () => void;
   onKeepMine: () => void;
 }) {
+  const t = useTranslations('journal.saveState');
   if (status.state === 'idle' || status.state === 'finished') return null;
-  if (status.state === 'saving') return <span>Saving…</span>;
-  if (status.state === 'saved') return <span className="text-primary">Draft saved</span>;
-  if (status.state === 'dirty') return <span>Unsaved changes</span>;
+  if (status.state === 'saving') return <span>{t('saving')}</span>;
+  if (status.state === 'saved') return <span className="text-primary">{t('saved')}</span>;
+  if (status.state === 'dirty') return <span>{t('dirty')}</span>;
 
   const { failure } = status;
   return (
@@ -55,23 +57,23 @@ export default function SaveState({
       {failure.kind === 'conflict' ? (
         <>
           <Button size="sm" variant="secondary" onClick={onLoadTheirs}>
-            Load the newer version
+            {t('loadTheirs')}
           </Button>
           <Button size="sm" variant="secondary" onClick={onKeepMine}>
-            Keep my text
+            {t('keepMine')}
           </Button>
         </>
       ) : failure.kind === 'signed-out' ? (
         <Button size="sm" variant="secondary" onClick={onSignIn}>
-          Sign in
+          {t('signIn')}
         </Button>
       ) : failure.kind === 'subscription' ? (
         <Button size="sm" variant="secondary" onClick={onBilling}>
-          Open billing
+          {t('openBilling')}
         </Button>
       ) : (
         <Button size="sm" variant="secondary" onClick={onRetry}>
-          Try again
+          {t('retry')}
         </Button>
       )}
     </span>
