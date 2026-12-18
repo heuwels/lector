@@ -93,11 +93,21 @@ describe('TTS_VOICE and the config', () => {
   });
 
   test('a map gives a voice per language, with an optional default', () => {
-    const parsed = parseTtsVoices(' es:ef_dora , FR:ff_siwis, nova ,bad:, :x');
+    const parsed = parseTtsVoices(' es:ef_dora , FR:ff_siwis, nova ,de:');
     expect(parsed.voices.get('es')).toBe('ef_dora');
     expect(parsed.voices.get('fr')).toBe('ff_siwis');
     expect(parsed.voices.size).toBe(2);
     expect(parsed.defaultVoice).toBe('nova');
+  });
+
+  test('a voice name with a colon is a voice, not a map entry', () => {
+    const one = parseTtsVoices('de-DE-Grant:MAI-Voice-2.1-Flash');
+    expect(one.voices.size).toBe(0);
+    expect(one.defaultVoice).toBe('de-DE-Grant:MAI-Voice-2.1-Flash');
+
+    const mapped = parseTtsVoices('de:de-DE-Grant:MAI-Voice-2.1-Flash,en-US-Harper:MAI-Voice-2.1');
+    expect(mapped.voices.get('de')).toBe('de-DE-Grant:MAI-Voice-2.1-Flash');
+    expect(mapped.defaultVoice).toBe('en-US-Harper:MAI-Voice-2.1');
   });
 
   test('no value gives the alloy default', () => {

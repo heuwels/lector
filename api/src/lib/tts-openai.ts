@@ -9,9 +9,12 @@
  *   TTS_MODEL          model name in the request. Default `tts-1`.
  *   TTS_VOICE          one voice for each language, or a map with an optional
  *                      default: `alloy`, or `es:ef_dora,fr:ff_siwis,alloy`.
+ *                      A map key is a Lector language code.
  *   TTS_SEND_LANGUAGE  `1` adds a `language` field to the request. Some
  *                      multilingual servers need it. OpenAI does not accept it.
  */
+
+import { isValidLanguageCode } from './languages';
 
 const DEFAULT_MODEL = 'tts-1';
 const DEFAULT_VOICE = 'alloy';
@@ -47,13 +50,16 @@ export function parseTtsVoices(raw: string | undefined): {
     const item = entry.trim();
     if (!item) continue;
     const colon = item.indexOf(':');
-    if (colon === -1) {
+    const code = colon === -1 ? '' : item.slice(0, colon).trim().toLowerCase();
+    // Some voice names contain a colon, for example
+    // `de-DE-Grant:MAI-Voice-2.1-Flash`. An entry is a map entry only when the
+    // text before the first colon is a Lector language code.
+    if (!isValidLanguageCode(code)) {
       defaultVoice = item;
       continue;
     }
-    const code = item.slice(0, colon).trim().toLowerCase();
     const voice = item.slice(colon + 1).trim();
-    if (code && voice) voices.set(code, voice);
+    if (voice) voices.set(code, voice);
   }
   return { voices, defaultVoice };
 }
