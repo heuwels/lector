@@ -46,6 +46,7 @@ import {
 import type {
   CurrentSentence,
   DictationResult,
+  FuzzyStatus,
   IFeedbackData,
   PracticeFormat,
   PracticeMode,
@@ -54,7 +55,7 @@ import type {
 } from './types';
 import { useClozeRound } from './use-cloze-round';
 import {
-  COLLECTION_LABELS,
+  COLLECTION_LABEL_KEYS,
   PRACTICE_FORMAT_SETTING_KEY,
   ROUND_SIZES,
   VISIBLE_COLLECTIONS,
@@ -77,6 +78,7 @@ import {
   type OnboardingSnapshot,
 } from '@/lib/onboarding';
 import { startPostOnboardingTour } from '@/lib/post-onboarding-tour';
+import { useFormatter, useTranslations } from '@/i18n';
 
 function isInteractiveKeyTarget(event: KeyboardEvent): boolean {
   if (isComposing(event)) return true;
@@ -84,8 +86,30 @@ function isInteractiveKeyTarget(event: KeyboardEvent): boolean {
   return target instanceof HTMLElement && !!target.closest('button, input, textarea, select, a');
 }
 
+// CSS classes, not interface text. They live outside the JSX so that the
+// i18n lint rule does not read them as text.
+const INPUT_COLOR_CLASSES: Record<FuzzyStatus, string> = {
+  empty: 'border-[var(--clay)] bg-[color-mix(in_srgb,var(--clay)_14%,var(--card))]',
+  match: 'border-primary bg-[color-mix(in_srgb,var(--primary)_14%,var(--card))]',
+  partial: 'border-primary bg-[color-mix(in_srgb,var(--primary)_8%,var(--card))]',
+  wrong: 'border-destructive bg-[color-mix(in_srgb,var(--destructive)_12%,var(--card))]',
+};
+
+function mcOptionClass(idx: number, selected: number | null, correctIdx: number): string {
+  if (selected === null) return 'border-border bg-card text-foreground hover:bg-accent';
+  if (idx === correctIdx) {
+    return 'border-primary bg-[color-mix(in_srgb,var(--primary)_14%,var(--card))] text-primary';
+  }
+  if (idx === selected) {
+    return 'border-destructive bg-[color-mix(in_srgb,var(--destructive)_12%,var(--card))] text-destructive';
+  }
+  return 'border-border bg-card text-muted-foreground opacity-60';
+}
+
 export default function PracticePage() {
   const router = useRouter();
+  const t = useTranslations('practice');
+  const format = useFormatter();
 
   const {
     phase: state,
@@ -151,7 +175,10 @@ export default function PracticePage() {
   // without ?onboarding=1 keeps the existing setup and round behaviour.
   const [onboardingMode, setOnboardingMode] = useState(false);
   const [onboardingSnapshot, setOnboardingSnapshot] = useState<OnboardingSnapshot | null>(null);
-  const [onboardingRecovery, setOnboardingRecovery] = useState<string | null>(null);
+  // A message key, not text, so that the text follows the interface language.
+  const [onboardingRecovery, setOnboardingRecovery] = useState<
+    'onboarding.recoveryMissingWords' | 'onboarding.recoveryLoadFailed' | null
+  >(null);
   const [onboardingCompletionStatus, setOnboardingCompletionStatus] = useState<
     'idle' | 'saving' | 'complete' | 'error'
   >('idle');
@@ -164,7 +191,7 @@ export default function PracticePage() {
     dictEntry: ExpandedDictionaryEntry | null;
     isLoading: boolean;
     isContextLoading: boolean;
-    error: string | null;
+    error: boolean;
   } | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -248,7 +275,7 @@ export default function PracticePage() {
         dictEntry: null,
         isLoading: true,
         isContextLoading: false,
-        error: null,
+        error: false,
       });
 
       // Try the on-device SQLite dictionary first
@@ -267,7 +294,7 @@ export default function PracticePage() {
           dictEntry,
           isLoading: false,
           isContextLoading: false,
-          error: null,
+          error: false,
         });
         return;
       }
@@ -281,7 +308,7 @@ export default function PracticePage() {
           dictEntry: null,
           isLoading: false,
           isContextLoading: false,
-          error: null,
+          error: false,
         });
       } catch {
         setWordTooltip({
@@ -291,7 +318,7 @@ export default function PracticePage() {
           dictEntry: null,
           isLoading: false,
           isContextLoading: false,
-          error: 'Please try again.',
+          error: true,
         });
       }
     },
@@ -417,9 +444,7 @@ export default function PracticePage() {
         const sentences = await getOnboardingCloze(savedWords.map((word) => word.id));
 
         if (savedWords.length < 3 || sentences.length < 3) {
-          setOnboardingRecovery(
-            'Your mini-review needs three words saved from the starter lesson. Return to the lesson and save any missing words, then try again.',
-          );
+          setOnboardingRecovery('onboarding.recoveryMissingWords');
           setState('empty');
           return;
         }
@@ -438,9 +463,7 @@ export default function PracticePage() {
         presentRound(guidedQueue, { format: 'cloze', mode: 'mc' });
       } catch (error) {
         console.error('Failed to start onboarding practice:', error);
-        setOnboardingRecovery(
-          'We could not load your saved practice words. Return to the starter lesson and try the mini-review again.',
-        );
+        setOnboardingRecovery('onboarding.recoveryLoadFailed');
         setState('empty');
       }
     };
@@ -837,6 +860,10 @@ export default function PracticePage() {
   const onboardingEncounteredCount = encounteredOnboardingTerms(onboardingSnapshot).length;
   const onboardingSavedCount = savedOnboardingWords(onboardingSnapshot).length;
   const onboardingProgress = onboardingSnapshot?.progress;
+  const collectionLabel = (collection: ClozeCollection) =>
+    collection in COLLECTION_LABEL_KEYS
+      ? t(COLLECTION_LABEL_KEYS[collection as keyof typeof COLLECTION_LABEL_KEYS])
+      : null;
 
   return (
     <div className="flex min-h-screen">
@@ -845,7 +872,9 @@ export default function PracticePage() {
         {state === 'setup' && (
           <div className="py-6">
             <PageHeader
-              title={practiceFormat === 'dictation' ? 'Dictation Practice' : 'Cloze Practice'}
+              title={
+                practiceFormat === 'dictation' ? t('setup.titleDictation') : t('setup.titleCloze')
+              }
             ></PageHeader>
 
             {/* Practice format: Cloze (fill the blank) vs Dictation (hear the
@@ -859,24 +888,26 @@ export default function PracticePage() {
                     cloze "Type" mode button would otherwise also match the
                     "Type what you hear" subtitle). */}
                 <Button
-                  aria-label="Cloze"
+                  aria-label={t('setup.formatCloze')}
                   onClick={() => handleSetPracticeFormat('cloze')}
                   variant={practiceFormat === 'cloze' ? 'default' : 'secondary'}
                   className="flex h-14 flex-col justify-center gap-0"
                 >
-                  <div>Cloze</div>
-                  <div className="mt-0.5 text-[11px] font-normal opacity-75">Fill in the blank</div>
+                  <div>{t('setup.formatCloze')}</div>
+                  <div className="mt-0.5 text-[11px] font-normal opacity-75">
+                    {t('setup.formatClozeHint')}
+                  </div>
                 </Button>
                 {dictationAvailable && (
                   <Button
-                    aria-label="Dictation"
+                    aria-label={t('setup.formatDictation')}
                     onClick={() => handleSetPracticeFormat('dictation')}
                     variant={practiceFormat === 'dictation' ? 'default' : 'secondary'}
                     className="flex h-14 flex-col justify-center gap-0"
                   >
-                    <div>Dictation</div>
+                    <div>{t('setup.formatDictation')}</div>
                     <div className="mt-0.5 text-[11px] font-normal opacity-75">
-                      Type what you hear
+                      {t('setup.formatDictationHint')}
                     </div>
                   </Button>
                 )}
@@ -897,7 +928,7 @@ export default function PracticePage() {
                 return (
                   <div className="mb-8 rounded-2xl border border-[var(--gold-lip)] bg-[var(--gold-soft)] p-5">
                     <h2 className="mb-3 text-base font-semibold text-[var(--gold-strong)]">
-                      Review Due ({totalDue})
+                      {t('setup.reviewDue', { count: totalDue })}
                     </h2>
                     <div className="space-y-2">
                       {VISIBLE_COLLECTIONS.map((coll) => {
@@ -915,10 +946,10 @@ export default function PracticePage() {
                             className="flex w-full items-center justify-between rounded-xl border border-border bg-card px-4 py-3 transition-all hover:border-[var(--gold-strong)] active:scale-[0.98]"
                           >
                             <span className="font-medium text-foreground">
-                              {COLLECTION_LABELS[coll]}
+                              {collectionLabel(coll)}
                             </span>
                             <span className="text-sm font-semibold text-[var(--gold-strong)]">
-                              {due} due
+                              {t('setup.dueCount', { count: due })}
                             </span>
                           </button>
                         );
@@ -930,7 +961,9 @@ export default function PracticePage() {
 
             {/* Learn New section */}
             <div className="rounded-2xl border border-border bg-card p-5">
-              <h2 className="mb-4 text-base font-semibold text-foreground">Learn New</h2>
+              <h2 className="mb-4 text-base font-semibold text-foreground">
+                {t('setup.learnNew')}
+              </h2>
 
               {/* Collection */}
               <div className="mb-4">
@@ -944,10 +977,13 @@ export default function PracticePage() {
                         variant={selectedCollection === coll ? 'default' : 'secondary'}
                         className="flex h-14 flex-col justify-center gap-0"
                       >
-                        <div>{COLLECTION_LABELS[coll]}</div>
+                        <div>{collectionLabel(coll)}</div>
                         {count && count.total > 0 && (
                           <div className="mt-0.5 text-[11px] font-normal opacity-75">
-                            {count.mastered}/{count.total} mastered
+                            {t('setup.masteredCount', {
+                              mastered: count.mastered,
+                              total: count.total,
+                            })}
                           </div>
                         )}
                       </Button>
@@ -960,7 +996,7 @@ export default function PracticePage() {
               <div className="mb-4 flex gap-4">
                 <div className="flex-1">
                   <label className="mb-2 block text-xs font-medium text-muted-foreground">
-                    Sentences
+                    {t('setup.sentences')}
                   </label>
                   <div className="flex gap-1.5">
                     {ROUND_SIZES.map((size) => (
@@ -983,20 +1019,20 @@ export default function PracticePage() {
                 {practiceFormat === 'cloze' && (
                   <div className="">
                     <label className="mb-2 block text-xs font-medium text-muted-foreground">
-                      Mode
+                      {t('setup.mode')}
                     </label>
                     <div className="flex gap-1.5">
                       <Button
                         onClick={() => handleSetPracticeMode('type')}
                         variant={practiceMode === 'type' ? 'default' : 'secondary'}
                       >
-                        Type
+                        {t('setup.modeType')}
                       </Button>
                       <Button
                         onClick={() => handleSetPracticeMode('mc')}
                         variant={practiceMode === 'mc' ? 'default' : 'secondary'}
                       >
-                        MC
+                        {t('setup.modeMultipleChoice')}
                       </Button>
                     </div>
                   </div>
@@ -1009,7 +1045,7 @@ export default function PracticePage() {
                 disabled={!seeded}
                 className="w-full"
               >
-                {seeded ? 'Start' : 'Loading...'}
+                {seeded ? t('setup.start') : t('setup.loading')}
               </Button>
             </div>
           </div>
@@ -1022,9 +1058,9 @@ export default function PracticePage() {
               {onboardingMode && (
                 <div className="mb-4">
                   <p className="text-xs font-bold tracking-wide text-[var(--gold-strong)] uppercase">
-                    Guided first lesson
+                    {t('onboarding.eyebrow')}
                   </p>
-                  <h1 className="text-2xl font-bold text-foreground">Your first learning loop</h1>
+                  <h1 className="text-2xl font-bold text-foreground">{t('onboarding.heading')}</h1>
                 </div>
               )}
               <div className="mb-2 flex items-center justify-between">
@@ -1042,16 +1078,16 @@ export default function PracticePage() {
                   }}
                   className="text-sm text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  &larr; Back
+                  {t('round.back')}
                 </button>
                 {onboardingMode ? (
                   <span className="text-sm font-medium text-[var(--gold-strong)]">
-                    3-word review
+                    {t('onboarding.roundLabel')}
                   </span>
                 ) : (
                   <span className="flex items-center gap-1.5 text-sm font-medium text-[var(--gold-strong)]">
                     <Star className="h-4 w-4" fill="currentColor" />
-                    {points.toLocaleString()}
+                    {format.number(points)}
                   </span>
                 )}
               </div>
@@ -1061,8 +1097,8 @@ export default function PracticePage() {
                 <div className="flex items-center justify-between text-sm text-muted-foreground">
                   <span>
                     {onboardingMode
-                      ? 'Words from your starter lesson'
-                      : COLLECTION_LABELS[selectedCollection]}
+                      ? t('onboarding.collection')
+                      : collectionLabel(selectedCollection)}
                   </span>
                   <span className="font-medium">
                     {roundProgress}/{roundSize}
@@ -1085,7 +1121,7 @@ export default function PracticePage() {
             {state === 'loading' && (
               <div className="flex flex-col items-center justify-center py-12">
                 <DeckShuffle className="mb-4" />
-                <p className="text-muted-foreground">Loading sentences...</p>
+                <p className="text-muted-foreground">{t('round.loading')}</p>
               </div>
             )}
 
@@ -1111,13 +1147,7 @@ export default function PracticePage() {
                   current.sentence.clozeWord,
                   getActivePack(),
                 );
-                const inputColorClass = {
-                  empty: 'border-[var(--clay)] bg-[color-mix(in_srgb,var(--clay)_14%,var(--card))]',
-                  match: 'border-primary bg-[color-mix(in_srgb,var(--primary)_14%,var(--card))]',
-                  partial: 'border-primary bg-[color-mix(in_srgb,var(--primary)_8%,var(--card))]',
-                  wrong:
-                    'border-destructive bg-[color-mix(in_srgb,var(--destructive)_12%,var(--card))]',
-                }[fuzzyStatus];
+                const inputColorClass = INPUT_COLOR_CLASSES[fuzzyStatus];
 
                 // Tokens, not a whitespace split (#289 4.3): unspaced CJK has
                 // no whitespace, and `clozeIndex` indexes this array.
@@ -1139,7 +1169,7 @@ export default function PracticePage() {
                       <Kbd>Alt</Kbd>
                       <Kbd>T</Kbd>
                     </KbdGroup>
-                    Translation
+                    {t('cloze.shortcutTranslation')}
                   </span>
                 );
 
@@ -1150,8 +1180,8 @@ export default function PracticePage() {
                       <div className="mb-4 flex items-center justify-between">
                         <span className="text-sm font-medium text-muted-foreground">
                           {practiceMode === 'mc' || mcFallback
-                            ? 'Choose the correct word'
-                            : 'Fill in the blank'}
+                            ? t('cloze.promptChoose')
+                            : t('cloze.promptFill')}
                         </span>
                         {!onboardingMode && (
                           <BlacklistSentence
@@ -1218,7 +1248,9 @@ export default function PracticePage() {
                                 type="button"
                                 data-testid="cloze-word"
                                 onClick={() => handleWordClick(word)}
-                                aria-label={`Look up ${splitTrailingPunctuation(word)[0]}`}
+                                aria-label={t('cloze.lookUpWord', {
+                                  word: splitTrailingPunctuation(word)[0],
+                                })}
                                 className="inline cursor-pointer rounded px-0.5 font-medium text-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                               >
                                 {word}
@@ -1239,7 +1271,7 @@ export default function PracticePage() {
                           onClick={() => setShowTranslation(true)}
                           className="mt-3 inline-flex items-center gap-2 text-sm text-muted-foreground italic transition-colors hover:text-foreground"
                         >
-                          Show translation
+                          {t('cloze.showTranslation')}
                           <KbdGroup>
                             <Kbd>Alt</Kbd>
                             <Kbd>T</Kbd>
@@ -1252,19 +1284,7 @@ export default function PracticePage() {
                     {(practiceMode === 'mc' || mcFallback) && (
                       <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                         {mcOptions.map((option, idx) => {
-                          let btnClass = 'border-border bg-card text-foreground hover:bg-accent';
-
-                          if (mcSelected !== null) {
-                            if (idx === mcCorrectIdx) {
-                              btnClass =
-                                'border-primary bg-[color-mix(in_srgb,var(--primary)_14%,var(--card))] text-primary';
-                            } else if (idx === mcSelected) {
-                              btnClass =
-                                'border-destructive bg-[color-mix(in_srgb,var(--destructive)_12%,var(--card))] text-destructive';
-                            } else {
-                              btnClass = 'border-border bg-card text-muted-foreground opacity-60';
-                            }
-                          }
+                          const btnClass = mcOptionClass(idx, mcSelected, mcCorrectIdx);
 
                           return (
                             <button
@@ -1302,11 +1322,11 @@ export default function PracticePage() {
                             <span aria-hidden>–</span>
                             <Kbd>4</Kbd>
                           </KbdGroup>
-                          Choose
+                          {t('cloze.shortcutChoose')}
                         </span>
                         <span className="inline-flex items-center gap-1.5">
                           <Kbd>Space</Kbd>
-                          Listen
+                          {t('cloze.shortcutListen')}
                         </span>
                         {translationHint}
                       </div>
@@ -1323,21 +1343,17 @@ export default function PracticePage() {
                             generateMcOptionsForSentence(current.sentence, queue);
                             setMcFallback(true);
                           }}
-                          title="Switch to multiple choice for this question"
+                          title={t('cloze.multipleChoiceTitle')}
                         >
-                          Multiple Choice
+                          {t('cloze.multipleChoice')}
                         </Button>
                         <Button
                           type="button"
                           variant="secondary"
                           onClick={handleHint}
-                          title="Reveal next letter"
+                          title={t('cloze.hintTitle')}
                         >
-                          Hint (
-                          {hintLetters > 0
-                            ? `${hintLetters} letter${hintLetters > 1 ? 's' : ''}`
-                            : '?'}
-                          )
+                          {t('cloze.hint', { count: hintLetters })}
                         </Button>
                         <Button
                           type="button"
@@ -1345,7 +1361,7 @@ export default function PracticePage() {
                           onClick={handleSubmit}
                           disabled={!userAnswer.trim()}
                         >
-                          {fuzzyStatus === 'match' ? 'Submit' : 'Check'}
+                          {fuzzyStatus === 'match' ? t('cloze.submit') : t('cloze.check')}
                         </Button>
                       </div>
                     )}
@@ -1355,7 +1371,7 @@ export default function PracticePage() {
                       <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                         <span className="inline-flex items-center gap-1.5">
                           <Kbd>Enter</Kbd>
-                          {fuzzyStatus === 'match' ? 'Submit' : 'Check'}
+                          {fuzzyStatus === 'match' ? t('cloze.submit') : t('cloze.check')}
                         </span>
                         {translationHint}
                       </div>
@@ -1363,7 +1379,7 @@ export default function PracticePage() {
 
                     {/* Mastery indicator */}
                     <div className="mt-6 flex items-center justify-center gap-2 text-sm text-muted-foreground">
-                      <span>Mastery:</span>
+                      <span>{t('round.mastery')}</span>
                       <div className="flex h-2 w-24 overflow-hidden rounded-full bg-muted">
                         <div
                           className="bg-primary transition-all"
@@ -1404,12 +1420,12 @@ export default function PracticePage() {
                 <div className="mb-4 inline-flex h-16 w-16 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--primary)_14%,var(--card))] text-primary">
                   <CheckCircle className="h-8 w-8" />
                 </div>
-                <h2 className="mb-2 text-xl font-bold text-foreground">Round Complete!</h2>
+                <h2 className="mb-2 text-xl font-bold text-foreground">{t('complete.heading')}</h2>
                 <p className="mb-1 text-muted-foreground">
-                  {roundCorrect}/{roundProgress} correct
+                  {t('complete.score', { correct: roundCorrect, answered: roundProgress })}
                 </p>
                 <p className="mb-6 text-sm text-muted-foreground">
-                  {points.toLocaleString()} total points
+                  {t('complete.totalPoints', { points })}
                 </p>
                 <div className="flex justify-center gap-3">
                   <Button
@@ -1421,10 +1437,10 @@ export default function PracticePage() {
                       setCollectionCounts(counts);
                     }}
                   >
-                    Change Settings
+                    {t('complete.changeSettings')}
                   </Button>
                   <Button type="button" onClick={startRound}>
-                    Play Again
+                    {t('complete.playAgain')}
                   </Button>
                 </div>
               </div>
@@ -1436,31 +1452,30 @@ export default function PracticePage() {
                   <CheckCircle className="h-8 w-8" aria-hidden="true" />
                 </div>
                 <p className="text-xs font-bold tracking-wide text-[var(--gold-strong)] uppercase">
-                  {onboardingProgress?.recommendedLessonTitle || 'Starter lesson'}
+                  {onboardingProgress?.recommendedLessonTitle || t('onboarding.starterLesson')}
                 </p>
                 <h2 className="mt-1 text-2xl font-bold text-foreground">
-                  First learning loop complete
+                  {t('onboarding.completeHeading')}
                 </h2>
                 <p className="mx-auto mt-2 max-w-md text-muted-foreground">
-                  You turned words from a real reading into practice. That is the loop Lector will
-                  keep building on with you.
+                  {t('onboarding.completeBody')}
                 </p>
 
                 <dl className="mx-auto mt-6 grid max-w-md grid-cols-3 gap-3">
                   <div className="rounded-xl bg-muted p-3">
-                    <dt className="text-xs text-muted-foreground">Encountered</dt>
+                    <dt className="text-xs text-muted-foreground">{t('onboarding.encountered')}</dt>
                     <dd className="mt-1 text-xl font-bold text-foreground">
                       {onboardingEncounteredCount}
                     </dd>
                   </div>
                   <div className="rounded-xl bg-muted p-3">
-                    <dt className="text-xs text-muted-foreground">Saved</dt>
+                    <dt className="text-xs text-muted-foreground">{t('onboarding.saved')}</dt>
                     <dd className="mt-1 text-xl font-bold text-foreground">
                       {onboardingSavedCount}
                     </dd>
                   </div>
                   <div className="rounded-xl bg-muted p-3">
-                    <dt className="text-xs text-muted-foreground">Score</dt>
+                    <dt className="text-xs text-muted-foreground">{t('onboarding.score')}</dt>
                     <dd className="mt-1 text-xl font-bold text-foreground">
                       {roundCorrect}/{roundProgress}
                     </dd>
@@ -1469,31 +1484,30 @@ export default function PracticePage() {
 
                 <div className="mx-auto mt-6 max-w-md rounded-xl border border-[var(--gold-lip)] bg-[var(--gold-soft)] p-4 text-left">
                   <p className="text-xs font-bold tracking-wide text-[var(--gold-strong)] uppercase">
-                    {onboardingProgress?.nextLessonId ? 'Up next' : 'Tomorrow'}
+                    {onboardingProgress?.nextLessonId
+                      ? t('onboarding.upNext')
+                      : t('onboarding.tomorrow')}
                   </p>
                   <p className="mt-1 font-semibold text-foreground">
-                    {onboardingProgress?.nextLessonTitle ||
-                      'Come back for another short reading and review.'}
+                    {onboardingProgress?.nextLessonTitle || t('onboarding.comeBack')}
                   </p>
                 </div>
 
                 {onboardingCompletionStatus === 'saving' && (
                   <p className="mt-4 text-sm text-muted-foreground" role="status">
-                    Saving your progress…
+                    {t('onboarding.saving')}
                   </p>
                 )}
                 {onboardingCompletionStatus === 'error' && (
                   <div className="mt-4" role="alert">
-                    <p className="text-sm text-destructive">
-                      Your round is safe, but we could not mark onboarding complete.
-                    </p>
+                    <p className="text-sm text-destructive">{t('onboarding.saveFailed')}</p>
                     <Button
                       type="button"
                       variant="secondary"
                       className="mt-2"
                       onClick={finishOnboarding}
                     >
-                      Try saving again
+                      {t('onboarding.saveRetry')}
                     </Button>
                   </div>
                 )}
@@ -1510,7 +1524,7 @@ export default function PracticePage() {
                     disabled={onboardingCompletionStatus !== 'complete'}
                     data-testid="onboarding-library"
                   >
-                    Open Library
+                    {t('onboarding.openLibrary')}
                   </Button>
                   {onboardingProgress?.nextLessonId && (
                     <Button
@@ -1523,7 +1537,7 @@ export default function PracticePage() {
                       disabled={onboardingCompletionStatus !== 'complete'}
                       data-testid="onboarding-next-lesson"
                     >
-                      Read next lesson
+                      {t('onboarding.readNextLesson')}
                     </Button>
                   )}
                 </div>
@@ -1538,9 +1552,11 @@ export default function PracticePage() {
                 data-testid="onboarding-practice-recovery"
               >
                 <h2 id="onboarding-recovery-title" className="text-xl font-bold text-foreground">
-                  Your practice words aren&apos;t ready yet
+                  {t('onboarding.recoveryHeading')}
                 </h2>
-                <p className="mx-auto mt-2 max-w-md text-muted-foreground">{onboardingRecovery}</p>
+                <p className="mx-auto mt-2 max-w-md text-muted-foreground">
+                  {onboardingRecovery && t(onboardingRecovery)}
+                </p>
                 <Button
                   type="button"
                   className="mt-6"
@@ -1550,8 +1566,8 @@ export default function PracticePage() {
                   }}
                 >
                   {onboardingProgress?.recommendedLessonId
-                    ? 'Back to starter lesson'
-                    : 'Open Library'}
+                    ? t('onboarding.backToLesson')
+                    : t('onboarding.openLibrary')}
                 </Button>
               </div>
             )}
@@ -1577,7 +1593,7 @@ export default function PracticePage() {
           isDictionaryResult={!!wordTooltip?.dictEntry}
           isLoading={wordTooltip?.isLoading ?? false}
           isContextLoading={wordTooltip?.isContextLoading ?? false}
-          error={wordTooltip?.error ?? null}
+          error={wordTooltip?.error ? t('cloze.lookUpFailed') : null}
           onClose={() => setWordTooltip(null)}
           onSpeak={(text) => speak(text)}
           onRequestContextTranslation={requestContextTranslation}

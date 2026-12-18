@@ -1,1 +1,143 @@
-{}
+{
+  "setup": {
+    "titleCloze": "Cloze Practice",
+    "titleDictation": "Dictation Practice",
+    "formatCloze": "Cloze",
+    "formatClozeHint": "Fill in the blank",
+    "formatDictation": "Dictation",
+    "formatDictationHint": "Type what you hear",
+    "reviewDue": "Review Due ({count})",
+    "dueCount": "{count} due",
+    "learnNew": "Learn New",
+    "masteredCount": "{mastered}/{total} mastered",
+    "sentences": "Sentences",
+    "mode": "Mode",
+    "modeType": "Type",
+    "modeMultipleChoice": "MC",
+    "start": "Start",
+    "loading": "Loading..."
+  },
+  "collections": {
+    "top500": "Top 500",
+    "top1000": "500-1000",
+    "top2000": "1000-2000"
+  },
+  "round": {
+    "back": "← Back",
+    "loading": "Loading sentences...",
+    "mastery": "Mastery:"
+  },
+  "cloze": {
+    "promptChoose": "Choose the correct word",
+    "promptFill": "Fill in the blank",
+    "lookUpWord": "Look up {word}",
+    "lookUpFailed": "Please try again.",
+    "showTranslation": "Show translation",
+    "shortcutChoose": "Choose",
+    "shortcutListen": "Listen",
+    "shortcutTranslation": "Translation",
+    "multipleChoice": "Multiple Choice",
+    "multipleChoiceTitle": "Switch to multiple choice for this question",
+    "hint": "Hint ({count, plural, =0 {?} one {# letter} other {# letters}})",
+    "hintTitle": "Reveal next letter",
+    "submit": "Submit",
+    "check": "Check"
+  },
+  "complete": {
+    "heading": "Round Complete!",
+    "score": "{correct}/{answered} correct",
+    "totalPoints": "{points, number} total points",
+    "changeSettings": "Change Settings",
+    "playAgain": "Play Again"
+  },
+  "empty": {
+    "reviewHeading": "Nothing to Review",
+    "reviewBody": "No sentences are due for review right now. Try learning new ones or check back later.",
+    "newHeading": "No New Sentences",
+    "newBody": "You've seen all the sentences in this collection. Try a different collection or review existing ones.",
+    "back": "Back",
+    "learnNew": "Learn New Instead"
+  },
+  "onboarding": {
+    "eyebrow": "Guided first lesson",
+    "heading": "Your first learning loop",
+    "roundLabel": "3-word review",
+    "collection": "Words from your starter lesson",
+    "starterLesson": "Starter lesson",
+    "completeHeading": "First learning loop complete",
+    "completeBody": "You turned words from a real reading into practice. That is the loop Lector will keep building on with you.",
+    "encountered": "Encountered",
+    "saved": "Saved",
+    "score": "Score",
+    "upNext": "Up next",
+    "tomorrow": "Tomorrow",
+    "comeBack": "Come back for another short reading and review.",
+    "saving": "Saving your progress…",
+    "saveFailed": "Your round is safe, but we could not mark onboarding complete.",
+    "saveRetry": "Try saving again",
+    "openLibrary": "Open Library",
+    "readNextLesson": "Read next lesson",
+    "recoveryHeading": "Your practice words aren't ready yet",
+    "recoveryMissingWords": "Your mini-review needs three words saved from the starter lesson. Return to the lesson and save any missing words, then try again.",
+    "recoveryLoadFailed": "We could not load your saved practice words. Return to the starter lesson and try the mini-review again.",
+    "backToLesson": "Back to starter lesson"
+  },
+  "blacklist": {
+    "title": "Skip & hide this sentence",
+    "hidden": "Sentence hidden",
+    "undo": "Undo",
+    "hideFailed": "Failed to hide sentence",
+    "undoFailed": "Failed to undo blacklist"
+  },
+  "dictation": {
+    "prompt": "Type the sentence you hear",
+    "replay": "Replay audio",
+    "speed": "Speed",
+    "speedOption": "{speed}x",
+    "listenAgain": "Listen Again",
+    "listenAgainRemaining": "Listen Again ({count} left)",
+    "noReplaysLeft": "No replays left",
+    "placeholder": "Type what you hear…",
+    "surrender": "Surrender",
+    "surrenderTitle": "Reveal the sentence and move on (counts as a miss)",
+    "check": "Check",
+    "revealed": "Answer revealed",
+    "perfect": "Perfect!",
+    "accuracy": "{percent}% correct ({correct}/{total} words)",
+    "accuracyWithPoints": "{percent}% correct ({correct}/{total} words)<gold> · +{points} points</gold>",
+    "nothingTyped": "(nothing typed)",
+    "youTyped": "You typed",
+    "sentence": "Sentence"
+  },
+  "feedback": {
+    "correct": "Correct!",
+    "incorrect": "Incorrect",
+    "points": "+{points} points",
+    "listenAgain": "Listen Again",
+    "yourAnswer": "Your answer:",
+    "correctAnswer": "Correct answer:",
+    "translation": "Translation",
+    "masteryLevel": "Mastery Level",
+    "addToAnki": "Add to Anki",
+    "addedToAnki": "Already added to Anki",
+    "addingToAnki": "Adding...",
+    "addToAnkiFailed": "Failed to add to Anki",
+    "vocabSaveFailed": "Could not save the word to vocabulary",
+    "explain": "Explain",
+    "explaining": "Explaining...",
+    "explainFailed": "Failed to fetch explanation",
+    "nextSentence": "Next Sentence",
+    "nextSentenceShortcut": "Next sentence"
+  },
+  "mastery": {
+    "new": "New",
+    "learning": "Learning",
+    "familiar": "Familiar",
+    "almostThere": "Almost There",
+    "mastered": "Mastered"
+  },
+  "persist": {
+    "saveFailed": "Could not save your answer — check your connection and try again.",
+    "statsFailed": "Your answer was saved, but updating your stats failed."
+  }
+}
