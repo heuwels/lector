@@ -5,6 +5,8 @@
  * server-side only — everything here is UX.
  */
 import { toast } from 'sonner';
+import { getTranslator } from '@/i18n/translator';
+import type { Messages } from '@/i18n/messages';
 
 export interface PlanLimitPayload {
   error: 'plan_limit';
@@ -51,9 +53,10 @@ export function planLimitAction(
   upgrade: PlanUpgradeTarget,
   metric?: string,
 ): { label: string; href: string } | null {
-  if (upgrade === 'cloud') return { label: 'Upgrade to Cloud', href: '/subscribe' };
+  const t = getTranslator('billing.planLimit.action');
+  if (upgrade === 'cloud') return { label: t('cloud'), href: '/subscribe' };
   if (upgrade === 'byok' && (!metric || BYOK_AI_METRICS.has(metric))) {
-    return { label: 'Add API key', href: '/settings#byok' };
+    return { label: t('byok'), href: '/settings#byok' };
   }
 
   // Safe Cloud → Plus subscription mutation is not implemented yet. Keep the
@@ -71,145 +74,45 @@ const BYOK_AI_METRICS = new Set([
 ]);
 
 function formatBytes(bytes: number): string {
-  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toLocaleString()} MiB`;
-  if (bytes >= 1024) return `${(bytes / 1024).toLocaleString()} KiB`;
-  return `${bytes.toLocaleString()} bytes`;
+  const t = getTranslator('billing.planLimit.size');
+  if (bytes >= 1024 * 1024) return t('mebibytes', { value: bytes / (1024 * 1024) });
+  if (bytes >= 1024) return t('kibibytes', { value: bytes / 1024 });
+  return t('bytes', { value: bytes });
 }
 
 export function planLimitUpgradeLine(metric: string, upgrade: PlanUpgradeTarget): string {
+  const t = getTranslator('billing.planLimit.upgrade');
   if (upgrade === 'cloud') {
-    return BYOK_AI_METRICS.has(metric)
-      ? 'Cloud lifts this limit, or you can add your own AI key in Settings.'
-      : 'Cloud lifts this limit.';
+    return BYOK_AI_METRICS.has(metric) ? t('cloudOrKey') : t('cloud');
   }
-  if (upgrade === 'plus') return 'Plus lifts this limit.';
-  if (upgrade === 'byok' && BYOK_AI_METRICS.has(metric)) {
-    return 'Adding your own API key lifts this limit.';
-  }
+  if (upgrade === 'plus') return t('plus');
+  if (upgrade === 'byok' && BYOK_AI_METRICS.has(metric)) return t('byok');
   return '';
 }
 
-const LIMIT_COPY: Record<string, { title: string; body: (p: PlanLimitPayload) => string }> = {
-  phraseSelectionWords: {
-    title: 'Phrase too long for your plan',
-    body: (p) => `Phrase lookups are limited to ${p.limit} words on your plan.`,
-  },
-  journalWordsPerMonth: {
-    title: 'Monthly journal limit reached',
-    body: (p) =>
-      `You've written ${p.used.toLocaleString()} of ${p.limit.toLocaleString()} journal words this month.`,
-  },
-  llmRequestsPerMonth: {
-    title: 'Monthly AI allowance used',
-    body: (p) =>
-      p.limit === 0
-        ? 'Rich AI explanations use Cloud or your own API key.'
-        : `You've used this month's ${p.limit.toLocaleString()} AI lookups.`,
-  },
-  wordGlossesPerMonth: {
-    title: 'Monthly managed gloss allowance used',
-    body: (p) =>
-      `You've used this month's ${p.limit.toLocaleString()} managed dictionary-miss glosses. On-device dictionary lookups still work.`,
-  },
-  phraseTranslationsPerDay: {
-    title: 'Daily phrase allowance used',
-    body: (p) =>
-      `You've used today's ${p.limit.toLocaleString()} managed phrase translations. It resets at midnight UTC.`,
-  },
-  contextTranslationsPerDay: {
-    title: 'Daily context allowance used',
-    body: (p) =>
-      `You've used today's ${p.limit.toLocaleString()} in-context translations. It resets at midnight UTC.`,
-  },
-  ttsCharsPerMonth: {
-    title: 'Monthly audio allowance used',
-    body: () => 'Text-to-speech falls back to your browser voice for the rest of the month.',
-  },
-  maxCollections: {
-    title: 'Library limit reached',
-    body: (p) => `Your plan holds up to ${p.limit.toLocaleString()} collections.`,
-  },
-  maxLessons: {
-    title: 'Library limit reached',
-    body: (p) => `Your plan holds up to ${p.limit.toLocaleString()} lessons.`,
-  },
-  maxCollectionGroups: {
-    title: 'Library organisation limit reached',
-    body: (p) => `Free includes a fair-use ceiling of ${p.limit.toLocaleString()} groups.`,
-  },
-  maxVocabEntries: {
-    title: 'Saved vocabulary fair-use limit reached',
-    body: (p) => `Free holds up to ${p.limit.toLocaleString()} vocabulary entries.`,
-  },
-  maxKnownWords: {
-    title: 'Word-state fair-use limit reached',
-    body: (p) => `Free holds up to ${p.limit.toLocaleString()} word states.`,
-  },
-  maxClozeSentences: {
-    title: 'Practice-data fair-use limit reached',
-    body: (p) => `Free holds up to ${p.limit.toLocaleString()} practice sentences.`,
-  },
-  maxAcceptedDictionaryEntries: {
-    title: 'Saved gloss fair-use limit reached',
-    body: (p) => `Free holds up to ${p.limit.toLocaleString()} accepted dictionary entries.`,
-  },
-  maxLessonTextBytes: {
-    title: 'This lesson is unusually large',
-    body: (p) => `A Free lesson can contain up to ${formatBytes(p.limit)} of text.`,
-  },
-  maxVocabEntryBytes: {
-    title: 'This vocabulary entry is unusually large',
-    body: (p) => `A Free vocabulary entry can contain up to ${formatBytes(p.limit)} of text.`,
-  },
-  maxKnownWordBytes: {
-    title: 'This word key is unusually large',
-    body: (p) => `A Free word key can contain up to ${formatBytes(p.limit)}.`,
-  },
-  maxClozeEntryBytes: {
-    title: 'This practice sentence is unusually large',
-    body: (p) => `A Free practice row can contain up to ${formatBytes(p.limit)} of text.`,
-  },
-  maxGroupNameBytes: {
-    title: 'This group name is unusually large',
-    body: (p) => `A Free group name can contain up to ${formatBytes(p.limit)}.`,
-  },
-  maxCollectionMetadataBytes: {
-    title: 'This collection metadata is unusually large',
-    body: (p) => `Free collection metadata can contain up to ${formatBytes(p.limit)}.`,
-  },
-  maxJournalEntryBytes: {
-    title: 'This journal entry is unusually large',
-    body: (p) => `A Free journal entry can contain up to ${formatBytes(p.limit)}.`,
-  },
-  maxWriteBatchBytes: {
-    title: 'This bulk save is unusually large',
-    body: (p) => `A Free bulk save can add up to ${formatBytes(p.limit)} at once.`,
-  },
-  maxLessonTextBytesTotal: {
-    title: 'Lesson-text fair-use limit reached',
-    body: (p) => `Free stores up to ${formatBytes(p.limit)} of lesson text.`,
-  },
-  maxVocabTextBytesTotal: {
-    title: 'Vocabulary fair-use limit reached',
-    body: (p) => `Free stores up to ${formatBytes(p.limit)} of vocabulary text.`,
-  },
-  maxKnownWordsTextBytesTotal: {
-    title: 'Word-state fair-use limit reached',
-    body: (p) => `Free stores up to ${formatBytes(p.limit)} of word keys.`,
-  },
-  maxClozeTextBytesTotal: {
-    title: 'Practice-data fair-use limit reached',
-    body: (p) => `Free stores up to ${formatBytes(p.limit)} of practice text.`,
-  },
-  maxAcceptedDictionaryBytesTotal: {
-    title: 'Saved gloss fair-use limit reached',
-    body: (p) => `Free stores up to ${formatBytes(p.limit)} of accepted dictionary data.`,
-  },
-  maxJournalTextBytesTotal: {
-    title: 'Journal fair-use limit reached',
-    body: (p) => `Free stores up to ${formatBytes(p.limit)} of journal text.`,
-  },
-};
+type LimitMetric = keyof Messages['billing']['planLimit']['metrics'];
+
+/**
+ * The title and the body of the prompt for one limit. Each metric that has its
+ * own text is a key below `billing.planLimit.metrics` in the message catalogue.
+ * Each body gets the same values, and uses the values that it names.
+ */
+export function planLimitCopy(payload: PlanLimitPayload): { title: string; body: string } {
+  const t = getTranslator('billing.planLimit');
+  const metric = payload.metric as LimitMetric;
+  if (!t.has(`metrics.${metric}.title`)) {
+    return { title: t('fallback.title'), body: t('fallback.body') };
+  }
+  const body = t as unknown as (key: string, values: Record<string, string | number>) => string;
+  return {
+    title: t(`metrics.${metric}.title`),
+    body: body(`metrics.${metric}.body`, {
+      limit: payload.limit,
+      used: payload.used,
+      size: formatBytes(payload.limit),
+    }),
+  };
+}
 
 // One prompt per few seconds, app-wide: a burst of limited calls (e.g. a
 // failing import loop) must not stack toasts.
@@ -220,15 +123,12 @@ export function showPlanLimitToast(payload: PlanLimitPayload): void {
   if (now - lastToastAt < 5000) return;
   lastToastAt = now;
 
-  const copy = LIMIT_COPY[payload.metric] ?? {
-    title: 'Plan limit reached',
-    body: () => 'This action is over your plan’s allowance.',
-  };
+  const copy = planLimitCopy(payload);
   const upgradeLine = planLimitUpgradeLine(payload.metric, payload.upgrade);
   const action = planLimitAction(payload.upgrade, payload.metric);
 
   toast.warning(copy.title, {
-    description: `${copy.body(payload)} ${upgradeLine}`.trim(),
+    description: `${copy.body} ${upgradeLine}`.trim(),
     action: action
       ? {
           label: action.label,

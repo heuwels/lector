@@ -1,7 +1,0 @@
-[
-  "src/app/(auth)/subscribe/page.tsx",
-  "src/app/settings/components/BYOKSettings.tsx",
-  "src/app/settings/components/CloudPlanSettings.tsx",
-  "src/components/BillingGuard/index.tsx",
-  "src/lib/plan-limits.ts"
-]
