@@ -189,6 +189,10 @@
         "keys": "Use your own AI keys, or a local model"
       }
     },
+    "exportCard": {
+      "title": "Download your data",
+      "body": "You can download a copy of your learner data at any time. You do not need a plan for this."
+    },
     "export": "Export my data",
     "signOut": "Sign out"
   },

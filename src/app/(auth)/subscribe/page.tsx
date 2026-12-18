@@ -258,6 +258,9 @@ export default function SubscribePage() {
 
   const lapsed = status !== null && status.status !== 'none';
   const showFree = status?.freeTierEnabled === true && !status.suspended;
+  // A lapsed or suspended account came here because access changed. The export
+  // is then the first thing it may want, so it gets a card above the plans.
+  const exportProminent = status !== null && (lapsed || status.suspended);
   const trialPlans = status?.checkout.trialPlans ?? [];
   const trialOffered = phase === 'pick' && trialPlans.length > 0;
   const prices = status?.checkout.prices ?? [];
@@ -287,6 +290,25 @@ export default function SubscribePage() {
         <h2 className="text-lg font-semibold text-foreground">{t(`heading.${copy}`)}</h2>
         <p className="mt-1 text-sm text-muted-foreground">{t(`intro.${copy}`)}</p>
       </div>
+
+      {exportProminent && (
+        <div
+          className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
+          data-testid="subscribe-export-card"
+        >
+          <div>
+            <p className="font-semibold text-foreground">{t('exportCard.title')}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{t('exportCard.body')}</p>
+          </div>
+          <a
+            href={apiUrl('/api/data')}
+            className={buttonVariants({ variant: 'outline', className: 'shrink-0' })}
+            data-testid="subscribe-export"
+          >
+            {t('export')}
+          </a>
+        </div>
+      )}
 
       {phase === 'loading' && (
         <div className="flex justify-center py-8">
@@ -542,14 +564,20 @@ export default function SubscribePage() {
         </div>
       )}
 
-      <div className="flex items-center justify-between border-t border-border pt-4 text-sm">
-        <a
-          href={apiUrl('/api/data')}
-          className="text-primary hover:underline"
-          data-testid="subscribe-export"
-        >
-          {t('export')}
-        </a>
+      <div
+        className={`flex items-center border-t border-border pt-4 text-sm ${
+          exportProminent ? 'justify-end' : 'justify-between'
+        }`}
+      >
+        {!exportProminent && (
+          <a
+            href={apiUrl('/api/data')}
+            className="text-primary hover:underline"
+            data-testid="subscribe-export"
+          >
+            {t('export')}
+          </a>
+        )}
         <Button
           type="button"
           variant="ghost"
