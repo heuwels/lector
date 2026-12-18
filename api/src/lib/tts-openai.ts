@@ -141,6 +141,13 @@ export function clampPlaybackRate(rate: number): number {
   return Math.max(MIN_PLAYBACK_RATE, Math.min(MAX_PLAYBACK_RATE, rate));
 }
 
+/** The format that each server and model accepted last, for the automatic mode. */
+const acceptedFormats = new Map<string, OpenAiTtsFormat>();
+
+export function resetAcceptedFormats(): void {
+  acceptedFormats.clear();
+}
+
 export interface OpenAiTtsAudio {
   bytes: Uint8Array;
   contentType: string;
@@ -176,7 +183,16 @@ export async function synthesizeWithOpenAiTts(
   cfg: OpenAiTtsConfig,
   request: { text: string; language: string; voice: string },
 ): Promise<OpenAiTtsAudio> {
-  const formats = cfg.format ? [cfg.format] : AUTO_FORMATS;
+  // Start with the format that this model accepted before. A model that
+  // refuses mp3 then costs one refused request for each process, not for each
+  // sentence.
+  const modelKey = `${cfg.baseUrl}|${cfg.model}`;
+  const known = acceptedFormats.get(modelKey);
+  const formats = cfg.format
+    ? [cfg.format]
+    : known
+      ? [known, ...AUTO_FORMATS.filter((format) => format !== known)]
+      : AUTO_FORMATS;
   let failure = '';
   for (const format of formats) {
     const response = await requestSpeech(cfg, request, format);
@@ -189,6 +205,7 @@ export async function synthesizeWithOpenAiTts(
     }
     const bytes = new Uint8Array(await response.arrayBuffer());
     if (bytes.byteLength === 0) throw new Error('TTS server returned no audio');
+    acceptedFormats.set(modelKey, format);
     return { bytes, contentType: sniffAudioContentType(bytes) ?? FORMAT_CONTENT_TYPES[format] };
   }
   throw new Error(failure);

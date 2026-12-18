@@ -5,6 +5,7 @@ import { resetTtsCache } from '../lib/tts-cache';
 import {
   applySpeechChoice,
   loadSpeechCatalog,
+  resetAcceptedFormats,
   resetSpeechCatalogCache,
   clampPlaybackRate,
   openAiTtsConfigFromEnv,
@@ -78,6 +79,7 @@ beforeEach(() => {
   process.env.TTS_CACHE = '0';
   resetTtsCache();
   resetSpeechCatalogCache();
+  resetAcceptedFormats();
   db.prepare(
     "DELETE FROM usage_counters WHERE userId = 'local' AND metric = 'ttsCharsPerMonth'",
   ).run();
@@ -221,6 +223,10 @@ describe('POST /api/tts with TTS_URL', () => {
     expect(((await response.json()) as { contentType: string }).contentType).toBe('audio/wav');
     expect(calls.map((call) => call.body.response_format)).toEqual(['mp3', 'wav']);
     expect(ttsUsage()).toBe('Hola'.length);
+
+    // The next sentence starts with wav: no second refused request.
+    await speak({ text: 'Adiós', language: 'es' });
+    expect(calls.map((call) => call.body.response_format)).toEqual(['mp3', 'wav', 'wav']);
   });
 
   test('TTS_FORMAT asks for that format only', async () => {
