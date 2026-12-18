@@ -9,6 +9,7 @@ import ChatWidget from '@/components/ChatWidget';
 import OfflineSync from '@/components/OfflineSync';
 import ServiceWorker from '@/components/ServiceWorker';
 import SetupGuard from '@/components/SetupGuard';
+import TimeZoneSync from '@/components/TimeZoneSync';
 import './globals.css';
 import NavHeader from '@/components/NavHeader';
 import I18nProvider from '@/i18n/provider';
@@ -76,6 +77,7 @@ export default function RootLayout({
               <BillingGuard>
                 <SetupGuard>
                   <OfflineSync />
+                  <TimeZoneSync />
                   {children}
                 </SetupGuard>
               </BillingGuard>

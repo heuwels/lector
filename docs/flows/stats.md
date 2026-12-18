@@ -19,7 +19,8 @@ flowchart TD
 | Role | Path | Function |
 | --- | --- | --- |
 | Client | `src/lib/data-layer.ts` | `incrementDailyStat`, `getTodayStats`, `getStreak`, `getFluencyStats` |
-| Dates | `src/lib/dates.ts` and `api/src/lib/dates.ts` | `getTodayDate` |
+| Dates | `src/lib/dates.ts` and `api/src/lib/dates.ts` | `getTodayDate`, `requestTimeZone` |
+| Zone sync | `src/components/TimeZoneSync/index.tsx` | `syncTimeZoneSetting` |
 | Streak | `src/lib/streak.ts` and `api/src/lib/streak.ts` | `computeStreaks` |
 | API | `api/src/routes/stats.ts` | `GET /today`, `PUT /today`, `GET /streak`, `GET /fluency` |
 | Ping | `api/src/lib/study-session.ts` | `recordStudySessionPing` |
@@ -28,6 +29,8 @@ flowchart TD
 If a day has dictionary lookups, cloze practice, or read minutes, the day is active. Do not compute a streak on a page.
 
 The web client does not write `minutesRead`. `api/src/lib/stats-derive.ts` estimates read minutes from lesson progress.
+
+The server finds the day in the `timezone` setting. When the setting is empty, `TimeZoneSync` saves the zone of the device. Until then, `apiFetch` sends the zone in the `X-Lector-Time-Zone` header. The Anki add-on sends dated counts at the Anki rollover hour, so the server does not date them.
 
 `POST /api/study-ping` is for scripts. The UI does not call it. Dictionary and translate routes stamp the session on the server.
 

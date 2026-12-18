@@ -68,7 +68,6 @@
   "timezone": {
     "heading": "Zona horaria",
     "description": "Las estadísticas diarias, las rachas y los días de repaso cambian a medianoche en esta zona horaria.",
-    "auto": "Automática — zona horaria del servidor",
     "useDevice": "Usar la zona horaria de este dispositivo ({timezone})",
     "updated": "Zona horaria cambiada a {timezone}",
     "updateFailed": "No se pudo cambiar la zona horaria"

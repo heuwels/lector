@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { useTranslations } from '@/i18n';
+import { markTimeZoneSaved } from '@/lib/api-base';
 import { getSetting, setSetting } from '@/lib/data-layer';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -31,11 +32,11 @@ export default function Timezone() {
     init();
   }, []);
 
-  // Save the day-rollover time zone ('' = auto, server's zone)
   const saveTimezone = async (tz: string) => {
     setTimezone(tz);
     try {
       await setSetting('timezone', tz);
+      markTimeZoneSaved();
       toast.success(t('updated', { timezone: tz }));
     } catch (e) {
       console.error(e);
@@ -48,11 +49,10 @@ export default function Timezone() {
       <h2 className="mb-1 text-lg font-semibold text-foreground">{t('heading')}</h2>
       <p className="mb-4 text-sm text-muted-foreground">{t('description')}</p>
       <select
-        value={timezone}
+        value={timezone || browserTimeZone}
         onChange={(e) => saveTimezone(e.target.value)}
         className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none"
       >
-        <option value="">{t('auto')}</option>
         {timezones.map((tz) => (
           <option key={tz} value={tz}>
             {tz}

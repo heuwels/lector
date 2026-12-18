@@ -545,6 +545,7 @@
   N("file:anki-transport", "file", "anki-transport.ts", { path: "src/lib/anki-transport.ts", domain: "anki" });
   N("file:setup-page", "file", "Setup page", { path: "src/app/setup/page.tsx", domain: "onboarding" });
   N("file:setup-guard", "file", "SetupGuard", { path: "src/components/SetupGuard/index.tsx", domain: "onboarding" });
+  N("file:time-zone-sync", "file", "TimeZoneSync", { path: "src/components/TimeZoneSync/index.tsx", domain: "stats" });
   N("file:onboarding-client", "file", "onboarding.ts", { path: "src/lib/onboarding.ts", domain: "onboarding" });
   N("file:stats-page", "file", "Stats page", { path: "src/app/stats/page.tsx", domain: "stats" });
   N("file:web-import", "file", "WebImportModal", { path: "src/components/WebImportModal/index.tsx", domain: "library" });
@@ -1362,6 +1363,8 @@
   edge("file:layout", "file:auth-guard", "opens");
   edge("file:layout", "file:billing-guard", "opens");
   edge("file:layout", "file:setup-guard", "opens");
+  edge("file:setup-guard", "file:time-zone-sync", "opens");
+  edge("file:time-zone-sync", "fn:setSetting", "calls");
   edge("flow:sign-in", "file:auth-guard", "starts");
   edge("file:auth-guard", "fn:bounceToLogin", "calls");
   edge("fn:bounceToLogin", "file:api-base", "in");
