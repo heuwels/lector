@@ -9,9 +9,15 @@ import {
   setEntitlementsEngineForTests,
   type PlanLimits,
 } from '../lib/entitlements';
+import * as journalCorrect from '../lib/journal-correct';
 
 // Make the LLM correction deterministic so the /:id/correct flow is testable.
+// The mock replaces the module for the whole test process, so it keeps the
+// other exports. Without them, a test file that runs after this one and
+// imports a prompt builder fails with "Export named ... not found".
+const realJournalCorrect = { ...journalCorrect };
 mock.module('../lib/journal-correct', () => ({
+  ...realJournalCorrect,
   correctJournalText: async () => ({
     correctedBody: 'Reggestelde teks.',
     corrections: [{ original: 'fout', corrected: 'reg', explanation: 'x', type: 'spelling' }],

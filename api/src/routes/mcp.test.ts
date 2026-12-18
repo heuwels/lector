@@ -227,6 +227,44 @@ describe('MCP endpoint: transport and auth', () => {
     expect(res.status).toBe(403);
   });
 
+  test('the origin of the deployment passes behind a proxy that ends TLS', async () => {
+    const token = createToken(USER_A);
+    // The proxy sends the request on as http, and the browser Origin is https.
+    const res = await buildApp().request('http://lector.example/api/mcp', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        Authorization: `Bearer ${token}`,
+        Origin: 'https://lector.example',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+    });
+    expect(res.status).toBe(200);
+  });
+
+  test('an Origin on a different host or port, or one that is not a URL, gets 403', async () => {
+    const token = createToken(USER_A);
+    for (const origin of [
+      'https://lector.example:8443',
+      'https://evil.example',
+      'null',
+      'file://lector.example',
+    ]) {
+      const res = await buildApp().request('http://lector.example/api/mcp', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${token}`,
+          Origin: origin,
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+      });
+      expect(res.status).toBe(403);
+    }
+  });
+
   test('GET and DELETE get 405', async () => {
     const token = createToken(USER_A);
     for (const method of ['GET', 'DELETE']) {
