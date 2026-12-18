@@ -7,10 +7,12 @@ import { getLanguageConfig } from '../lib/languages';
 import { entitlements, planLimitResponse, type UsageReservation } from '../lib/entitlements';
 import { getTtsCache, ttsCacheKey } from '../lib/tts-cache';
 import {
-  clampOpenAiTtsSpeed,
+  clampPlaybackRate,
   openAiTtsConfigFromEnv,
+  sniffAudioContentType,
   openAiTtsVoiceFor,
   synthesizeWithOpenAiTts,
+  type OpenAiTtsAudio,
 } from '../lib/tts-openai';
 
 const GOOGLE_TTS_URL = 'https://texttospeech.googleapis.com/v1/text:synthesize';
@@ -123,22 +125,24 @@ app.post(
       const customTts = openAiTtsConfigFromEnv();
       if (customTts && (audio.includes('google') || customTts.voices.has(lang))) {
         const rateNum = typeof rate === 'number' ? rate : 0.9;
-        const speed = clampOpenAiTtsSpeed(rateNum);
+        // The browser applies the rate, so the audio is the same for each rate.
+        const playbackRate = clampPlaybackRate(rateNum);
         const voice = openAiTtsVoiceFor(customTts, lang);
         const cache = getTtsCache();
-        // The server, the model and the voice go in the key, so a change of
-        // backend does not replay audio from the old one.
+        // The server, the model, the voice and the format go in the key, so a
+        // change of backend does not replay audio from the old one.
         const cacheKey = ttsCacheKey({
           language: lang,
-          voice: `openai:${customTts.baseUrl}:${customTts.model}:${voice}`,
-          rate: speed,
+          voice: `openai:${customTts.baseUrl}:${customTts.model}:${voice}:${customTts.format ?? 'auto'}`,
+          rate: 1,
           text,
         });
         const hit = await cache.get(cacheKey);
         if (hit) {
           return c.json({
             audioContent: Buffer.from(hit).toString('base64'),
-            contentType: 'audio/mp3',
+            contentType: sniffAudioContentType(hit) ?? 'audio/mp3',
+            playbackRate,
             cached: true,
           });
         }
@@ -148,19 +152,20 @@ app.post(
         if (!verdict.allowed) return planLimitResponse(c, verdict);
         reservation = verdict.reservation;
 
-        let bytes: Uint8Array;
+        let spoken: OpenAiTtsAudio;
         try {
-          bytes = await synthesizeWithOpenAiTts(customTts, { text, language: lang, voice, speed });
+          spoken = await synthesizeWithOpenAiTts(customTts, { text, language: lang, voice });
         } catch (err) {
           console.error('OpenAI-compatible TTS error:', err);
           // `fallback: true` lets the client use a browser voice.
           return c.json({ error: 'TTS server error', fallback: true }, 502);
         }
         earned = true;
-        await cache.put(cacheKey, bytes);
+        await cache.put(cacheKey, spoken.bytes);
         return c.json({
-          audioContent: Buffer.from(bytes).toString('base64'),
-          contentType: 'audio/mp3',
+          audioContent: Buffer.from(spoken.bytes).toString('base64'),
+          contentType: spoken.contentType,
+          playbackRate,
         });
       }
 

@@ -70,6 +70,7 @@ services:
       - TTS_API_KEY=${TTS_API_KEY:-}
       - TTS_MODEL=${TTS_MODEL:-}
       - TTS_VOICE=${TTS_VOICE:-}
+      - TTS_FORMAT=${TTS_FORMAT:-}
       - TTS_SEND_LANGUAGE=${TTS_SEND_LANGUAGE:-}
       # Error tracking + tracing (optional). One DSN covers the API and, via
       # /__env.js, the browser. Point it at Sentry.io, self-hosted Sentry, or

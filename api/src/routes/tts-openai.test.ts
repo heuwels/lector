@@ -3,10 +3,12 @@ import { afterAll, afterEach, beforeEach, describe, expect, test } from 'bun:tes
 import { db } from '../db';
 import { resetTtsCache } from '../lib/tts-cache';
 import {
-  clampOpenAiTtsSpeed,
+  clampPlaybackRate,
   openAiTtsConfigFromEnv,
   openAiTtsVoiceFor,
+  parseTtsFormat,
   parseTtsVoices,
+  sniffAudioContentType,
 } from '../lib/tts-openai';
 import app from './tts';
 
@@ -17,13 +19,17 @@ const TTS_ENV = [
   'TTS_API_KEY',
   'TTS_MODEL',
   'TTS_VOICE',
+  'TTS_FORMAT',
   'TTS_SEND_LANGUAGE',
   'TTS_CACHE',
   'GOOGLE_CLOUD_API_KEY',
 ] as const;
 const saved = Object.fromEntries(TTS_ENV.map((key) => [key, process.env[key]]));
 const originalFetch = globalThis.fetch;
-const MP3 = new Uint8Array([0x49, 0x44, 0x33, 0x04, 0x00]); // "ID3" header bytes
+// "ID3" then padding: the first bytes of an MP3 file with a tag.
+const MP3 = new Uint8Array([0x49, 0x44, 0x33, 0x04, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+// "RIFF" + size + "WAVE": the first bytes of a WAV file.
+const WAV = new Uint8Array([...Buffer.from('RIFF'), 0x24, 0, 0, 0, ...Buffer.from('WAVEfmt ')]);
 const MP3_BASE64 = Buffer.from(MP3).toString('base64');
 
 function ttsUsage(): number | null {
@@ -131,10 +137,27 @@ describe('TTS_VOICE and the config', () => {
     expect(openAiTtsVoiceFor(cfg, 'de')).toBe('nova');
   });
 
-  test('the speed stays in the OpenAI range', () => {
-    expect(clampOpenAiTtsSpeed(0.1)).toBe(0.25);
-    expect(clampOpenAiTtsSpeed(0.9)).toBe(0.9);
-    expect(clampOpenAiTtsSpeed(9)).toBe(4);
+  test('the playback rate stays in a range that a browser accepts', () => {
+    expect(clampPlaybackRate(0.1)).toBe(0.25);
+    expect(clampPlaybackRate(0.9)).toBe(0.9);
+    expect(clampPlaybackRate(9)).toBe(4);
+  });
+
+  test('TTS_FORMAT: unset is automatic, and an unknown value is an error', () => {
+    expect(parseTtsFormat(undefined)).toBeNull();
+    expect(parseTtsFormat(' WAV ')).toBe('wav');
+    expect(() => parseTtsFormat('midi')).toThrow('Invalid TTS_FORMAT');
+  });
+
+  test('the first bytes give the MIME type', () => {
+    expect(sniffAudioContentType(MP3)).toBe('audio/mp3');
+    expect(sniffAudioContentType(WAV)).toBe('audio/wav');
+    // A raw MPEG frame with no ID3 tag, as Kokoro returns.
+    const frame = new Uint8Array(16);
+    frame.set([0xff, 0xf3, 0x84]);
+    expect(sniffAudioContentType(frame)).toBe('audio/mp3');
+    expect(sniffAudioContentType(new Uint8Array(16))).toBeNull();
+    expect(sniffAudioContentType(new Uint8Array(2))).toBeNull();
   });
 });
 
@@ -149,7 +172,11 @@ describe('POST /api/tts with TTS_URL', () => {
     const response = await speak({ text: 'Hola, ¿qué tal?', language: 'es', rate: 1.2 });
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ audioContent: MP3_BASE64, contentType: 'audio/mp3' });
+    expect(await response.json()).toEqual({
+      audioContent: MP3_BASE64,
+      contentType: 'audio/mp3',
+      playbackRate: 1.2,
+    });
     expect(calls).toHaveLength(1);
     expect(calls[0].url).toBe('http://tts.test:8880/v1/audio/speech');
     expect(calls[0].headers.get('Authorization')).toBe('Bearer secret-token');
@@ -157,10 +184,49 @@ describe('POST /api/tts with TTS_URL', () => {
       model: 'kokoro',
       input: 'Hola, ¿qué tal?',
       voice: 'ef_dora',
-      speed: 1.2,
       response_format: 'mp3',
     });
     expect(ttsUsage()).toBe('Hola, ¿qué tal?'.length);
+  });
+
+  test('the request has no speed field, because some models reject it', async () => {
+    const calls = stubSpeechServer();
+    const response = await speak({ text: 'Hola', language: 'es', rate: 9 });
+    expect('speed' in calls[0].body).toBe(false);
+    expect(((await response.json()) as { playbackRate: number }).playbackRate).toBe(4);
+  });
+
+  test('a server that refuses mp3 gets one more request for wav', async () => {
+    const calls: Captured[] = [];
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      const body = (await request.json()) as Record<string, unknown>;
+      calls.push({ url: request.url, headers: request.headers, body });
+      return body.response_format === 'mp3'
+        ? new Response('{"error":{"message":"response_format \\"mp3\\" is not supported"}}', {
+            status: 400,
+          })
+        : new Response(WAV);
+    }) as unknown as typeof fetch;
+
+    const response = await speak({ text: 'Hola', language: 'es' });
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { contentType: string }).contentType).toBe('audio/wav');
+    expect(calls.map((call) => call.body.response_format)).toEqual(['mp3', 'wav']);
+    expect(ttsUsage()).toBe('Hola'.length);
+  });
+
+  test('TTS_FORMAT asks for that format only', async () => {
+    process.env.TTS_FORMAT = 'wav';
+    const calls = stubSpeechServer(() => new Response('no', { status: 400 }));
+    expect((await speak({ text: 'Hola', language: 'es' })).status).toBe(502);
+    expect(calls.map((call) => call.body.response_format)).toEqual(['wav']);
+  });
+
+  test('a failure that is not a refused request does not try a second format', async () => {
+    const calls = stubSpeechServer(() => new Response('down', { status: 503 }));
+    expect((await speak({ text: 'Hola', language: 'es' })).status).toBe(502);
+    expect(calls).toHaveLength(1);
   });
 
   test('the defaults are tts-1, alloy, no key and no language field', async () => {
@@ -171,7 +237,6 @@ describe('POST /api/tts with TTS_URL', () => {
       model: 'tts-1',
       input: 'Guten Tag',
       voice: 'alloy',
-      speed: 0.9,
       response_format: 'mp3',
     });
   });
@@ -208,8 +273,14 @@ describe('POST /api/tts with TTS_URL', () => {
     expect(await second.json()).toEqual({
       audioContent: MP3_BASE64,
       contentType: 'audio/mp3',
+      playbackRate: 0.9,
       cached: true,
     });
+    expect(calls).toHaveLength(1);
+
+    // The rate is not in the cache key: the browser applies it.
+    const faster = await speak({ text, language: 'es', rate: 1.5 });
+    expect(((await faster.json()) as { cached: boolean }).cached).toBe(true);
     expect(calls).toHaveLength(1);
 
     // A different model is a different cache entry.

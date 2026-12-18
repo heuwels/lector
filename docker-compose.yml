@@ -56,6 +56,7 @@ services:
       - TTS_API_KEY=${TTS_API_KEY:-}
       - TTS_MODEL=${TTS_MODEL:-}
       - TTS_VOICE=${TTS_VOICE:-}
+      - TTS_FORMAT=${TTS_FORMAT:-}
       - TTS_SEND_LANGUAGE=${TTS_SEND_LANGUAGE:-}
       # On-device dictionaries (#438). The image ships none of them. Leave this
       # unset and Lector downloads a dictionary when you add its language in
