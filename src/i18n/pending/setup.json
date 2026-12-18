@@ -1,0 +1,6 @@
+[
+  "src/app/setup/page.tsx",
+  "src/components/OnboardingCoach/index.tsx",
+  "src/components/OnboardingCoach/utils.ts",
+  "src/components/SetupGuard/index.tsx"
+]

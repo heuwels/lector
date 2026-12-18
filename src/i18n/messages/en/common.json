@@ -1,0 +1,11 @@
+{
+  "appName": "Lector",
+  "unknownError": "Unknown error",
+  "actions": {
+    "cancel": "Cancel",
+    "save": "Save"
+  },
+  "onboardingTip": {
+    "dismiss": "Dismiss onboarding tip"
+  }
+}

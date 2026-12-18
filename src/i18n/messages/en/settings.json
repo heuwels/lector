@@ -1,0 +1,126 @@
+{
+  "title": "Settings",
+  "languages": {
+    "heading": "Languages",
+    "description": "The language picker lists these languages. Remove a language to shorten the list. Your words, texts and cards in it stay on the server.",
+    "inUse": "In use",
+    "remove": "Remove {language}",
+    "addPlaceholder": "Add a language…",
+    "add": "Add",
+    "added": "{language} added",
+    "removed": "{language} removed",
+    "saveFailed": "Could not save your languages"
+  },
+  "prose": {
+    "heading": "Reading text",
+    "description": "How the reader draws a lesson. Set what you like under All languages, then correct one language if its script needs different treatment. These settings stay on this device.",
+    "allLanguages": "All languages",
+    "hasOwnSettings": "has its own settings",
+    "customisedNotice": "{language} has settings of its own. Everything you leave alone still follows All languages.",
+    "inheritsNotice": "{language} follows your All languages settings. Move a slider and save to correct one of them.",
+    "setForLanguage": "· set for {language}",
+    "resetToDefaults": "Reset to defaults",
+    "resetLanguage": "Reset {language}",
+    "unsavedStatus": "The sample above shows your changes. Save to apply them to the reader.",
+    "defaultsStatus": "The defaults are {fontSize}px, weight {fontWeight}, kerning 0 and leading {lineHeight}.",
+    "resetStatus": "A reset makes {language} follow All languages again.",
+    "controls": {
+      "fontSize": {
+        "label": "Font size",
+        "hint": "How big the body text of a lesson is."
+      },
+      "fontWeight": {
+        "label": "Font weight",
+        "hint": "How heavy each word looks."
+      },
+      "letterSpacing": {
+        "label": "Kerning",
+        "hint": "Space between the letters. A negative value tightens them."
+      },
+      "lineHeight": {
+        "label": "Leading",
+        "hint": "Space between the lines, as a multiple of the font size."
+      }
+    }
+  },
+  "practice": {
+    "heading": "Practice",
+    "clozeHeading": "Cloze settings",
+    "translationLabel": "Translation",
+    "translationHint": "Hide the {language} translation by default while practicing. Toggle it anytime with <shortcut></shortcut>.",
+    "shown": "Shown",
+    "hidden": "Hidden"
+  },
+  "theme": {
+    "heading": "Appearance",
+    "label": "Theme",
+    "options": {
+      "light": "light",
+      "dark": "dark",
+      "system": "system"
+    }
+  },
+  "timezone": {
+    "heading": "Time Zone",
+    "description": "Daily stats, streaks and review days roll over at midnight in this time zone.",
+    "auto": "Auto — server time zone",
+    "useDevice": "Use this device's time zone ({timezone})",
+    "updated": "Timezone updated to {timezone}",
+    "updateFailed": "Failed to change timezone"
+  },
+  "knownWordsImport": {
+    "heading": "Import Known Words",
+    "description": "Import words you already know. Supports <strong>LingQ exports</strong> (with status levels and translations) or simple word lists.",
+    "lingqSteps": "LingQ: Vocabulary → Settings gear → Export LingQs → Upload the CSV here",
+    "uploadLabel": "Upload CSV File",
+    "uploadHint": "CSV with words in the first column, or a plain text file",
+    "pasteLabel": "Or Paste Words (one per line)",
+    "pastePlaceholder": "die\nen\nis\nvan\n...",
+    "import": "Import",
+    "noWords": "No words to import.",
+    "noData": "No data found in file.",
+    "imported": "Successfully imported {count} words as known.",
+    "importFailed": "Failed to import known words",
+    "lingqNoTermColumn": "Could not find 'term' column in LingQ export.",
+    "lingqImported": "Imported {total} words from LingQ: {known} known, {learning} learning.",
+    "fileFailed": "Error importing file: {reason}"
+  },
+  "export": {
+    "heading": "Export Data",
+    "vocabCsv": "Export Vocab (CSV)",
+    "vocabJson": "Export Vocab (JSON)",
+    "knownWords": "Export Known Words",
+    "csvDone": "Vocab exported as CSV.",
+    "jsonDone": "Vocab exported as JSON.",
+    "knownWordsDone": "Exported {count, plural, one {# known word} other {# known words}}.",
+    "failed": "Export failed: {reason}"
+  },
+  "data": {
+    "heading": "Learning data",
+    "description": "Download your collections and lessons, reading position, vocabulary, sentence practice and review schedule, journal, and stats. API keys and provider endpoints are never included.",
+    "export": "Export all learning data",
+    "import": "Import learning data",
+    "imported": "Learning data imported",
+    "importedSummary": "{collections} collections, {lessons} lessons, {vocab} vocab, {knownWords} known words, {clozeSentences} cloze sentences.",
+    "invalidFile": "Invalid backup file format",
+    "importError": "Import failed",
+    "importFailed": "Import failed: {reason}"
+  },
+  "deleteAccount": {
+    "heading": "Delete account",
+    "warning": "Permanently delete your account and <strong>all</strong> of your data — books, vocabulary, cloze progress, journal entries, chat history, and settings. This cannot be undone, and is separate from exporting a backup above.",
+    "billingWarning": "If you have a paid subscription, cancel it first: deleting your account here does <strong>not</strong> cancel billing (payments are handled by Paddle, our merchant of record — the manage-subscription link is in your Paddle receipt emails).",
+    "sent": "Check your email and open the link we just sent <strong>in this browser</strong> to permanently delete your account. The link expires in 24 hours.",
+    "start": "Delete account…",
+    "confirmLabel": "Type <phrase></phrase> to confirm",
+    "sending": "Sending…",
+    "confirm": "Delete my account",
+    "startFailed": "Could not start account deletion. Please try again."
+  },
+  "about": {
+    "heading": "About",
+    "build": "Build",
+    "commit": "Commit",
+    "built": "Built"
+  }
+}

@@ -11,6 +11,7 @@ import ServiceWorker from '@/components/ServiceWorker';
 import SetupGuard from '@/components/SetupGuard';
 import './globals.css';
 import NavHeader from '@/components/NavHeader';
+import I18nProvider from '@/i18n/provider';
 
 // Nunito is the UI/chrome font; Literata stays the reading body (issue #147 §2.1).
 // Script subsets beyond Latin are #289 Phase 1.1: Literata ships Cyrillic and
@@ -61,31 +62,33 @@ export default function RootLayout({
       <body
         className={`${nunito.variable} ${literata.variable} flex min-h-screen flex-col bg-background font-sans text-foreground antialiased sm:flex-row`}
       >
-        <NavHeader />
+        <I18nProvider>
+          <NavHeader />
 
-        <div className="flex-1">
-          {/* AuthGuard outside SetupGuard: in cloud mode the session must
+          <div className="flex-1">
+            {/* AuthGuard outside SetupGuard: in cloud mode the session must
               resolve before SetupGuard's settings probe (which would 401
               unauthenticated). Selfhost passes straight through (#218).
               BillingGuard between them (#224): session first, then the
               subscription check, and only then anything that fires gated
               API calls. */}
-          <AuthGuard>
-            <BillingGuard>
-              <SetupGuard>
-                <OfflineSync />
-                {children}
-              </SetupGuard>
-            </BillingGuard>
-          </AuthGuard>
-        </div>
-        <ChatWidget />
-        <ServiceWorker />
-        {/* Spacer for mobile bottom nav — invisible on sm+ */}
-        <div className="h-16 sm:hidden print:hidden" aria-hidden="true" />
-        {/* Move Sonner's focus hotkey off its Alt+T default — Alt+T toggles the
+            <AuthGuard>
+              <BillingGuard>
+                <SetupGuard>
+                  <OfflineSync />
+                  {children}
+                </SetupGuard>
+              </BillingGuard>
+            </AuthGuard>
+          </div>
+          <ChatWidget />
+          <ServiceWorker />
+          {/* Spacer for mobile bottom nav — invisible on sm+ */}
+          <div className="h-16 sm:hidden print:hidden" aria-hidden="true" />
+          {/* Move Sonner's focus hotkey off its Alt+T default — Alt+T toggles the
             translation on the Practice page. */}
-        <Toaster theme="system" duration={5000} hotkey={['altKey', 'KeyN']} />
+          <Toaster theme="system" duration={5000} hotkey={['altKey', 'KeyN']} />
+        </I18nProvider>
       </body>
     </html>
   );

@@ -50,6 +50,9 @@ export default defineConfig({
   use: {
     baseURL: uiOrigin,
     trace: 'on-first-retry',
+    // The app takes the interface language from the browser, and the specs
+    // select elements by their English text.
+    locale: 'en-US',
     // The production image registers a service worker (#682). Its fetches skip
     // page.route, which many specs use to stub /__env.js and the API.
     // offline.spec.ts opts back in.
