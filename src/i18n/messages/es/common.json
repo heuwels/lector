@@ -1,0 +1,11 @@
+{
+  "appName": "Lector",
+  "unknownError": "Error desconocido",
+  "actions": {
+    "cancel": "Cancelar",
+    "save": "Guardar"
+  },
+  "onboardingTip": {
+    "dismiss": "Cerrar el consejo de inicio"
+  }
+}
