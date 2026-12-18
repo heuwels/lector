@@ -1,1 +1,96 @@
-{}
+{
+  "offlineSync": {
+    "offline": "Offline: changes will sync",
+    "rejected": "The server did not accept {count, plural, one {1 word change} other {# word changes}}: {words}.",
+    "dismiss": "Dismiss"
+  },
+  "signOut": {
+    "unsyncedWords": "{words, plural, one {1 word change} other {# word changes}} did not sync. If you sign out, Lector deletes them from this device. Sign out?",
+    "unsyncedPages": "{pages, plural, one {1 journal page} other {# journal pages}} did not sync. If you sign out, Lector deletes them from this device. Sign out?",
+    "unsyncedWordsAndPages": "{words, plural, one {1 word change} other {# word changes}} and {pages, plural, one {1 journal page} other {# journal pages}} did not sync. If you sign out, Lector deletes them from this device. Sign out?"
+  },
+  "cefr": {
+    "beginner": "Beginner",
+    "elementary": "Elementary",
+    "intermediate": "Intermediate",
+    "upperIntermediate": "Upper Intermediate",
+    "advanced": "Advanced",
+    "proficiency": "Proficiency"
+  },
+  "api": {
+    "unavailable": "The API is currently unavailable. Please try again in a moment."
+  },
+  "dataLayer": {
+    "offlinePage": "You are offline, and this page is not saved on this device.",
+    "offlineLesson": "You are offline, and this lesson is not saved on this device.",
+    "collectionCreateFailed": "Could not create collection",
+    "collectionsReorderFailed": "Could not reorder collections",
+    "collectionDeleteFailed": "Could not delete collection",
+    "collectionUpdateFailed": "Could not update collection",
+    "groupCreateFailed": "Could not create group",
+    "groupUpdateFailed": "Could not update group",
+    "groupDeleteFailed": "Could not delete group",
+    "lessonCreateFailed": "Could not create lesson",
+    "lessonUpdateFailed": "Could not update lesson",
+    "lessonDeleteFailed": "Could not delete lesson",
+    "lessonsReorderFailed": "Could not reorder lessons",
+    "epubImportFailed": "Failed to import EPUB",
+    "audioImportFailed": "Failed to import audio",
+    "transcriptionRetryFailed": "Could not retry transcription",
+    "importedLessonCreateFailed": "Could not create imported lesson",
+    "youtubeResolveFailed": "Could not resolve that YouTube video.",
+    "transcriptImportFailed": "Could not import the transcript",
+    "readingsLoadFailed": "Could not load readings",
+    "vocabUpdateFailed": "Could not update vocabulary entry",
+    "vocabDeleteFailed": "Could not delete vocabulary entry",
+    "knownWordsUpdateFailed": "Could not update known words",
+    "practiceSentenceSaveFailed": "Could not save practice sentence",
+    "practiceSentencesSaveFailed": "Could not save practice sentences",
+    "practiceSentenceHideFailed": "Could not hide practice sentence",
+    "practiceSentenceRestoreFailed": "Could not restore practice sentence",
+    "wordCountsLoadFailed": "Could not load the word counts",
+    "correctionFailed": "Correction failed",
+    "journalEntryDeleteFailed": "Could not delete journal entry",
+    "settingSaveFailed": "Could not save setting",
+    "settingDeleteFailed": "Could not delete setting",
+    "tokenCreateFailed": "Failed to create token",
+    "tokenRevokeFailed": "Could not revoke API token",
+    "learningDataImportFailed": "Could not import learning data",
+    "chatSendFailed": "Failed to send message",
+    "chatClearFailed": "Could not clear chat history"
+  },
+  "onboarding": {
+    "loadFailed": "Could not load onboarding progress",
+    "startFailed": "Could not start the guided session",
+    "skipFailed": "Could not skip the guided session",
+    "updateFailed": "Could not update onboarding progress",
+    "completeFailed": "Could not complete onboarding",
+    "activityFailed": "Could not record learning activity"
+  },
+  "translation": {
+    "failed": "Translation failed",
+    "enrichFailed": "Enrich failed"
+  },
+  "anki": {
+    "connectError": "AnkiConnect error: {detail}",
+    "basicNoteFailed": "Failed to add note - check that 'Basic' note type exists with 'Front' and 'Back' fields",
+    "wordNoteFailed": "Failed to add note — check that 'Basic' note type exists with 'Front' and 'Back' fields",
+    "clozeNoteFailed": "Failed to add note - check that 'Cloze' note type exists with 'Text' and 'Extra' fields",
+    "clozeBuildFailed": "Could not build cloze: \"{word}\" not found in sentence",
+    "queueFailed": "Failed to queue cards for Anki"
+  },
+  "admin": {
+    "suspendFailed": "suspend failed ({status})",
+    "restoreFailed": "restore failed ({status})",
+    "compFailed": "comp failed ({status})",
+    "uncompFailed": "uncomp failed ({status})",
+    "impersonateFailed": "impersonate failed ({status})",
+    "exportFailed": "export failed ({status})",
+    "mfaResetFailed": "MFA reset failed ({status})",
+    "passwordResetFailed": "Password reset failed ({status})",
+    "resendVerificationFailed": "Resend verification failed ({status})",
+    "verifyFailed": "Verify failed ({status})",
+    "revokeSessionsFailed": "Revoke sessions failed ({status})",
+    "paddleResyncFailed": "Paddle resync failed ({status})"
+  }
+}

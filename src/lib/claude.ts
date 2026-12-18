@@ -1,5 +1,6 @@
 import { getActiveLanguage } from './data-layer';
 import { apiFetch } from './api-base';
+import { getTranslator } from '@/i18n/translator';
 
 // Types
 export interface WordTranslation {
@@ -38,7 +39,7 @@ export async function translateWord(word: string, sentence: string): Promise<Wor
 
   if (!response.ok) {
     const error = await response.json();
-    throw new Error(error.error || 'Translation failed');
+    throw new Error(error.error || getTranslator('shared.translation')('failed'));
   }
 
   return response.json();
@@ -65,7 +66,7 @@ export async function streamWordGloss(
   });
 
   if (!response.ok || !response.body) {
-    let message = 'Translation failed';
+    let message = getTranslator('shared.translation')('failed');
     try {
       const error = await response.json();
       message = error.error || message;
@@ -86,7 +87,7 @@ export async function streamWordGloss(
   }
   text += decoder.decode();
   const trimmed = text.trim();
-  if (!trimmed) throw new Error('Translation failed');
+  if (!trimmed) throw new Error(getTranslator('shared.translation')('failed'));
   onDelta(trimmed);
   return trimmed;
 }
@@ -115,7 +116,7 @@ export async function enrichWord(word: string, sentence: string): Promise<WordTr
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
-    throw new Error(error.error || 'Enrich failed');
+    throw new Error(error.error || getTranslator('shared.translation')('enrichFailed'));
   }
 
   return response.json();
@@ -139,7 +140,7 @@ export async function translatePhrase(
 
   if (!response.ok) {
     const error = await response.json();
-    throw new Error(error.error || 'Translation failed');
+    throw new Error(error.error || getTranslator('shared.translation')('failed'));
   }
 
   return response.json();
