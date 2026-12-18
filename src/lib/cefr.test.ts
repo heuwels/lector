@@ -39,3 +39,20 @@ describe('deriveCefrProgress', () => {
     expect(p.wordsToNextLevel).toBeNull();
   });
 });
+
+describe('level labels', () => {
+  it('reads each label from the message catalogue', () => {
+    const labels = [0, 500, 1500, 3000, 5000, 8000].map(
+      (known) => deriveCefrProgress(known).estimatedLevel.label,
+    );
+    expect(labels).toEqual([
+      'Beginner',
+      'Elementary',
+      'Intermediate',
+      'Upper Intermediate',
+      'Advanced',
+      'Proficiency',
+    ]);
+    expect(deriveCefrProgress(0).nextLevel).toEqual({ code: 'A2', label: 'Elementary' });
+  });
+});
