@@ -21,7 +21,7 @@ import { resolveProseStyle } from '@/lib/prose-style';
 import { MarkdownReaderProps } from './types';
 import { Button } from '@/components/ui/button';
 import ReaderArticle, { type ActiveReaderWord } from './ReaderArticle';
-import { ANNOTATION_MODES, ANNOTATION_MODE_LABELS, type AnnotationMode } from './annotation';
+import { ANNOTATION_MODES, type AnnotationMode } from './annotation';
 import { SETTINGS_KEYS } from '@/app/settings/constants';
 import TranscriptReader from './TranscriptReader';
 import MarkRemainingKnown from '@/components/MarkRemainingKnown';
@@ -33,6 +33,7 @@ import {
 } from './remaining-words';
 import YouTubePlayer, { type SeekTarget } from '@/components/YouTubePlayer';
 import type { TranscriptSegment, YouTubeSourceMeta } from '@/types';
+import { useTranslations } from '@/i18n';
 
 export default function MarkdownReader({
   lesson,
@@ -47,6 +48,7 @@ export default function MarkdownReader({
   headerAction,
   onMarkRemainingKnown,
 }: MarkdownReaderProps) {
+  const t = useTranslations('reader.markdown');
   const router = useRouter();
   const activeLang = useActiveLanguage();
   // Tokenize by the LESSON's language, not the active UI language: content
@@ -159,11 +161,11 @@ export default function MarkdownReader({
       onEditingChange?.(false);
     } catch (err) {
       console.error('Failed to save lesson text:', err);
-      setSaveError(err instanceof Error ? err.message : 'Failed to save');
+      setSaveError(err instanceof Error ? err.message : t('saveFailed'));
     } finally {
       setIsSaving(false);
     }
-  }, [draftContent, onSaveText, onEditingChange]);
+  }, [draftContent, onSaveText, onEditingChange, t]);
 
   // Restore the annotation preference after mount, never during render: the
   // server has no localStorage, so reading it in the initial state would give
@@ -375,7 +377,7 @@ export default function MarkdownReader({
           className="flex items-center gap-2 rounded-lg px-3 py-2 text-muted-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent print:hidden"
         >
           <ArrowLeft className="h-5 w-5" />
-          <span className="hidden sm:inline">Back</span>
+          <span className="hidden sm:inline">{t('back')}</span>
         </button>
 
         <h1 className="mx-2 flex-1 truncate text-center text-sm font-medium text-foreground sm:text-lg print:mx-0 print:text-left print:text-2xl print:font-bold">
@@ -391,10 +393,10 @@ export default function MarkdownReader({
               disabled={isSaving}
               data-testid="edit-text-cancel"
             >
-              Cancel
+              {t('cancel')}
             </Button>
             <Button size="sm" onClick={saveEdit} disabled={isSaving} data-testid="edit-text-save">
-              {isSaving ? 'Saving…' : 'Save changes'}
+              {isSaving ? t('saving') : t('save')}
             </Button>
           </div>
         ) : (
@@ -404,15 +406,15 @@ export default function MarkdownReader({
               <button
                 onClick={cycleAnnotationMode}
                 data-testid="annotation-mode-button"
-                title={`Pronunciation: ${ANNOTATION_MODE_LABELS[annotationMode]}`}
-                aria-label={`Pronunciation: ${ANNOTATION_MODE_LABELS[annotationMode]}`}
+                title={t('pronunciation', { mode: t(`annotationMode.${annotationMode}`) })}
+                aria-label={t('pronunciation', { mode: t(`annotationMode.${annotationMode}`) })}
                 className={`flex items-center gap-1.5 rounded-lg p-2 transition-colors hover:bg-accent ${
                   annotationMode === 'off' ? 'text-muted-foreground/50' : 'text-muted-foreground'
                 }`}
               >
                 <Languages className="h-5 w-5" />
                 <span className="hidden text-xs sm:inline">
-                  {ANNOTATION_MODE_LABELS[annotationMode]}
+                  {t(`annotationMode.${annotationMode}`)}
                 </span>
               </button>
             )}
@@ -428,8 +430,8 @@ export default function MarkdownReader({
               <button
                 onClick={startEdit}
                 data-testid="edit-text-button"
-                title="Edit text"
-                aria-label="Edit text"
+                title={t('editText')}
+                aria-label={t('editText')}
                 className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent"
               >
                 <SquarePen className="h-5 w-5" />
@@ -462,10 +464,7 @@ export default function MarkdownReader({
                 {saveError}
               </p>
             )}
-            <p className="mt-2 text-xs text-muted-foreground">
-              Markdown is supported. Vocab state is keyed by word, so edits don&apos;t reset your
-              progress.
-            </p>
+            <p className="mt-2 text-xs text-muted-foreground">{t('editHint')}</p>
           </div>
         ) : transcript ? (
           <>
@@ -477,10 +476,12 @@ export default function MarkdownReader({
                 rel="noreferrer"
                 className="mt-2 block text-xs text-muted-foreground hover:text-foreground hover:underline"
               >
-                {transcript.meta.captionKind === 'asr'
-                  ? 'Auto-generated captions'
-                  : 'Creator captions'}
-                {transcript.meta.channel ? ` · ${transcript.meta.channel}` : ''} · Open on YouTube
+                {transcript.meta.channel
+                  ? t('captionSourceWithChannel', {
+                      kind: transcript.meta.captionKind,
+                      channel: transcript.meta.channel,
+                    })
+                  : t('captionSource', { kind: transcript.meta.captionKind })}
               </a>
             </div>
             <TranscriptReader

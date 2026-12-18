@@ -8,7 +8,6 @@ import OnboardingCoach from '@/components/OnboardingCoach';
 import TranslationDrawer, { TranslationDrawerSlot } from '@/components/TranslationDrawer';
 import { Button } from '@/components/ui/button';
 import ListenAlong from '@/components/ListenAlong';
-import { newWordLabel } from '@/components/MarkRemainingKnown';
 import {
   type Lesson,
   type LessonSummary,
@@ -49,6 +48,7 @@ import { Headphones, LoaderCircle } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { WordPanelState } from '../types';
 import { useActiveLanguage } from '@/utils/hooks';
+import { useTranslations } from '@/i18n';
 import { patchWordState } from '@/components/MarkdownReader/optimistic-word-state';
 import type { WordSource } from '@/components/MarkdownReader/types';
 import {
@@ -66,6 +66,9 @@ const MARK_REMAINING_UNDO_MS = 8000;
 
 export default function ReadPage({ params }: { params: Promise<{ bookId: string }> }) {
   const { bookId: lessonId } = use(params);
+  const t = useTranslations('reader.page');
+  const tTranscription = useTranslations('reader.transcription');
+  const tMark = useTranslations('reader.markRemaining');
   const router = useRouter();
   const activeLang = useActiveLanguage();
   const ankiTransport = useAnkiTransport();
@@ -80,7 +83,10 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       : activeLang;
   const [siblings, setSiblings] = useState<LessonSummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // A catalogue key, or the text of an error that the data layer gives.
+  const [error, setError] = useState<{ key: 'notFound' | 'loadFailed' } | { text: string } | null>(
+    null,
+  );
   // Listen-along (#185): the audio lesson's transcript segments + mode toggle.
   const [segments, setSegments] = useState<AudioTranscriptSegment[]>([]);
   const [listenMode, setListenMode] = useState(false);
@@ -154,7 +160,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         ]);
 
         if (!loadedLesson) {
-          setError('Lesson not found');
+          setError({ key: 'notFound' });
           return;
         }
 
@@ -169,7 +175,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         }
       } catch (err) {
         console.error('Error loading lesson:', err);
-        setError(err instanceof Error ? err.message : 'Failed to load lesson');
+        setError(err instanceof Error ? { text: err.message } : { key: 'loadFailed' });
       } finally {
         setIsLoading(false);
       }
@@ -209,7 +215,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       const updated = await getLesson(lessonId);
       if (updated) setLesson(updated);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not retry transcription');
+      toast.error(err instanceof Error ? err.message : tTranscription('retryFailed'));
     }
   }
 
@@ -273,7 +279,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         repaintWords(words, 'known', (word) => previous.get(word));
         // apiFetch already shows the plan-limit upsell for a 429.
         if ((err as { status?: unknown }).status !== 429) {
-          toast.error('Lector cannot save the known words. Check your connection and try again.');
+          toast.error(tMark('saveFailed'));
         }
         return;
       }
@@ -317,18 +323,18 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
           settled = false;
           commit();
           if ((err as { status?: unknown }).status !== 429) {
-            toast.error('Lector cannot undo the change. Check your connection and try again.');
+            toast.error(tMark('undoFailed'));
           }
         }
       };
 
-      const toastId = toast.success(`Lector marked ${newWordLabel(written.length)} as known.`, {
+      const toastId = toast.success(tMark('marked', { count: written.length }), {
         duration: MARK_REMAINING_UNDO_MS,
-        action: { label: 'Undo', onClick: () => void undo() },
+        action: { label: tMark('undo'), onClick: () => void undo() },
         onDismiss: commit,
       });
     },
-    [activeLang.code, repaintWords, setReaderMap],
+    [activeLang.code, repaintWords, setReaderMap, tMark],
   );
 
   // Explicitly record a real reader open (not the background GET /lessons)
@@ -511,7 +517,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
             setWordPanel((prev) => ({
               ...prev,
               isLoading: false,
-              error: 'Failed to translate phrase. Check AI provider in settings.',
+              error: t('phraseTranslationFailed'),
             }));
           }
         }
@@ -572,7 +578,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
               ...prev,
               isLoading: false,
               isStreamingGloss: false,
-              error: 'Failed to translate word. Check AI provider in settings.',
+              error: t('wordTranslationFailed'),
             }));
           }
         } else {
@@ -582,7 +588,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         }
       }
     },
-    [activeLang, trackOnboardingLookup],
+    [activeLang, trackOnboardingLookup, t],
   );
 
   const closeWordPanel = useCallback(() => {
@@ -641,10 +647,10 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       setWordPanel((prev) => ({
         ...prev,
         isContextLoading: false,
-        error: 'Failed to get contextual translation.',
+        error: t('contextTranslationFailed'),
       }));
     }
-  }, [wordPanel.word, wordPanel.sentence]);
+  }, [wordPanel.word, wordPanel.sentence, t]);
 
   // Enrich — upgrade the fast streamed gloss to the full dictionary entry
   // (senses / IPA / etymology / related forms). Off the critical path: the user
@@ -748,7 +754,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     // A failed save must not paint the word as saved (#232).
     if (!(await saveVocab(entry, { queueOffline: true }))) {
       rollbackReaderState();
-      toast.error('Could not save the word — check your connection and try again.');
+      toast.error(t('wordSaveFailed'));
       return;
     }
     await incrementDailyStat('newWordsSaved');
@@ -760,6 +766,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       existingEntry: entry,
     }));
   }, [
+    t,
     wordPanel,
     lessonId,
     activeLang,
@@ -776,7 +783,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       existing = await resolveExistingEntry();
     } catch {
       rollbackReaderState();
-      toast.error('Could not mark the word as known — check your connection.');
+      toast.error(t('markKnownFailed'));
       return;
     }
     let trackedEntry: VocabEntry;
@@ -797,7 +804,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       };
       if (!(await saveVocab(entry, { queueOffline: true }))) {
         rollbackReaderState();
-        toast.error('Could not mark the word as known — check your connection.');
+        toast.error(t('markKnownFailed'));
         return;
       }
       trackedEntry = entry;
@@ -809,7 +816,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         }))
       ) {
         rollbackReaderState();
-        toast.error('Could not mark the word as known — check your connection.');
+        toast.error(t('markKnownFailed'));
         return;
       }
       trackedEntry = { ...existing, state: 'known' };
@@ -820,6 +827,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     void trackOnboardingVocab(trackedEntry, 'known');
     closeWordPanel();
   }, [
+    t,
     wordPanel,
     lessonId,
     activeLang,
@@ -837,7 +845,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       existing = await resolveExistingEntry();
     } catch {
       rollbackReaderState();
-      toast.error('Could not ignore the word — check your connection.');
+      toast.error(t('ignoreFailed'));
       return;
     }
     let trackedEntry: VocabEntry;
@@ -858,7 +866,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       };
       if (!(await saveVocab(entry, { queueOffline: true }))) {
         rollbackReaderState();
-        toast.error('Could not ignore the word — check your connection.');
+        toast.error(t('ignoreFailed'));
         return;
       }
       trackedEntry = entry;
@@ -870,7 +878,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         }))
       ) {
         rollbackReaderState();
-        toast.error('Could not ignore the word — check your connection.');
+        toast.error(t('ignoreFailed'));
         return;
       }
       trackedEntry = { ...existing, state: 'ignored' };
@@ -879,6 +887,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     void trackOnboardingVocab(trackedEntry, 'ignored');
     closeWordPanel();
   }, [
+    t,
     wordPanel,
     lessonId,
     activeLang,
@@ -899,7 +908,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         existing = await resolveExistingEntry();
       } catch {
         rollbackReaderState();
-        toast.error('Could not set the word level — check your connection.');
+        toast.error(t('setLevelFailed'));
         return;
       }
       let trackedEntry: VocabEntry;
@@ -920,7 +929,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         };
         if (!(await saveVocab(entry, { queueOffline: true }))) {
           rollbackReaderState();
-          toast.error('Could not set the word level — check your connection.');
+          toast.error(t('setLevelFailed'));
           return;
         }
         await incrementDailyStat('newWordsSaved');
@@ -934,7 +943,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
           }))
         ) {
           rollbackReaderState();
-          toast.error('Could not set the word level — check your connection.');
+          toast.error(t('setLevelFailed'));
           return;
         }
         setWordPanel((prev) => ({
@@ -954,7 +963,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         const savedAfter = savedOnboardingWords(nextOnboarding).length;
         if (savedAfter > savedBefore) {
           toast.success(
-            `“${wordPanel.word}” added — ${Math.min(savedAfter, 3)} of 3 review words ready`,
+            t('onboardingWordAdded', { word: wordPanel.word, ready: Math.min(savedAfter, 3) }),
             { id: `onboarding-saved-${trackedEntry.id}`, duration: 3500 },
           );
           closeWordPanel();
@@ -962,6 +971,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       }
     },
     [
+      t,
       wordPanel,
       lessonId,
       activeLang,
@@ -980,9 +990,9 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       await updateOnboardingProgress({ currentStep: 'practice' });
       router.push('/practice?onboarding=1');
     } catch {
-      toast.error('Could not start the mini-review. Please try again.');
+      toast.error(t('miniReviewFailed'));
     }
-  }, [router]);
+  }, [router, t]);
 
   const handleClose = useCallback(() => {
     if (lesson?.collectionId) {
@@ -1200,9 +1210,9 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         }));
       }
     } catch {
-      setWordPanel((prev) => ({ ...prev, isLoading: false, error: 'Re-translate failed' }));
+      setWordPanel((prev) => ({ ...prev, isLoading: false, error: t('retranslateFailed') }));
     }
-  }, [wordPanel.word, wordPanel.sentence]);
+  }, [wordPanel.word, wordPanel.sentence, t]);
 
   const handleSaveText = useCallback(
     async (newContent: string) => {
@@ -1243,7 +1253,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         if (!wordPanel.word) return;
         e.preventDefault();
         void navigator.clipboard?.writeText(wordPanel.word).then(
-          () => toast.success('Copied', { duration: 1200 }),
+          () => toast.success(t('copied'), { duration: 1200 }),
           () => {},
         );
         return;
@@ -1276,6 +1286,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [
+    t,
     wordPanel.isOpen,
     wordPanel.word,
     wordPanel.existingEntry,
@@ -1292,7 +1303,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       <div className="flex min-h-screen items-center justify-center bg-card">
         <div className="flex flex-col items-center gap-4">
           <PageTurn />
-          <p className="text-muted-foreground">Loading lesson...</p>
+          <p className="text-muted-foreground">{t('loading')}</p>
         </div>
       </div>
     );
@@ -1301,9 +1312,11 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
   if (error || !lesson) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-card p-8">
-        <div className="mb-4 text-xl text-destructive">{error || 'Lesson not found'}</div>
+        <div className="mb-4 text-xl text-destructive">
+          {error ? ('key' in error ? t(error.key) : error.text) : t('notFound')}
+        </div>
         <Button variant="secondary" onClick={() => router.push('/')}>
-          Go to Library
+          {t('goToLibrary')}
         </Button>
       </div>
     );
@@ -1318,13 +1331,12 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         data-testid="transcription-pending"
       >
         <LoaderCircle className="h-8 w-8 animate-spin text-muted-foreground" />
-        <div className="text-xl text-foreground">Transcribing audio…</div>
+        <div className="text-xl text-foreground">{tTranscription('pendingHeading')}</div>
         <p className="max-w-sm text-center text-sm text-muted-foreground">
-          &ldquo;{lesson.title}&rdquo; is being transcribed in the background. This usually takes a
-          few minutes; the lesson opens automatically when it&rsquo;s ready.
+          {tTranscription('pendingBody', { title: lesson.title })}
         </p>
         <Button variant="secondary" onClick={() => router.push('/')}>
-          Back to Library
+          {t('backToLibrary')}
         </Button>
       </div>
     );
@@ -1335,7 +1347,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         className="flex min-h-screen flex-col items-center justify-center gap-4 bg-card p-8"
         data-testid="transcription-error"
       >
-        <div className="text-xl text-destructive">Transcription failed</div>
+        <div className="text-xl text-destructive">{tTranscription('failedHeading')}</div>
         {lesson.transcriptionError && (
           <p className="max-w-md text-center text-sm text-muted-foreground">
             {lesson.transcriptionError}
@@ -1343,10 +1355,10 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         )}
         <div className="flex gap-2">
           <Button onClick={handleRetryTranscription} data-testid="retry-transcription">
-            Retry
+            {tTranscription('retry')}
           </Button>
           <Button variant="secondary" onClick={() => router.push('/')}>
-            Back to Library
+            {t('backToLibrary')}
           </Button>
         </div>
       </div>
@@ -1424,8 +1436,8 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
               segments.length > 0 ? (
                 <button
                   onClick={() => setListenMode(true)}
-                  title="Listen along"
-                  aria-label="Listen along"
+                  title={t('listenAlong')}
+                  aria-label={t('listenAlong')}
                   data-testid="listen-along-toggle"
                   className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent"
                 >
