@@ -1025,14 +1025,10 @@ describe('export/restore — takeout privacy', () => {
 });
 
 describe('export/restore — gloss language settings (#583)', () => {
-  const PREVIEW_ENV = 'LECTOR_PREVIEW_GLOSS_LANGUAGES';
-  const savedPreview = process.env[PREVIEW_ENV];
   const clean = () => {
     db.prepare(
       "DELETE FROM settings WHERE userId = 'local' AND key IN ('glossLanguage', 'glossLanguageOverrides', 'timezone')",
     ).run();
-    if (savedPreview === undefined) delete process.env[PREVIEW_ENV];
-    else process.env[PREVIEW_ENV] = savedPreview;
   };
   beforeEach(clean);
   afterEach(clean);
@@ -1045,7 +1041,6 @@ describe('export/restore — gloss language settings (#583)', () => {
     )?.value;
 
   test('the default and the overrides round-trip through export and restore', async () => {
-    process.env[PREVIEW_ENV] = 'es';
     db.prepare(
       "INSERT OR REPLACE INTO settings (userId, key, value) VALUES ('local', 'glossLanguage', ?)",
     ).run(JSON.stringify('es'));
@@ -1061,7 +1056,6 @@ describe('export/restore — gloss language settings (#583)', () => {
     ]);
 
     clean();
-    process.env[PREVIEW_ENV] = 'es';
     const res = await importData({ settings: gloss });
     expect(res.status).toBe(200);
     expect(((await res.json()) as { imported: { settings: number } }).imported.settings).toBe(2);
@@ -1069,23 +1063,7 @@ describe('export/restore — gloss language settings (#583)', () => {
     expect(JSON.parse(stored('glossLanguageOverrides')!)).toEqual({ grc: 'en', de: 'es' });
   });
 
-  test('a restore without the env skips the gloss rows it does not offer and keeps the rest', async () => {
-    const res = await importData({
-      settings: [
-        { key: 'glossLanguage', value: JSON.stringify('es') },
-        { key: 'glossLanguageOverrides', value: JSON.stringify({ de: 'es' }) },
-        { key: 'timezone', value: JSON.stringify('Europe/Berlin') },
-      ],
-    });
-    expect(res.status).toBe(200);
-    expect(((await res.json()) as { imported: { settings: number } }).imported.settings).toBe(1);
-    expect(stored('glossLanguage')).toBeUndefined();
-    expect(stored('glossLanguageOverrides')).toBeUndefined();
-    expect(stored('timezone')).toBe(JSON.stringify('Europe/Berlin'));
-  });
-
   test('a restore skips an override equal to its study language and a classical gloss', async () => {
-    process.env[PREVIEW_ENV] = 'es,grc';
     const res = await importData({
       settings: [
         { key: 'glossLanguageOverrides', value: JSON.stringify({ es: 'es' }) },

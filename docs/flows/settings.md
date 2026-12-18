@@ -88,16 +88,15 @@ Both keys live in the `settings` table, one row per user, with JSON values:
 | `glossLanguage` | One code, for example `"es"`. |
 | `glossLanguageOverrides` | A map from study language to gloss language, for example `{"grc":"en","de":"es"}`. |
 
-The data export carries both keys. A restore skips a gloss row that this server does not offer. A malformed gloss row rejects the restore.
+The data export carries both keys. A restore skips a gloss row with a language that cannot gloss. A malformed gloss row rejects the restore.
 
-### Gate
+### Rules
 
-The server accepts only `en` until `LECTOR_PREVIEW_GLOSS_LANGUAGES` lists more codes, for example `es,fr`. The gate stays off by default until a pair is ready for every user (#588).
+The server accepts `en` and each pack with `canGloss: true`. The preview variable `LECTOR_PREVIEW_GLOSS_LANGUAGES` does not exist since #584.
 
-- Every write path checks the gate: `PUT /api/settings`, `PUT /api/settings/:key`, and the restore.
+- Every write path checks the rules: `PUT /api/settings`, `PUT /api/settings/:key`, and the restore.
 - A pack with `canGloss: false` is never a gloss language. Ancient Greek, Latin, Biblical Hebrew and Esperanto are such packs.
 - An override that equals its study language fails on write.
-- `docker-entrypoint.sh` writes the list into `/__env.js` as `PREVIEW_GLOSS_LANGUAGES`. The Settings block reads it from there.
 
 | Role | Path | Function |
 | --- | --- | --- |
@@ -106,11 +105,11 @@ The server accepts only `en` until `LECTOR_PREVIEW_GLOSS_LANGUAGES` lists more c
 | Client | `src/lib/gloss-language.ts` | `glossFallbackNotice`, `withGlossOverride` |
 | API | `api/src/routes/settings.ts` | `GET /gloss-languages` |
 | Resolver | `api/src/lib/gloss-language.ts` | `resolveGlossLanguage`, `glossSettingPolicyError` |
-| Capability | `languages/gloss.ts` | `canGlossIn`, `parsePreviewGlossLanguages` |
+| Capability | `languages/gloss.ts` | `canGlossIn`, `glossLanguagesBesideEnglish` |
 
 ### Branches
 
-- When the server offers a language beside English, the block renders inside `LanguagesSettings`. Without the environment variable, nothing changes.
+- The block renders inside `LanguagesSettings` on every deployment.
 - The block has one control for the account default. Each study language then has a "Meanings in" select.
 - A study language that falls back shows a short notice under its select.
 - A save clears the session cache of `lookupWordRemote`, because those meanings are in the old gloss language.

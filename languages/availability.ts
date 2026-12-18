@@ -17,7 +17,7 @@ import { isValidLanguageCode, LANGUAGES, type LanguageCode } from './registry';
 /** The env var that makes hidden packs selectable on one deployment. */
 export const PREVIEW_LANGUAGES_ENV = 'LECTOR_PREVIEW_LANGUAGES';
 
-/** The `window.__ENV__` key that carries it, named like PREVIEW_GLOSS_LANGUAGES. */
+/** The `window.__ENV__` key that carries it. */
 export const PREVIEW_LANGUAGES_BROWSER_KEY = 'PREVIEW_LANGUAGES';
 
 /**

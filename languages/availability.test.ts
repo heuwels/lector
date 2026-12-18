@@ -6,7 +6,7 @@ import {
   previewLanguages,
   selectableLanguages,
 } from './availability';
-import { canGlossIn, isGlossLanguageCode, parsePreviewGlossLanguages } from './gloss';
+import { canGlossIn, glossLanguagesBesideEnglish, isGlossLanguageCode } from './gloss';
 import { getAllLanguages, LANGUAGES } from './registry';
 
 // The availability gate (#585). A hidden pack stays in the registry, so every
@@ -72,16 +72,12 @@ describe('the hidden English pack and the gloss language', () => {
     expect(canGlossIn('en')).toBe(true);
   });
 
-  it('the gloss preview list never repeats English', () => {
-    expect(parsePreviewGlossLanguages('en,es,EN')).toEqual(['es']);
+  it('the list of gloss languages beside English never repeats English', () => {
+    expect(glossLanguagesBesideEnglish()).not.toContain('en');
+    expect(glossLanguagesBesideEnglish()).toContain('es');
   });
 
-  it('the gloss preview does not make the English pack selectable', () => {
-    process.env.LECTOR_PREVIEW_GLOSS_LANGUAGES = 'en,es';
-    try {
-      expect(isLanguageSelectable('en')).toBe(false);
-    } finally {
-      delete process.env.LECTOR_PREVIEW_GLOSS_LANGUAGES;
-    }
+  it('a gloss language does not make the English pack selectable', () => {
+    expect(isLanguageSelectable('en')).toBe(false);
   });
 });

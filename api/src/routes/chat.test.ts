@@ -88,9 +88,6 @@ function setActiveLanguage(code: string) {
   );
 }
 
-const PREVIEW_ENV = 'LECTOR_PREVIEW_GLOSS_LANGUAGES';
-const savedPreview = process.env[PREVIEW_ENV];
-
 function reset() {
   restoreEngine?.();
   restoreEngine = null;
@@ -98,8 +95,6 @@ function reset() {
   db.prepare(
     "DELETE FROM settings WHERE key IN ('targetLanguage', 'glossLanguage', 'glossLanguageOverrides')",
   ).run();
-  if (savedPreview === undefined) delete process.env[PREVIEW_ENV];
-  else process.env[PREVIEW_ENV] = savedPreview;
   captured.messages = undefined;
 }
 
@@ -269,7 +264,6 @@ describe('chat route — per-language scoping', () => {
   });
 
   test('POST threads account glossLanguage into the system prompt', async () => {
-    process.env[PREVIEW_ENV] = 'es';
     db.prepare('INSERT OR REPLACE INTO settings (userId, key, value) VALUES (?, ?, ?)').run(
       'local',
       'glossLanguage',
@@ -290,7 +284,6 @@ describe('chat route — per-language scoping', () => {
   });
 
   test('POST uses the override of each study language', async () => {
-    process.env[PREVIEW_ENV] = 'es';
     db.prepare('INSERT OR REPLACE INTO settings (userId, key, value) VALUES (?, ?, ?)').run(
       'local',
       'glossLanguageOverrides',

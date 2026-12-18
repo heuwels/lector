@@ -9,15 +9,12 @@ import {
   glossLanguageArticle,
   glossSettingPolicyError,
   offeredGlossLanguages,
-  PREVIEW_GLOSS_LANGUAGES_ENV,
-  previewGlossLanguages,
   readGlossLanguageOverrides,
   resolveGlossLanguage,
 } from './gloss-language';
 import { isGlossPolicyRejection, validateSettingWrite } from './settings-keys';
 
 const USERS = ['local', 'alice', 'bob'];
-const savedEnv = process.env[PREVIEW_GLOSS_LANGUAGES_ENV];
 
 function clear() {
   db.prepare(
@@ -33,36 +30,20 @@ function store(userId: string, key: string, value: unknown) {
   );
 }
 
-function setPreview(value: string | undefined) {
-  if (value === undefined) delete process.env[PREVIEW_GLOSS_LANGUAGES_ENV];
-  else process.env[PREVIEW_GLOSS_LANGUAGES_ENV] = value;
-}
-
 beforeEach(() => {
   clear();
-  setPreview(undefined);
 });
 afterEach(() => {
   clear();
-  setPreview(savedEnv);
 });
 
-describe('the preview env gate', () => {
-  test('offers English only when the env is unset or empty', () => {
-    expect(previewGlossLanguages(undefined)).toEqual([]);
-    expect(previewGlossLanguages('')).toEqual([]);
-    expect(offeredGlossLanguages(undefined)).toEqual(['en']);
-  });
-
-  test('parses a list, trims, lowercases, drops repeats, en, unknown codes and classical packs', () => {
-    expect(previewGlossLanguages(' es, FR ,es,en,xx,grc,la,hbo,eo,de')).toEqual(['es', 'fr', 'de']);
-    expect(offeredGlossLanguages('es')).toEqual(['en', 'es']);
-  });
-
-  test('reads the env at call time', () => {
-    expect(offeredGlossLanguages()).toEqual(['en']);
-    setPreview('es');
-    expect(offeredGlossLanguages()).toEqual(['en', 'es']);
+describe('the offered gloss languages', () => {
+  test('English first and once, then every pack that can gloss', () => {
+    const offered = offeredGlossLanguages();
+    expect(offered[0]).toBe('en');
+    expect(offered.filter((code) => code === 'en')).toHaveLength(1);
+    expect(offered).toEqual(expect.arrayContaining(['es', 'fr', 'de', 'af']));
+    for (const code of ['grc', 'la', 'hbo', 'eo']) expect(offered).not.toContain(code);
   });
 });
 
@@ -93,7 +74,6 @@ describe('resolveGlossLanguage', () => {
   });
 
   test('order: the override for the study language, then the account default, then English', () => {
-    setPreview('es,fr');
     store('alice', 'glossLanguage', 'fr');
     store('alice', 'glossLanguageOverrides', { de: 'es' });
 
@@ -111,7 +91,6 @@ describe('resolveGlossLanguage', () => {
   });
 
   test('an override of en beats a non-English default', () => {
-    setPreview('es');
     store('alice', 'glossLanguage', 'es');
     store('alice', 'glossLanguageOverrides', { grc: 'en' });
     expect(resolveGlossLanguage('alice', 'grc')).toMatchObject({ code: 'en', source: 'override' });
@@ -119,33 +98,12 @@ describe('resolveGlossLanguage', () => {
   });
 
   test('two study languages in one account get different gloss languages', () => {
-    setPreview('es');
     store('alice', 'glossLanguageOverrides', { de: 'es', grc: 'en' });
     expect(resolveGlossLanguage('alice', 'de').name).toBe('Spanish');
     expect(resolveGlossLanguage('alice', 'grc').name).toBe('English');
   });
 
-  test('a stored value the env no longer offers resolves to English with a reason', () => {
-    setPreview('es');
-    store('alice', 'glossLanguage', 'es');
-    store('alice', 'glossLanguageOverrides', { it: 'es' });
-    setPreview(undefined);
-    expect(resolveGlossLanguage('alice', 'de')).toMatchObject({
-      code: 'en',
-      requested: 'es',
-      source: 'default',
-      fallbackReason: 'not-offered',
-    });
-    expect(resolveGlossLanguage('alice', 'it')).toMatchObject({
-      code: 'en',
-      requested: 'es',
-      source: 'override',
-      fallbackReason: 'not-offered',
-    });
-  });
-
   test('an account default equal to the study language resolves to English for that language', () => {
-    setPreview('es,af');
     store('alice', 'glossLanguage', 'af');
     expect(resolveGlossLanguage('alice', 'af')).toMatchObject({
       code: 'en',
@@ -156,7 +114,6 @@ describe('resolveGlossLanguage', () => {
   });
 
   test('a stored classical pack or junk resolves to English, and junk never reaches the name', () => {
-    setPreview('es,grc');
     store('alice', 'glossLanguage', 'grc');
     expect(resolveGlossLanguage('alice', 'de')).toMatchObject({
       code: 'en',
@@ -170,7 +127,6 @@ describe('resolveGlossLanguage', () => {
   });
 
   test('reads a raw string a legacy writer stored without JSON quotes', () => {
-    setPreview('es');
     db.prepare('INSERT OR REPLACE INTO settings (userId, key, value) VALUES (?, ?, ?)').run(
       'alice',
       'glossLanguage',
@@ -186,15 +142,13 @@ describe('resolveGlossLanguage', () => {
 });
 
 describe('write validation', () => {
-  test('glossLanguage: only en without the env', () => {
+  test('glossLanguage: shape', () => {
     expect(validateSettingWrite('glossLanguage', 'en')).toBeNull();
-    expect(validateSettingWrite('glossLanguage', 'es')).toContain('does not offer');
     expect(validateSettingWrite('glossLanguage', 'xx')).toContain('supported language');
     expect(validateSettingWrite('glossLanguage', 42)).toContain('supported language');
   });
 
-  test('glossLanguage: an offered language passes, a classical pack never does', () => {
-    setPreview('es,grc');
+  test('glossLanguage: a pack that can gloss passes, a classical pack never does', () => {
     expect(validateSettingWrite('glossLanguage', 'es')).toBeNull();
     expect(validateSettingWrite('glossLanguage', 'grc')).toContain('cannot write meanings');
     expect(validateSettingWrite('glossLanguage', 'eo')).toContain('cannot write meanings');
@@ -210,11 +164,7 @@ describe('write validation', () => {
     expect(validateSettingWrite('glossLanguageOverrides', { de: 7 })).toContain('gloss');
   });
 
-  test('glossLanguageOverrides: env gate, capability, and never the study language', () => {
-    expect(validateSettingWrite('glossLanguageOverrides', { de: 'es' })).toContain(
-      'does not offer',
-    );
-    setPreview('es,la');
+  test('glossLanguageOverrides: capability, and never the study language', () => {
     expect(validateSettingWrite('glossLanguageOverrides', { de: 'es', grc: 'en' })).toBeNull();
     expect(validateSettingWrite('glossLanguageOverrides', { de: 'la' })).toContain(
       'cannot write meanings',
@@ -223,11 +173,10 @@ describe('write validation', () => {
   });
 
   test('a restore skips policy failures but not shape failures', () => {
-    expect(isGlossPolicyRejection('glossLanguage', 'es')).toBe(true);
+    expect(isGlossPolicyRejection('glossLanguage', 'la')).toBe(true);
     expect(isGlossPolicyRejection('glossLanguage', 'xx')).toBe(false);
     expect(isGlossPolicyRejection('glossLanguageOverrides', { xx: 'en' })).toBe(false);
     expect(isGlossPolicyRejection('glossLanguageOverrides', { de: 'en' })).toBe(false);
-    setPreview('es');
     expect(isGlossPolicyRejection('glossLanguageOverrides', { es: 'es' })).toBe(true);
     expect(isGlossPolicyRejection('glossLanguage', 'es')).toBe(false);
     expect(isGlossPolicyRejection('timezone', 'nowhere')).toBe(false);
@@ -268,14 +217,10 @@ describe('the English study pack and the gloss language (#585)', () => {
   beforeEach(clear);
   afterEach(() => {
     clear();
-    if (savedEnv === undefined) delete process.env[PREVIEW_GLOSS_LANGUAGES_ENV];
-    else process.env[PREVIEW_GLOSS_LANGUAGES_ENV] = savedEnv;
   });
 
   test('English stays the built-in gloss language, listed once', () => {
-    delete process.env[PREVIEW_GLOSS_LANGUAGES_ENV];
-    expect(offeredGlossLanguages()).toEqual(['en']);
-    expect(offeredGlossLanguages('en,es')).toEqual(['en', 'es']);
+    expect(offeredGlossLanguages().filter((code) => code === 'en')).toEqual(['en']);
     expect(getGlossLanguageInfo('en')).toEqual({
       code: 'en',
       name: 'English',
@@ -286,7 +231,6 @@ describe('the English study pack and the gloss language (#585)', () => {
   });
 
   test('a learner with no gloss setting still gets English meanings', () => {
-    delete process.env[PREVIEW_GLOSS_LANGUAGES_ENV];
     expect(resolveGlossLanguage('local', 'af')).toMatchObject({
       code: 'en',
       source: 'builtin',
