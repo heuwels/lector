@@ -1,0 +1,37 @@
+{
+  "links": {
+    "library": "Library",
+    "practice": "Practice",
+    "journal": "Journal",
+    "vocab": "Vocab",
+    "stats": "Statistics",
+    "settings": "Settings",
+    "admin": "Admin"
+  },
+  "tour": {
+    "practiceTitle": "Practice later",
+    "practiceBody": "Go to the Practice tab to review words later.",
+    "vocabTitle": "Your vocabulary",
+    "vocabBody": "Review the vocabulary you've interacted with in the Vocabulary tab."
+  },
+  "sidebar": {
+    "expand": "Expand sidebar",
+    "collapse": "Collapse sidebar"
+  },
+  "account": {
+    "signOut": "Sign out"
+  },
+  "theme": {
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "languagePicker": {
+    "triggerLabel": "Language: {language}",
+    "menuLabel": "Select language",
+    "add": "Add a language",
+    "knownWords": "Words known: {count}",
+    "knownWordsThousands": "{thousands}K",
+    "changeFailed": "Could not change language"
+  }
+}

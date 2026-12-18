@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useTranslations } from '@/i18n';
 import { authClient } from '@/lib/auth-client';
 import { useLectorMode } from '@/lib/use-env';
 
@@ -30,6 +31,9 @@ function DeleteAccountCard() {
   const [phrase, setPhrase] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
+  const t = useTranslations('settings.deleteAccount');
+  const tCommon = useTranslations('common.actions');
+  const strong = (chunks: ReactNode) => <strong>{chunks}</strong>;
 
   const confirmed = phrase.trim() === CONFIRM_PHRASE;
 
@@ -41,33 +45,27 @@ function DeleteAccountCard() {
     });
     setSubmitting(false);
     if (error) {
-      toast.error(error.message ?? 'Could not start account deletion. Please try again.');
+      toast.error(error.message ?? t('startFailed'));
       return;
     }
     setSent(true);
   }
 
   return (
-    <section className="rounded-lg border border-destructive/40 bg-card p-6" data-testid="delete-account">
-      <h2 className="mb-2 text-lg font-semibold text-destructive">Delete account</h2>
-      <p className="mb-3 text-sm text-muted-foreground">
-        Permanently delete your account and <strong>all</strong> of your data — books, vocabulary,
-        cloze progress, journal entries, chat history, and settings. This cannot be undone, and is
-        separate from exporting a backup above.
-      </p>
-      <p className="mb-4 text-sm text-muted-foreground">
-        If you have a paid subscription, cancel it first: deleting your account here does{' '}
-        <strong>not</strong> cancel billing (payments are handled by Paddle, our merchant of record
-        — the manage-subscription link is in your Paddle receipt emails).
-      </p>
+    <section
+      className="rounded-lg border border-destructive/40 bg-card p-6"
+      data-testid="delete-account"
+    >
+      <h2 className="mb-2 text-lg font-semibold text-destructive">{t('heading')}</h2>
+      <p className="mb-3 text-sm text-muted-foreground">{t.rich('warning', { strong })}</p>
+      <p className="mb-4 text-sm text-muted-foreground">{t.rich('billingWarning', { strong })}</p>
 
       {sent ? (
         <div
           className="rounded-lg border border-border bg-[var(--primary-soft)] p-3 text-sm text-foreground"
           data-testid="delete-account-sent"
         >
-          Check your email and open the link we just sent <strong>in this browser</strong> to
-          permanently delete your account. The link expires in 24 hours.
+          {t.rich('sent', { strong })}
         </div>
       ) : !open ? (
         <Button
@@ -75,13 +73,15 @@ function DeleteAccountCard() {
           onClick={() => setOpen(true)}
           data-testid="delete-account-start"
         >
-          Delete account…
+          {t('start')}
         </Button>
       ) : (
         <div className="space-y-3">
           <div className="space-y-2">
             <Label htmlFor="delete-confirm">
-              Type <span className="font-mono font-semibold">{CONFIRM_PHRASE}</span> to confirm
+              {t.rich('confirmLabel', {
+                phrase: () => <span className="font-mono font-semibold">{CONFIRM_PHRASE}</span>,
+              })}
             </Label>
             <Input
               id="delete-confirm"
@@ -98,7 +98,7 @@ function DeleteAccountCard() {
               onClick={handleDelete}
               data-testid="delete-account-confirm"
             >
-              {submitting ? 'Sending…' : 'Delete my account'}
+              {submitting ? t('sending') : t('confirm')}
             </Button>
             <Button
               variant="secondary"
@@ -107,7 +107,7 @@ function DeleteAccountCard() {
                 setPhrase('');
               }}
             >
-              Cancel
+              {tCommon('cancel')}
             </Button>
           </div>
         </div>

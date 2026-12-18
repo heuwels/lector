@@ -1,0 +1,48 @@
+export const LOCALES = ['en'] as const;
+
+export type Locale = (typeof LOCALES)[number];
+
+export const DEFAULT_LOCALE: Locale = 'en';
+
+/** localStorage key of the interface language that the user selected. */
+export const LOCALE_STORAGE_KEY = 'lector-interface-language';
+
+export function isLocale(value: unknown): value is Locale {
+  return typeof value === 'string' && (LOCALES as readonly string[]).includes(value);
+}
+
+function matchLocale(tag: string): Locale | null {
+  const lower = tag.toLowerCase();
+  if (isLocale(lower)) return lower;
+  const base = lower.split('-')[0];
+  return isLocale(base) ? base : null;
+}
+
+/** Order: the stored selection, then the browser languages, then the default locale. */
+export function resolveLocale(
+  stored: string | null | undefined,
+  browserLanguages: readonly string[] = [],
+): Locale {
+  if (isLocale(stored)) return stored;
+  for (const tag of browserLanguages) {
+    const match = matchLocale(tag);
+    if (match) return match;
+  }
+  return DEFAULT_LOCALE;
+}
+
+/**
+ * The tag for number and date formats: the first browser language that is a
+ * regional form of `locale`, for example `en-GB` for `en`.
+ */
+export function regionalLocale(locale: Locale, browserLanguages: readonly string[] = []): string {
+  for (const tag of browserLanguages) {
+    if (matchLocale(tag) !== locale) continue;
+    try {
+      return Intl.getCanonicalLocales(tag)[0] ?? locale;
+    } catch {
+      return locale;
+    }
+  }
+  return locale;
+}

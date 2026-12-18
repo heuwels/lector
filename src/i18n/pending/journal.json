@@ -1,0 +1,12 @@
+[
+  "src/app/journal/components/CorrectionView.tsx",
+  "src/app/journal/components/CritiquePanel.tsx",
+  "src/app/journal/components/EntrySidebar.tsx",
+  "src/app/journal/components/NotebookPage.tsx",
+  "src/app/journal/components/RevisionPanel.tsx",
+  "src/app/journal/components/SaveState.tsx",
+  "src/app/journal/components/StatusBadge.tsx",
+  "src/app/journal/constants.ts",
+  "src/app/journal/draft-transport.ts",
+  "src/app/journal/page.tsx"
+]
