@@ -75,9 +75,13 @@ describe('Spanish catalogue (#592)', () => {
     expect(spanish.filter(([key]) => !english.has(key)).map(([key]) => key)).toEqual([]);
   });
 
-  it('translates each message of the namespaces that it holds', () => {
+  // A section is the first two segments of a key, for example `settings.timezone`. An extraction
+  // PR adds English sections only (docs/i18n.md), and English fills them in the interface.
+  it('translates each message of the sections that it holds', () => {
+    const section = (key: string) => key.split('.').slice(0, 2).join('.');
+    const held = new Set(spanish.map(([key]) => section(key)));
     const missing = [...english.keys()].filter(
-      (key) => key.split('.')[0]! in es && !spanish.some(([name]) => name === key),
+      (key) => held.has(section(key)) && !spanish.some(([name]) => name === key),
     );
     expect(missing).toEqual([]);
   });
