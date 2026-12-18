@@ -1,5 +1,9 @@
 import { describe, test, expect, afterEach, mock } from 'bun:test';
-import { OpenAICompatibleProvider } from './openai-compatible';
+import {
+  MIN_UNPINNED_OUTPUT_TOKENS,
+  OpenAICompatibleProvider,
+  resetQuickReasoningSteps,
+} from './openai-compatible';
 import { LLMTruncatedError } from './errors';
 import { completeJson } from './complete-json';
 
@@ -8,6 +12,7 @@ describe('OpenAICompatibleProvider', () => {
 
   afterEach(() => {
     globalThis.fetch = originalFetch;
+    resetQuickReasoningSteps();
   });
 
   describe('constructor', () => {
@@ -156,7 +161,7 @@ describe('OpenAICompatibleProvider', () => {
         const body = JSON.parse(init?.body as string);
         expect(body.model).toBe('my-model');
         expect(body.messages).toEqual([{ role: 'user', content: 'Hi' }]);
-        expect(body.max_tokens).toBe(50);
+        expect(body.max_tokens).toBe(4096);
         return new Response(JSON.stringify({ choices: [{ message: { content: 'hello back' } }] }), {
           status: 200,
         });
@@ -168,7 +173,7 @@ describe('OpenAICompatibleProvider', () => {
       });
       const result = await provider.complete({
         messages: [{ role: 'user', content: 'Hi' }],
-        maxTokens: 50,
+        maxTokens: 4096,
       });
       expect(result).toBe('hello back');
     });
@@ -179,7 +184,7 @@ describe('OpenAICompatibleProvider', () => {
         expect(body.response_format).toBeUndefined();
         expect(body.provider).toBeUndefined();
         expect(body.reasoning).toBeUndefined();
-        expect(body.max_completion_tokens).toBe(10);
+        expect(body.max_completion_tokens).toBe(4096);
         expect(body.max_tokens).toBeUndefined();
         return new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }), {
           status: 200,
@@ -190,7 +195,7 @@ describe('OpenAICompatibleProvider', () => {
         model: 'openai/gpt-5',
         profile: 'openrouter',
       });
-      await provider.complete({ messages: [{ role: 'user', content: 'Hi' }], maxTokens: 10 });
+      await provider.complete({ messages: [{ role: 'user', content: 'Hi' }], maxTokens: 4096 });
     });
 
     // Generic JSON remains prompt-driven: LM Studio rejects json_object and
@@ -200,7 +205,7 @@ describe('OpenAICompatibleProvider', () => {
         const body = JSON.parse(init?.body as string);
         expect(body.response_format).toBeUndefined();
         expect(body.provider).toBeUndefined();
-        expect(body.max_tokens).toBe(10);
+        expect(body.max_tokens).toBe(4096);
         return new Response(
           JSON.stringify({ choices: [{ message: { content: '{"ok":true}' } }] }),
           { status: 200 },
@@ -210,7 +215,7 @@ describe('OpenAICompatibleProvider', () => {
       const provider = new OpenAICompatibleProvider({ model: 'm' });
       const result = await provider.complete({
         messages: [{ role: 'user', content: 'Hi' }],
-        maxTokens: 10,
+        maxTokens: 4096,
         responseFormat: 'json-object',
       });
       expect(result).toBe('{"ok":true}');
@@ -236,7 +241,7 @@ describe('OpenAICompatibleProvider', () => {
       });
       await provider.complete({
         messages: [{ role: 'user', content: 'Hi' }],
-        maxTokens: 10,
+        maxTokens: 4096,
         responseFormat: 'json-object',
         task: 'context-rich',
       });
@@ -248,7 +253,7 @@ describe('OpenAICompatibleProvider', () => {
         expect(body.response_format).toEqual({ type: 'json_object' });
         expect(body.provider).toEqual({ require_parameters: true });
         expect(body.reasoning).toEqual({ effort: 'minimal' });
-        expect(body.max_completion_tokens).toBe(10);
+        expect(body.max_completion_tokens).toBe(4096);
         expect(body.max_tokens).toBeUndefined();
         return new Response(
           JSON.stringify({
@@ -264,7 +269,7 @@ describe('OpenAICompatibleProvider', () => {
       });
       const result = await provider.complete({
         messages: [{ role: 'user', content: 'Hi' }],
-        maxTokens: 10,
+        maxTokens: 4096,
         responseFormat: 'json-object',
         task: 'phrase-rich',
       });
@@ -274,7 +279,7 @@ describe('OpenAICompatibleProvider', () => {
     test('enables JSON mode for a non-GPT OpenRouter model without GPT-5 reasoning', async () => {
       globalThis.fetch = mock(async (_url: string, init?: RequestInit) => {
         const body = JSON.parse(init?.body as string);
-        expect(body.max_tokens).toBe(10);
+        expect(body.max_tokens).toBe(4096);
         expect(body.max_completion_tokens).toBeUndefined();
         expect(body.response_format).toEqual({ type: 'json_object' });
         expect(body.provider).toEqual({ require_parameters: true });
@@ -293,7 +298,7 @@ describe('OpenAICompatibleProvider', () => {
       });
       const result = await provider.complete({
         messages: [{ role: 'user', content: 'Hi' }],
-        maxTokens: 10,
+        maxTokens: 4096,
         responseFormat: 'json-object',
         task: 'phrase-rich',
       });
@@ -303,7 +308,7 @@ describe('OpenAICompatibleProvider', () => {
     test('keeps top-level array JSON prompt-driven on OpenRouter', async () => {
       globalThis.fetch = mock(async (_url: string, init?: RequestInit) => {
         const body = JSON.parse(init?.body as string);
-        expect(body.max_tokens).toBe(10);
+        expect(body.max_tokens).toBe(4096);
         expect(body.max_completion_tokens).toBeUndefined();
         expect(body.response_format).toBeUndefined();
         expect(body.provider).toBeUndefined();
@@ -320,7 +325,7 @@ describe('OpenAICompatibleProvider', () => {
       });
       const result = await provider.complete({
         messages: [{ role: 'user', content: 'Hi' }],
-        maxTokens: 10,
+        maxTokens: 4096,
         responseFormat: 'json-array',
         task: 'word-classification',
       });
@@ -342,7 +347,7 @@ describe('OpenAICompatibleProvider', () => {
       await expect(
         provider.complete({
           messages: [{ role: 'user', content: 'Hi' }],
-          maxTokens: 10,
+          maxTokens: 4096,
           responseFormat: 'json-object',
         }),
       ).rejects.toBeInstanceOf(LLMTruncatedError);
@@ -375,10 +380,10 @@ describe('OpenAICompatibleProvider', () => {
       await expect(
         completeJson<{ ok: boolean }>(provider, {
           messages: [{ role: 'user', content: 'Hi' }],
-          maxTokens: 10,
+          maxTokens: 4096,
         }),
       ).resolves.toEqual({ ok: true });
-      expect(budgets).toEqual([10, 20]);
+      expect(budgets).toEqual([4096, 8192]);
       expect(attempts).toEqual([1, 2]);
     });
 
@@ -397,7 +402,7 @@ describe('OpenAICompatibleProvider', () => {
       await expect(
         provider.complete({
           messages: [{ role: 'user', content: 'Hi' }],
-          maxTokens: 10,
+          maxTokens: 4096,
         }),
       ).resolves.toBe('partial text');
     });
@@ -423,7 +428,7 @@ describe('OpenAICompatibleProvider', () => {
       await expect(
         provider.complete({
           messages: [{ role: 'user', content: 'Hi' }],
-          maxTokens: 10,
+          maxTokens: 4096,
           responseFormat: 'json-object',
         }),
       ).rejects.toThrow('LLM provider error: upstream provider failed');
@@ -441,7 +446,7 @@ describe('OpenAICompatibleProvider', () => {
       await expect(
         provider.complete({
           messages: [{ role: 'user', content: 'Hi' }],
-          maxTokens: 10,
+          maxTokens: 4096,
           responseFormat: 'json-object',
         }),
       ).rejects.toThrow('LLM provider error: route unavailable');
@@ -454,7 +459,7 @@ describe('OpenAICompatibleProvider', () => {
       const provider = new OpenAICompatibleProvider();
       const result = await provider.complete({
         messages: [{ role: 'user', content: 'Hi' }],
-        maxTokens: 10,
+        maxTokens: 4096,
       });
       expect(result).toBe('');
     });
@@ -465,7 +470,7 @@ describe('OpenAICompatibleProvider', () => {
       ) as unknown as typeof fetch;
       const provider = new OpenAICompatibleProvider();
       await expect(
-        provider.complete({ messages: [{ role: 'user', content: 'Hi' }], maxTokens: 10 }),
+        provider.complete({ messages: [{ role: 'user', content: 'Hi' }], maxTokens: 4096 }),
       ).rejects.toThrow('LLM provider error: Bad request');
     });
   });
@@ -632,6 +637,286 @@ describe('OpenAICompatibleProvider', () => {
         provider.complete({ messages: [{ role: 'user', content: 'Hi' }], maxTokens: 10 }),
       ).rejects.toThrow('LLM provider error: bad request');
       expect(calls).toBe(1);
+    });
+  });
+
+  describe('reasoning models (#628)', () => {
+    const encoder = new TextEncoder();
+    const sse = (frames: string[]) =>
+      new ReadableStream<Uint8Array>({
+        start(controller) {
+          for (const frame of frames) controller.enqueue(encoder.encode(`data: ${frame}\n\n`));
+          controller.close();
+        },
+      });
+
+    test('gives an unpinned model room to think before a 32-token gloss', async () => {
+      let requestBody: Record<string, unknown> = {};
+      globalThis.fetch = mock(async (_url: string, init?: RequestInit) => {
+        requestBody = JSON.parse(init?.body as string);
+        return new Response(
+          sse([
+            '{"choices":[{"delta":{"reasoning_content":"The learner clicked a word."}}]}',
+            '{"choices":[{"delta":{"content":"rained off"}}]}',
+            '{"choices":[{"delta":{},"finish_reason":"stop"}]}',
+            '[DONE]',
+          ]),
+          { status: 200 },
+        );
+      }) as unknown as typeof fetch;
+
+      const provider = new OpenAICompatibleProvider({
+        baseUrl: 'https://api.deepseek.com',
+        model: 'deepseek-v4-flash',
+        usageLogger: () => {},
+      });
+      let text = '';
+      for await (const delta of provider.stream({
+        messages: [{ role: 'user', content: 'gloss' }],
+        maxTokens: 32,
+        task: 'word-gloss',
+      })) {
+        text += delta;
+      }
+
+      expect(text).toBe('rained off');
+      expect(requestBody.max_tokens).toBe(MIN_UNPINNED_OUTPUT_TOKENS);
+    });
+
+    test('keeps the exact budget for a task model that the deployment pins', async () => {
+      let requestBody: Record<string, unknown> = {};
+      globalThis.fetch = mock(async (_url: string, init?: RequestInit) => {
+        requestBody = JSON.parse(init?.body as string);
+        return new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }), {
+          status: 200,
+        });
+      }) as unknown as typeof fetch;
+
+      const provider = new OpenAICompatibleProvider({
+        model: 'base',
+        profile: 'openrouter',
+        taskModels: { 'context-simple': 'google/gemini-2.5-flash-lite' },
+        usageLogger: () => {},
+      });
+      await provider.complete({
+        messages: [{ role: 'user', content: 'Hi' }],
+        maxTokens: 48,
+        task: 'context-simple',
+      });
+      expect(requestBody.max_tokens).toBe(48);
+      // 'minimal' turns thinking on for Gemini 2.5 Flash-Lite, so a pinned
+      // model gets no reasoning field.
+      expect(requestBody.reasoning).toBeUndefined();
+      expect(requestBody.reasoning_effort).toBeUndefined();
+    });
+
+    test('reports a stream that spends its whole budget on thinking', async () => {
+      globalThis.fetch = mock(
+        async () =>
+          new Response(
+            sse([
+              '{"choices":[{"delta":{"reasoning":"Let me think about this word..."}}]}',
+              '{"choices":[{"delta":{},"finish_reason":"length"}]}',
+              '[DONE]',
+            ]),
+            { status: 200 },
+          ),
+      ) as unknown as typeof fetch;
+
+      const provider = new OpenAICompatibleProvider({
+        baseUrl: 'https://api.groq.com/openai',
+        model: 'openai/gpt-oss-120b',
+        usageLogger: () => {},
+      });
+      const read = async () => {
+        for await (const _delta of provider.stream({
+          messages: [{ role: 'user', content: 'gloss' }],
+          maxTokens: 32,
+          task: 'word-gloss',
+        })) {
+          // no visible text
+        }
+      };
+      await expect(read()).rejects.toBeInstanceOf(LLMTruncatedError);
+    });
+  });
+
+  describe('least thinking for a quick task (#628)', () => {
+    const ok = () =>
+      new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }), { status: 200 });
+    const refuse = (message: string) =>
+      new Response(JSON.stringify({ error: { message } }), { status: 400 });
+
+    /** Answer each request in turn, and record each request body. */
+    const answerWith = (responses: Array<() => Response>) => {
+      const bodies: Array<Record<string, unknown>> = [];
+      globalThis.fetch = mock(async (_url: string, init?: RequestInit) => {
+        bodies.push(JSON.parse(init?.body as string));
+        return (responses[bodies.length - 1] ?? ok)();
+      }) as unknown as typeof fetch;
+      return bodies;
+    };
+
+    const gloss = (provider: OpenAICompatibleProvider) =>
+      provider.complete({
+        messages: [{ role: 'user', content: 'gloss' }],
+        maxTokens: 32,
+        task: 'word-gloss',
+      });
+
+    test('asks OpenRouter for no thinking', async () => {
+      const bodies = answerWith([ok]);
+      const provider = new OpenAICompatibleProvider({
+        baseUrl: 'https://openrouter.ai/api',
+        model: 'deepseek/deepseek-v4.1-flash',
+        profile: 'openrouter',
+        usageLogger: () => {},
+      });
+      await gloss(provider);
+      expect(bodies).toHaveLength(1);
+      expect(bodies[0].reasoning).toEqual({ effort: 'none' });
+    });
+
+    test('uses minimal thinking for a model that cannot turn thinking off, and remembers it', async () => {
+      const bodies = answerWith([
+        () => refuse('Reasoning is mandatory for this endpoint and cannot be disabled.'),
+        ok,
+        ok,
+      ]);
+      const provider = new OpenAICompatibleProvider({
+        baseUrl: 'https://openrouter.ai/api',
+        model: 'openai/gpt-oss-120b',
+        profile: 'openrouter',
+        usageLogger: () => {},
+      });
+      expect(await gloss(provider)).toBe('ok');
+      expect(bodies.map((body) => body.reasoning)).toEqual([
+        { effort: 'none' },
+        { effort: 'minimal' },
+      ]);
+
+      // The next request starts at the step that the backend accepted.
+      expect(await gloss(provider)).toBe('ok');
+      expect(bodies).toHaveLength(3);
+      expect(bodies[2].reasoning).toEqual({ effort: 'minimal' });
+    });
+
+    test('remembers the step for each model separately', async () => {
+      const bodies = answerWith([() => refuse('mandatory'), ok, ok]);
+      const options = {
+        baseUrl: 'https://openrouter.ai/api',
+        profile: 'openrouter' as const,
+        usageLogger: () => {},
+      };
+      await gloss(new OpenAICompatibleProvider({ ...options, model: 'openai/gpt-oss-120b' }));
+      await gloss(new OpenAICompatibleProvider({ ...options, model: 'qwen/qwen3.8-27b' }));
+      expect(bodies[2].reasoning).toEqual({ effort: 'none' });
+    });
+
+    test('uses the DeepSeek switch on the DeepSeek API', async () => {
+      const bodies = answerWith([ok]);
+      const provider = new OpenAICompatibleProvider({
+        baseUrl: 'https://api.deepseek.com',
+        model: 'deepseek-flash',
+        usageLogger: () => {},
+      });
+      await gloss(provider);
+      expect(bodies[0].thinking).toEqual({ type: 'disabled' });
+      expect(bodies[0].reasoning_effort).toBeUndefined();
+    });
+
+    test('sends the request with no field when a backend refuses each field', async () => {
+      const bodies = answerWith([
+        () => refuse('Unknown parameter: reasoning_effort'),
+        () => refuse('Unknown parameter: reasoning_effort'),
+        ok,
+      ]);
+      const provider = new OpenAICompatibleProvider({
+        baseUrl: 'http://localhost:1234',
+        model: 'local-model',
+        usageLogger: () => {},
+      });
+      expect(await gloss(provider)).toBe('ok');
+      expect(bodies.map((body) => body.reasoning_effort)).toEqual(['none', 'low', undefined]);
+    });
+
+    test('does not try the next step after an error that is not a refusal of a field', async () => {
+      const bodies = answerWith([() => new Response('Unauthorized', { status: 401 })]);
+      const provider = new OpenAICompatibleProvider({
+        baseUrl: 'https://api.groq.com/openai',
+        model: 'openai/gpt-oss-120b',
+        usageLogger: () => {},
+      });
+      await expect(gloss(provider)).rejects.toThrow('LLM provider error');
+      expect(bodies).toHaveLength(1);
+    });
+
+    test('reports the error of the last step', async () => {
+      const bodies = answerWith([
+        () => refuse('context length exceeded'),
+        () => refuse('context length exceeded'),
+        () => refuse('context length exceeded'),
+      ]);
+      const provider = new OpenAICompatibleProvider({
+        baseUrl: 'http://localhost:1234',
+        model: 'local-model',
+        usageLogger: () => {},
+      });
+      await expect(gloss(provider)).rejects.toThrow('context length exceeded');
+      expect(bodies).toHaveLength(3);
+    });
+
+    test('leaves the thinking of a rich task unchanged', async () => {
+      const bodies = answerWith([ok]);
+      const provider = new OpenAICompatibleProvider({
+        baseUrl: 'https://api.deepseek.com',
+        model: 'deepseek-flash',
+        usageLogger: () => {},
+      });
+      await provider.complete({
+        messages: [{ role: 'user', content: 'entry' }],
+        maxTokens: 1500,
+        task: 'word-enrichment',
+      });
+      expect(bodies[0].thinking).toBeUndefined();
+      expect(bodies[0].reasoning_effort).toBeUndefined();
+    });
+
+    test('asks for no thinking on a streamed gloss too', async () => {
+      const bodies: Array<Record<string, unknown>> = [];
+      const encoder = new TextEncoder();
+      globalThis.fetch = mock(async (_url: string, init?: RequestInit) => {
+        bodies.push(JSON.parse(init?.body as string));
+        if (bodies.length === 1) return refuse('reasoning_effort "none" is not supported');
+        return new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(
+                encoder.encode(
+                  'data: {"choices":[{"delta":{"content":"rained out"}}]}\n\ndata: [DONE]\n\n',
+                ),
+              );
+              controller.close();
+            },
+          }),
+          { status: 200 },
+        );
+      }) as unknown as typeof fetch;
+      const provider = new OpenAICompatibleProvider({
+        baseUrl: 'https://api.groq.com/openai',
+        model: 'openai/gpt-oss-120b',
+        usageLogger: () => {},
+      });
+      let text = '';
+      for await (const delta of provider.stream({
+        messages: [{ role: 'user', content: 'gloss' }],
+        maxTokens: 32,
+        task: 'word-gloss',
+      })) {
+        text += delta;
+      }
+      expect(text).toBe('rained out');
+      expect(bodies.map((body) => body.reasoning_effort)).toEqual(['none', 'low']);
     });
   });
 
