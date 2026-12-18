@@ -4,9 +4,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createTranslator } from 'use-intl/core';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import Timezone from '@/app/settings/components/Timezone';
-import { DEFAULT_LOCALE, regionalLocale, resolveLocale } from './config';
+import { DEFAULT_LOCALE, LOCALES, LOCALE_NAMES, regionalLocale, resolveLocale } from './config';
 import { languageName } from './language-names';
+import { loadCatalogue, mergeMessages } from './messages';
 import en from './messages/en';
+import es from './messages/es';
 import I18nProvider from './provider';
 import { getFormatter, getTranslator } from './translator';
 
@@ -62,6 +64,96 @@ describe('English catalogue', () => {
       .filter((name) => name.endsWith('.json'))
       .map((name) => name.replace('.json', ''));
     expect(Object.keys(en).sort()).toEqual(files.sort());
+  });
+});
+
+describe('Spanish catalogue (#592)', () => {
+  const english = new Map(leaves(en as Tree));
+  const spanish = leaves(es as Tree);
+
+  it('holds only keys that the English catalogue holds', () => {
+    expect(spanish.filter(([key]) => !english.has(key)).map(([key]) => key)).toEqual([]);
+  });
+
+  it('translates each message of the namespaces that it holds', () => {
+    const missing = [...english.keys()].filter(
+      (key) => key.split('.')[0]! in es && !spanish.some(([name]) => name === key),
+    );
+    expect(missing).toEqual([]);
+  });
+
+  it('keeps the arguments and the tags of each English message', () => {
+    const parts = (message: string) =>
+      [...message.matchAll(/\{\s*(\w+)\s*(?=[,}])|<\/?(\w+)>/g)]
+        .map((match) => match[0].trim())
+        .sort();
+    const different = spanish
+      .filter(([key, message]) => parts(message).join() !== parts(english.get(key)!).join())
+      .map(([key]) => key);
+    expect(different).toEqual([]);
+  });
+
+  it('formats every message', () => {
+    const errors: string[] = [];
+    const t = createTranslator({
+      locale: 'es',
+      messages: es as Tree,
+      onError: (error) => errors.push(error.message),
+    }) as unknown as { markup: (key: string, values: Record<string, unknown>) => string };
+    for (const [key, message] of spanish) {
+      const values: Record<string, unknown> = {};
+      for (const [, name] of message.matchAll(/\{\s*(\w+)/g)) values[name] = 1;
+      for (const [, name] of message.matchAll(/<(\w+)>/g))
+        values[name] = (chunks: string) => chunks;
+      t.markup(key, values);
+    }
+    expect(errors).toEqual([]);
+  });
+
+  it('applies the Spanish plural rules', () => {
+    const t = createTranslator({ locale: 'es', messages: es, namespace: 'settings.export' });
+    expect(t('knownWordsDone', { count: 1 })).toBe('Se exportó 1 palabra conocida.');
+    expect(t('knownWordsDone', { count: 2 })).toBe('Se exportaron 2 palabras conocidas.');
+  });
+});
+
+describe('a partial locale', () => {
+  it('shows the English message where the locale has none', async () => {
+    const { locale, messages } = await loadCatalogue('es');
+    expect(locale).toBe('es');
+    expect(messages.nav.links.library).toBe('Biblioteca');
+    // Every namespace of the English catalogue is there, translated or not.
+    expect(Object.keys(messages).sort()).toEqual(Object.keys(en).sort());
+  });
+
+  it('fills a message that the overlay does not hold, and drops an unknown key', () => {
+    const merged = mergeMessages(
+      { a: 'one', b: { c: 'two', d: 'three' } },
+      { b: { c: 'dos' }, x: 'unknown', a: { wrong: 'shape' } },
+    );
+    expect(merged).toEqual({ a: 'one', b: { c: 'dos', d: 'three' } });
+  });
+
+  it('is never the selection of the browser language', () => {
+    expect(resolveLocale(null, ['es-ES'])).toBe('en');
+    expect(resolveLocale(null, ['es-MX', 'en-GB'])).toBe('en');
+  });
+
+  it('is the locale after the user selects it', () => {
+    expect(resolveLocale('es', ['en-GB'])).toBe('es');
+    expect(regionalLocale('es', ['en-GB', 'es-MX'])).toBe('es-MX');
+  });
+
+  it('has a name in its own language for each locale', () => {
+    expect(LOCALES.map((code) => LOCALE_NAMES[code])).toEqual(['English', 'Español']);
+  });
+});
+
+describe('language names', () => {
+  it('uses the registry name in English and the name of the locale in Spanish', () => {
+    expect(languageName('es', 'en')).toBe('Spanish');
+    expect(languageName('en', 'es')).toBe('inglés');
+    expect(languageName('fr', 'es')).toBe('francés');
   });
 });
 

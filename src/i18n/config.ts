@@ -1,6 +1,23 @@
-export const LOCALES = ['en'] as const;
+export const LOCALES = ['en', 'es'] as const;
 
 export type Locale = (typeof LOCALES)[number];
+
+/**
+ * The locales with a catalogue that is not complete. A message that such a
+ * locale does not hold shows in English. The browser language never selects a
+ * partial locale: the user selects it in Settings.
+ */
+export const PARTIAL_LOCALES: readonly Locale[] = ['es'];
+
+/** The name of each locale in its own language, for the control in Settings. */
+export const LOCALE_NAMES: Record<Locale, string> = {
+  en: 'English',
+  es: 'Español',
+};
+
+export function isPartialLocale(locale: Locale): boolean {
+  return PARTIAL_LOCALES.includes(locale);
+}
 
 export const DEFAULT_LOCALE: Locale = 'en';
 
@@ -18,7 +35,10 @@ function matchLocale(tag: string): Locale | null {
   return isLocale(base) ? base : null;
 }
 
-/** Order: the stored selection, then the browser languages, then the default locale. */
+/**
+ * Order: the stored selection, then the browser languages, then the default locale.
+ * A browser language does not select a partial locale.
+ */
 export function resolveLocale(
   stored: string | null | undefined,
   browserLanguages: readonly string[] = [],
@@ -26,7 +46,7 @@ export function resolveLocale(
   if (isLocale(stored)) return stored;
   for (const tag of browserLanguages) {
     const match = matchLocale(tag);
-    if (match) return match;
+    if (match && !isPartialLocale(match)) return match;
   }
   return DEFAULT_LOCALE;
 }

@@ -60,7 +60,11 @@ export default function Timezone() {
         ))}
       </select>
       {browserTimeZone && timezone !== browserTimeZone && (
-        <Button variant="link" onClick={() => saveTimezone(browserTimeZone)} className="mt-3">
+        <Button
+          variant="link"
+          onClick={() => saveTimezone(browserTimeZone)}
+          className="mt-3 h-auto max-w-full shrink text-left whitespace-normal"
+        >
           {t('useDevice', { timezone: browserTimeZone })}
         </Button>
       )}

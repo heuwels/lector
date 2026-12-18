@@ -60,6 +60,11 @@
       "system": "system"
     }
   },
+  "interfaceLanguage": {
+    "label": "Interface language",
+    "hint": "The language of the menus and the buttons. It stays on this device.",
+    "partialNotice": "The translation into this language is not complete. Some screens stay in English."
+  },
   "timezone": {
     "heading": "Time Zone",
     "description": "Daily stats, streaks and review days roll over at midnight in this time zone.",
