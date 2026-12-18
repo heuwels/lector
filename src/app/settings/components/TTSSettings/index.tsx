@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button';
+import { useTranslations } from '@/i18n';
 import { getTTSMode, isGoogleTTSConfigured, setTTSMode, speak, TTSMode } from '@/lib/tts';
 import { lectorMode } from '@/lib/api-base';
 import { getEntitlements } from '@/lib/data-layer';
@@ -8,6 +9,7 @@ import { SETTINGS_KEYS } from '../../constants';
 import SpeechServerSettings from './SpeechServerSettings';
 
 export default function TTSSettings() {
+  const t = useTranslations('settings.tts');
   const [ttsSpeed, setTTSSpeed] = useState(1);
   const activeLang = useActiveLanguage();
   const [currentTTSMode, setCurrentTTSMode] = useState<TTSMode>('browser');
@@ -75,10 +77,9 @@ export default function TTSSettings() {
   if (noAudio) {
     return (
       <section className="panel space-y-4 p-6" data-testid="tts-settings">
-        <h2 className="text-lg font-semibold text-foreground">Text-to-Speech</h2>
+        <h2 className="text-lg font-semibold text-foreground">{t('heading')}</h2>
         <p className="text-xs text-muted-foreground" data-testid="no-audio-note">
-          {activeLang.name} has no synthesized voice. Pronunciation is disputed, so Lector stays
-          silent.
+          {t('noAudioNote', { language: activeLang.name })}
         </p>
       </section>
     );
@@ -87,11 +88,11 @@ export default function TTSSettings() {
   return (
     <section className="panel space-y-4 p-6" data-testid="tts-settings">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-foreground">Text-to-Speech</h2>
+        <h2 className="text-lg font-semibold text-foreground">{t('heading')}</h2>
         {espeakOnly ? (
           <div className="flex items-center gap-2">
             <span className="inline-block h-2 w-2 rounded-full bg-primary" />
-            <span className="text-sm text-muted-foreground">Synthesized voice</span>
+            <span className="text-sm text-muted-foreground">{t('statusSynthesized')}</span>
           </div>
         ) : (
           googleTTSAvailable !== null && (
@@ -103,10 +104,10 @@ export default function TTSSettings() {
               />
               <span className="text-sm text-muted-foreground">
                 {managedTTSIncluded === false
-                  ? 'Browser voice · Free'
+                  ? t('statusFree')
                   : googleTTSAvailable
-                    ? 'Managed voice available'
-                    : 'Using browser voice'}
+                    ? t('statusManaged')
+                    : t('statusBrowser')}
               </span>
             </div>
           )
@@ -115,17 +116,13 @@ export default function TTSSettings() {
 
       {espeakOnly ? (
         <p className="text-xs text-muted-foreground" data-testid="espeak-voice-note">
-          {activeLang.name} is spoken by eSpeak NG, a synthesized voice hosted by Lector — the only
-          text-to-speech engine that exists for {activeLang.name}. It sounds robotic but pronounces
-          every word exactly, and it&apos;s included on every plan.
+          {t('espeakNote', { language: activeLang.name })}
         </p>
       ) : (
         <div>
-          <label className="block text-sm font-medium text-foreground">Voice Engine</label>
+          <label className="block text-sm font-medium text-foreground">{t('engineLabel')}</label>
           <p className="mb-2 text-xs text-muted-foreground">
-            {managedTTSIncluded === false
-              ? 'Browser speech stays free and works across reading, practice, and dictation. Cloud adds a consistent managed voice.'
-              : 'Managed voices offer more consistent pronunciation; your browser voice is always available.'}
+            {managedTTSIncluded === false ? t('engineHintFree') : t('engineHint')}
           </p>
           <div className="flex gap-2">
             <Button
@@ -133,23 +130,24 @@ export default function TTSSettings() {
               onClick={() => handleTTSModeChanged('google')}
               variant={currentTTSMode === 'google' ? 'default' : 'secondary'}
             >
-              Managed voice
+              {t('engineManaged')}
             </Button>
             <Button
               onClick={() => handleTTSModeChanged('browser')}
               variant={currentTTSMode === 'browser' ? 'default' : 'secondary'}
             >
-              Browser Built-in
+              {t('engineBrowser')}
             </Button>
           </div>
           {managedTTSIncluded === false && (
             <p className="mt-3 rounded-lg border border-border bg-[var(--primary-soft)] p-3 text-xs text-foreground">
-              Want Lector&apos;s managed voice?{' '}
-              <a href="/subscribe" className="font-semibold text-primary hover:underline">
-                Upgrade to Cloud
-              </a>
-              . Adding your own AI key does not change audio because voice usage is hosted by
-              Lector.
+              {t.rich('upgradeNote', {
+                link: (chunks) => (
+                  <a href="/subscribe" className="font-semibold text-primary hover:underline">
+                    {chunks}
+                  </a>
+                ),
+              })}
             </p>
           )}
         </div>
@@ -162,13 +160,15 @@ export default function TTSSettings() {
       )}
 
       <div>
-        <Button onClick={testSpeaking}>Test Voice</Button>
+        <Button onClick={testSpeaking}>{t('test')}</Button>
       </div>
 
       <div>
         <label className="mb-2 flex items-center justify-between text-sm font-medium text-foreground">
-          <span>Speech Speed</span>
-          <span className="font-mono text-muted-foreground">{ttsSpeed.toFixed(1)}x</span>
+          <span>{t('speedLabel')}</span>
+          <span className="font-mono text-muted-foreground">
+            {t('speedValue', { speed: ttsSpeed.toFixed(1) })}
+          </span>
         </label>
         <input
           type="range"
@@ -180,9 +180,9 @@ export default function TTSSettings() {
           className="w-full accent-blue-500"
         />
         <div className="mt-1 flex justify-between text-xs text-muted-foreground">
-          <span>0.5x (Slow)</span>
-          <span>1.0x</span>
-          <span>1.5x (Fast)</span>
+          <span>{t('speedSlow')}</span>
+          <span>{t('speedNormal')}</span>
+          <span>{t('speedFast')}</span>
         </div>
       </div>
     </section>
