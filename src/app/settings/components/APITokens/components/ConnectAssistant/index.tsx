@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button';
+import { useTranslations } from '@/i18n';
 import { apiBase } from '@/lib/api-base';
 import { useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
@@ -8,6 +9,7 @@ import { claudeCodeCommand, mcpConfigExample, mcpEndpointUrl } from './utils';
 const noSubscription = () => () => {};
 
 function CopyBlock({ label, value }: { label: string; value: string }) {
+  const t = useTranslations('settings.apiTokens.connectAssistant');
   return (
     <div className="mb-3">
       <div className="mb-1 flex items-center justify-between">
@@ -17,10 +19,10 @@ function CopyBlock({ label, value }: { label: string; value: string }) {
           size="sm"
           onClick={() => {
             navigator.clipboard.writeText(value);
-            toast.success(`${label} copied`);
+            toast.success(t('copied', { label }));
           }}
         >
-          Copy
+          {t('copy')}
         </Button>
       </div>
       <pre className="overflow-x-auto rounded border border-border bg-background px-3 py-2 font-mono text-xs whitespace-pre text-foreground">
@@ -32,6 +34,7 @@ function CopyBlock({ label, value }: { label: string; value: string }) {
 
 /** How to point an MCP client at this Lector. `token` fills the examples while it is on screen. */
 export default function ConnectAssistant({ token }: { token: string | null }) {
+  const t = useTranslations('settings.apiTokens.connectAssistant');
   const endpoint = useSyncExternalStore(
     noSubscription,
     () => mcpEndpointUrl(apiBase(), window.location.origin),
@@ -42,22 +45,16 @@ export default function ConnectAssistant({ token }: { token: string | null }) {
 
   return (
     <div className="mt-6 border-t border-border pt-4" data-testid="connect-assistant">
-      <h3 className="mb-2 text-base font-semibold text-foreground">Connect an assistant</h3>
-      <p className="mb-2 text-sm text-muted-foreground">
-        An AI assistant, for example Claude, can read the words that you know and save new lessons
-        at your level. The assistant connects with the Model Context Protocol (MCP).
-      </p>
+      <h3 className="mb-2 text-base font-semibold text-foreground">{t('heading')}</h3>
+      <p className="mb-2 text-sm text-muted-foreground">{t('description')}</p>
       <ol className="mb-3 list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-        <li>
-          Generate a token with all scopes. Or select the two Vocabulary scopes and the two
-          Collections scopes.
-        </li>
-        <li>Add the endpoint to your assistant. Put the token in the Authorization header.</li>
-        <li>Ask the assistant for a short text at your level.</li>
+        <li>{t('stepToken')}</li>
+        <li>{t('stepEndpoint')}</li>
+        <li>{t('stepAsk')}</li>
       </ol>
-      <CopyBlock label="Endpoint" value={endpoint} />
-      <CopyBlock label="Claude Code config (.mcp.json)" value={mcpConfigExample(endpoint, token)} />
-      <CopyBlock label="Claude Code command" value={claudeCodeCommand(endpoint, token)} />
+      <CopyBlock label={t('endpointLabel')} value={endpoint} />
+      <CopyBlock label={t('configLabel')} value={mcpConfigExample(endpoint, token)} />
+      <CopyBlock label={t('commandLabel')} value={claudeCodeCommand(endpoint, token)} />
     </div>
   );
 }
