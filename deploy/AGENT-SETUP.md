@@ -109,29 +109,57 @@ verification mail goes to the server log.
 The local dictionary covers common words with no AI. AI gives translations for rare words and
 phrases, the tutor, and journal corrections. Ask: "Which AI do you want?"
 
-| Answer                        | Settings                                                              |
-| ----------------------------- | --------------------------------------------------------------------- |
-| No AI (default)               | No change                                                             |
-| An Anthropic API key          | `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`                      |
-| A Claude Pro or Max plan      | `LLM_PROVIDER=anthropic` and `CLAUDE_OAUTH_TOKEN`                     |
-| Ollama in Docker, with Lector | `COMPOSE_PROFILES=ollama` and `LLM_PROVIDER=openai`                   |
-| A model server that runs now  | `LLM_PROVIDER=openai`, `OPENAI_COMPAT_URL`, and `OPENAI_COMPAT_MODEL` |
+| Answer                                                           | Settings                                             |
+| ---------------------------------------------------------------- | ---------------------------------------------------- |
+| No AI (default)                                                  | No change                                            |
+| An Anthropic API key                                             | `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`     |
+| A Claude Pro or Max plan                                         | `LLM_PROVIDER=anthropic` and `CLAUDE_OAUTH_TOKEN`    |
+| Ollama in Docker, with Lector                                    | `COMPOSE_PROFILES=ollama` and `LLM_PROVIDER=openai`  |
+| An OpenAI-compatible server, for example OpenRouter or LM Studio | `LLM_PROVIDER=openai` and the `OPENAI_COMPAT_*` keys |
 
 For a Claude plan, the user runs `claude setup-token` to get the token.
 
 For Ollama in Docker, ask which model to use. The default is `llama3.1:8b`. Write it to
 `OPENAI_COMPAT_MODEL`. Keep `OPENAI_COMPAT_URL` empty, because the default is the `ollama` service.
 
-For a model server that runs now, ask for its URL and its model name. If the server is on the same
-host, use `http://host.docker.internal:<port>` as the URL. On Linux, also add this to the `lector`
-service in `docker-compose.yml`:
+#### OpenAI-compatible server
+
+Lector can use each server that serves `POST /v1/chat/completions`. Ask which server the user has.
+Then ask for the model name and, if the server needs one, the key. Use this table for the URL:
+
+| Server                           | `OPENAI_COMPAT_URL`                 | Key                     | Example model                  |
+| -------------------------------- | ----------------------------------- | ----------------------- | ------------------------------ |
+| OpenRouter                       | `https://openrouter.ai/api`         | Yes, from openrouter.ai | `google/gemini-2.5-flash-lite` |
+| OpenAI                           | `https://api.openai.com`            | Yes                     | `gpt-4o-mini`                  |
+| LM Studio on the host            | `http://host.docker.internal:1234`  | No                      | The model loaded in LM Studio  |
+| Ollama on the host               | `http://host.docker.internal:11434` | No                      | `llama3.1:8b`                  |
+| vLLM on the host                 | `http://host.docker.internal:8000`  | Optional                | The model that vLLM serves     |
+| llama.cpp server on the host     | `http://host.docker.internal:8080`  | No                      | Any name                       |
+| A server on a different computer | `http://<address>:<port>`           | It depends              | Ask the user                   |
+
+Write the URL with no `/v1` at the end. Lector adds `/v1` itself. Write the model name to
+`OPENAI_COMPAT_MODEL` and the key to `OPENAI_COMPAT_API_KEY`.
+
+To find the model names, run `curl -fsS <URL>/v1/models` from the host. For a server on the host,
+use `localhost` in this command, not `host.docker.internal`. For a server with a key, add
+`-H "Authorization: Bearer <key>"`, and do not show the key in your output.
+
+A server on the host must accept connections from Docker. LM Studio listens only on `localhost` by
+default. Tell the user to turn on "Serve on Local Network" in LM Studio. For Ollama on Linux, set
+`OLLAMA_HOST=0.0.0.0` in its service.
+
+If the server is on the host and the host runs Linux, add an `extra_hosts` key to the `lector`
+service in `docker-compose.yml`. Put it at the same indent as `environment:`:
 
 ```yaml
 extra_hosts:
-  - 'host.docker.internal:host-gateway'
+  - host.docker.internal:host-gateway
 ```
 
-If the server needs a key, write it to `OPENAI_COMPAT_API_KEY`.
+Docker Desktop on macOS and Windows does not need this key.
+
+A small local model gives weaker translations than a cloud model. A model with about 8B parameters
+needs 5 GB to 6 GB of memory.
 
 ### 2.8 Languages
 
