@@ -11,6 +11,7 @@ import ServiceWorker from '@/components/ServiceWorker';
 import SetupGuard from '@/components/SetupGuard';
 import TimeZoneSync from '@/components/TimeZoneSync';
 import './globals.css';
+import { readerFontVariables } from './reader-font-faces';
 import NavHeader from '@/components/NavHeader';
 import I18nProvider from '@/i18n/provider';
 import en from '@/i18n/messages/en';
@@ -67,7 +68,7 @@ export default function RootLayout({
       </head>
 
       <body
-        className={`${nunito.variable} ${literata.variable} flex min-h-screen flex-col bg-background font-sans text-foreground antialiased sm:flex-row`}
+        className={`${nunito.variable} ${literata.variable} ${readerFontVariables} flex min-h-screen flex-col bg-background font-sans text-foreground antialiased sm:flex-row`}
       >
         <I18nProvider>
           <NavHeader />

@@ -194,3 +194,64 @@ describe('withGlobalProseStyle', () => {
     });
   });
 });
+
+describe('font family', () => {
+  const ru = getLanguageConfig('ru');
+
+  it('draws in Literata when nothing is set', () => {
+    expect(resolveProseStyle(de).fontFamily).toBe('literata');
+    expect(proseStyleVars(resolveProseStyle(de), de)['--reader-font-family']).toBe(
+      'var(--font-literata), Georgia, serif',
+    );
+  });
+
+  it('lets a per-language font beat the global one', () => {
+    const settings = {
+      global: { fontFamily: 'lora' as const },
+      byLanguage: { de: { fontFamily: 'inter' as const } },
+    };
+    expect(resolveProseStyle(de, settings).fontFamily).toBe('inter');
+    expect(resolveProseStyle(ru, settings).fontFamily).toBe('lora');
+  });
+
+  it('skips a global font that does not draw the script of the lesson', () => {
+    const settings = { global: { fontFamily: 'lexend' as const }, byLanguage: {} };
+    expect(resolveProseStyle(de, settings).fontFamily).toBe('lexend');
+    expect(resolveProseStyle(ru, settings).fontFamily).toBe('literata');
+    expect(resolveProseStyle(ja, settings).fontFamily).toBe('literata');
+  });
+
+  it('falls through to the global font when the per-language font does not fit', () => {
+    const settings = {
+      global: { fontFamily: 'noto-serif' as const },
+      byLanguage: { ja: { fontFamily: 'lexend' as const } },
+    };
+    expect(resolveProseStyle(ja, settings).fontFamily).toBe('literata');
+    expect(resolveProseStyle(ru, settings).fontFamily).toBe('noto-serif');
+  });
+
+  it('lets a language choose the device font over a global font for its script', () => {
+    const settings = {
+      global: { fontFamily: 'noto-sans-jp' as const },
+      byLanguage: { ja: { fontFamily: 'literata' as const } },
+    };
+    expect(resolveProseStyle(ja, settings).fontFamily).toBe('literata');
+  });
+
+  it('drops a stored font that is not in the list', () => {
+    expect(parseProseStyleOverride({ fontFamily: 'Comic Sans', fontSize: 22 })).toEqual({
+      fontSize: 22,
+    });
+    expect(parseProseStyleOverride({ fontFamily: 'noto-sans-jp' })).toEqual({
+      fontFamily: 'noto-sans-jp',
+    });
+  });
+
+  it('keeps a font-only language override', () => {
+    const settings = withLanguageProseStyle(EMPTY_PROSE_STYLE_SETTINGS, 'ja', {
+      fontFamily: 'noto-serif-jp',
+    });
+    expect(hasLanguageOverride(settings, 'ja')).toBe(true);
+    expect(resolveProseStyle(ja, settings).fontFamily).toBe('noto-serif-jp');
+  });
+});

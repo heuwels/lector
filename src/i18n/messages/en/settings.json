@@ -17,14 +17,20 @@
     "allLanguages": "All languages",
     "hasOwnSettings": "has its own settings",
     "customisedNotice": "{language} has settings of its own. Everything you leave alone still follows All languages.",
-    "inheritsNotice": "{language} follows your All languages settings. Move a slider and save to correct one of them.",
+    "inheritsNotice": "{language} follows your All languages settings. Change a setting and save to correct it for {language}.",
     "setForLanguage": "· set for {language}",
     "resetToDefaults": "Reset to defaults",
     "resetLanguage": "Reset {language}",
     "unsavedStatus": "The sample above shows your changes. Save to apply them to the reader.",
-    "defaultsStatus": "The defaults are {fontSize}px, weight {fontWeight}, kerning 0 and leading {lineHeight}.",
+    "defaultsStatus": "The defaults are {fontFamily}, {fontSize}px, weight {fontWeight}, kerning 0 and leading {lineHeight}.",
     "resetStatus": "A reset makes {language} follow All languages again.",
     "controls": {
+      "fontFamily": {
+        "label": "Font",
+        "hint": "The list shows only the fonts that have all the letters of {language}.",
+        "hintGlobal": "A font applies only to the languages whose letters it has. Each other language keeps its own font.",
+        "deviceFont": "Your device's font"
+      },
       "fontSize": {
         "label": "Font size",
         "hint": "How big the body text of a lesson is."
@@ -41,7 +47,8 @@
         "label": "Leading",
         "hint": "Space between the lines, as a multiple of the font size."
       }
-    }
+    },
+    "fontNotForLanguage": "{font} does not have the letters of {language}. The reader keeps the {language} font. To change it, select {language} above."
   },
   "practice": {
     "heading": "Practice",
