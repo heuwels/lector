@@ -7,6 +7,7 @@ import { SETTINGS_KEYS } from '@/app/settings/constants';
 import VocabRow from './components/VocabRow';
 import PaginationControls from './components/PaginationControls';
 import {
+  ASSISTANT_SOURCE_FILTER,
   ankiFilters,
   stateFilters,
   stateOrder,
@@ -107,7 +108,9 @@ export default function VocabList({
     }
 
     // Apply book filter
-    if (bookFilter !== 'all') {
+    if (bookFilter === ASSISTANT_SOURCE_FILTER) {
+      result = result.filter((e) => e.source === 'assistant');
+    } else if (bookFilter !== 'all') {
       result = result.filter((e) => e.bookId === bookFilter);
     }
 
@@ -342,6 +345,7 @@ export default function VocabList({
           className="rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none"
         >
           <option value="all">{t('filters.allCollections')}</option>
+          <option value={ASSISTANT_SOURCE_FILTER}>{t('filters.savedByAssistant')}</option>
           {collections.map((c) => (
             <option key={c.id} value={c.id}>
               {c.title}

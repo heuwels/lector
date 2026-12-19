@@ -135,6 +135,8 @@ export interface VocabEntry {
   createdAt: Date;
   pushedToAnki: boolean;
   ankiNoteId?: number;
+  /** `assistant` for a word that an AI assistant saved through MCP. */
+  source?: 'assistant' | null;
 }
 
 export interface KnownWord {

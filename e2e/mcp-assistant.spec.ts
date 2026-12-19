@@ -56,6 +56,7 @@ test.describe('Connect an assistant (MCP)', () => {
       'get_lesson',
       'create_lesson',
       'mark_words',
+      'save_words',
     ]);
 
     const title = `E2E MCP lesson ${Date.now()}`;
@@ -83,6 +84,84 @@ test.describe('Connect an assistant (MCP)', () => {
     const tokens = await (await page.request.get(apiUrl('/api/tokens'))).json();
     for (const t of tokens) {
       if (t.name === 'E2E MCP Assistant') await page.request.delete(apiUrl(`/api/tokens/${t.id}`));
+    }
+  });
+
+  test('an MCP client saves a word that Vocabulary shows under the assistant filter', async ({
+    page,
+  }, testInfo) => {
+    const created = await page.request.post(apiUrl('/api/tokens'), {
+      data: { name: 'E2E MCP Save Words' },
+    });
+    const { token } = await created.json();
+    const word = `mcpwoord${Date.now().toString(36)}`;
+
+    const saved = await page.request.post(apiUrl('/api/mcp'), {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json, text/event-stream',
+        'MCP-Protocol-Version': '2025-11-25',
+      },
+      data: {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: {
+          name: 'save_words',
+          arguments: {
+            language: 'af',
+            words: [
+              { text: word, sentence: `Die ${word} staan by die deur.`, translation: 'mcp word' },
+            ],
+          },
+        },
+      },
+    });
+    const result = (await saved.json()).result;
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent.created).toBe(1);
+    const vocabId = result.structuredContent.words[0].id;
+
+    const readerId = `e2e-af-${word}-reader`;
+    const now = new Date().toISOString();
+    await page.request.post(apiUrl('/api/vocab'), {
+      data: {
+        id: readerId,
+        text: `${word}leser`,
+        type: 'word',
+        sentence: 'Saved in the reader.',
+        translation: 'reader word',
+        state: 'level1',
+        stateUpdatedAt: now,
+        reviewCount: 0,
+        createdAt: now,
+        pushedToAnki: false,
+        language: 'af',
+      },
+    });
+
+    await page.goto('/vocab');
+    const search = page.getByPlaceholder(/Search words/i);
+    await expect(search).toBeVisible({ timeout: 30000 });
+    await search.fill(word);
+    const rows = page.getByRole('row').filter({ hasText: word });
+    await expect(rows).toHaveCount(2);
+
+    const collectionFilter = page.locator('select').filter({ hasText: 'All Collections' });
+    await collectionFilter.selectOption({ label: 'Saved by an AI assistant' });
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText('mcp word');
+    await expect(rows.first()).toContainText('AI assistant');
+    await testInfo.attach('vocab-saved-by-assistant', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.request.delete(apiUrl(`/api/vocab/${readerId}`));
+    await page.request.delete(apiUrl(`/api/vocab/${vocabId}`));
+    const tokens = await (await page.request.get(apiUrl('/api/tokens'))).json();
+    for (const t of tokens) {
+      if (t.name === 'E2E MCP Save Words') await page.request.delete(apiUrl(`/api/tokens/${t.id}`));
     }
   });
 });
