@@ -38,6 +38,21 @@ describe('GET /api/vocab?text= (#240)', () => {
     expect(rows.map((r) => r.id)).toEqual(['v1']);
   });
 
+  test('each row gives its source: assistant for a word saved through MCP, else null', async () => {
+    seed('v_reader', 'huis', 'af');
+    seed('v_assistant', 'kat', 'af');
+    db.prepare("UPDATE vocab SET source = 'assistant' WHERE id = 'v_assistant'").run();
+
+    const rows = (await (await app.request('/?language=af')).json()) as Array<{
+      id: string;
+      source: string | null;
+    }>;
+    expect(Object.fromEntries(rows.map((r) => [r.id, r.source]))).toEqual({
+      v_reader: null,
+      v_assistant: 'assistant',
+    });
+  });
+
   test('newest match comes first (what getVocabByText takes)', async () => {
     seed('v_old', 'kat', 'af', '2026-01-01T00:00:00Z');
     seed('v_new', 'kat', 'af', '2026-02-01T00:00:00Z');
