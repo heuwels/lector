@@ -1,0 +1,135 @@
+{
+  "page": {
+    "title": "Administración",
+    "loading": "Cargando…",
+    "forbidden": "No tienes acceso a esta área.",
+    "returnHome": "Volver al inicio",
+    "loadFailed": "No se pudo cargar el panel de administración.",
+    "retry": "Reintentar",
+    "period": "{period} · hoy {dayPeriod}"
+  },
+  "units": {
+    "bytes": "{value} B",
+    "kilobytes": "{value} KB",
+    "megabytes": "{value} MB"
+  },
+  "plan": {
+    "suspended": "suspendida",
+    "plus": "Plus",
+    "cloud": "Cloud",
+    "free": "Free",
+    "comped": "cortesía · {plan, select, plus {Plus} other {Cloud}}"
+  },
+  "stats": {
+    "accounts": "Cuentas",
+    "accountsHint": "{verified} verificadas · {suspended} suspendidas",
+    "subscribers": "Suscriptores",
+    "planCount": "{count} {plan}",
+    "freeAccounts": "Cuentas Free",
+    "managedGlosses": "Glosas gestionadas (mes)",
+    "fromFree": "{count, number} de Free",
+    "meteringMissing": "medición no desplegada",
+    "phraseContext": "Frase / contexto (día)",
+    "phraseContextFromFree": "{phrases, number} / {contexts, number} de Free · {dayPeriod}",
+    "richAi": "IA avanzada (mes)",
+    "ttsChars": "Caracteres TTS (mes)",
+    "active7Days": "Activas (7 días)",
+    "active30Days": "{count} en los últimos 30 días",
+    "withLibrary": "Con biblioteca",
+    "withoutLessons": "{count} sin lecciones",
+    "onboardingDone": "Configuración inicial completada",
+    "onboardingHint": "{inProgress} en curso · {skipped} omitidas"
+  },
+  "languages": {
+    "heading": "Idiomas",
+    "language": "Idioma",
+    "target": "Estudio",
+    "optedIn": "Activado",
+    "withContent": "Con contenido",
+    "lessons": "Lecciones",
+    "vocab": "Vocabulario",
+    "known": "Conocidas",
+    "wordsRead": "Palabras leídas"
+  },
+  "users": {
+    "searchPlaceholder": "Buscar correo, nombre, plan, idioma…",
+    "shown": "{shown} de {total}",
+    "account": "Cuenta",
+    "plan": "Plan",
+    "languages": "Idiomas",
+    "signedUp": "Registro",
+    "lastActive": "Última actividad",
+    "library": "Biblioteca",
+    "managedUsage": "Uso gestionado",
+    "actions": "Acciones",
+    "unverified": "sin verificar",
+    "targetBadge": "estudio",
+    "languageCounts": "{lessons} L · {vocab} V",
+    "libraryCounts": "{lessons} lecciones · {vocab} vocabulario",
+    "usageTranslations": "{glosses, number} glosas/mes · {phrases, number} frases/día · {contexts, number} contextos/día",
+    "usageAi": "{requests, number} IA avanzada/mes · {chars, number} caracteres TTS/mes",
+    "export": "Exportar",
+    "compTitle": "Regalar una suscripción Cloud/Plus (sin facturación)",
+    "comp": "Regalar",
+    "uncomp": "Quitar regalo",
+    "restore": "Restaurar",
+    "suspend": "Suspender",
+    "moreActions": "Más acciones"
+  },
+  "menu": {
+    "impersonate": "Ver como usuario (solo lectura)",
+    "resyncPaddle": "Resincronizar desde Paddle",
+    "resetMfa": "Restablecer MFA",
+    "passwordReset": "Enviar restablecimiento de contraseña",
+    "resendVerification": "Reenviar verificación",
+    "forceVerify": "Marcar como verificada",
+    "revokeSessions": "Revocar sesiones"
+  },
+  "actions": {
+    "suspendPrompt": "¿Suspender {email}? Motivo opcional:",
+    "suspended": "{email} suspendida",
+    "suspendFailed": "No se pudo suspender",
+    "restored": "{email} restaurada",
+    "restoreFailed": "No se pudo restaurar",
+    "exported": "{email} exportada",
+    "exportFailed": "No se pudo exportar",
+    "compRevoked": "Regalo retirado a {email}",
+    "compFailed": "No se pudo cambiar el regalo",
+    "compPrompt": "Regalar una suscripción a {email}. Escribe \"cloud\" o \"plus\":",
+    "compInvalid": "Escribe \"cloud\" o \"plus\".",
+    "comped": "Regalo para {email} → {plan, select, plus {Plus} other {Cloud}}",
+    "impersonateConfirm": "¿Ver Lector como {email}? Es una sesión de soporte de solo lectura (30 min). Cada inicio y cada fin quedan en el registro de auditoría.",
+    "impersonateFailed": "No se pudo ver como el usuario",
+    "resetMfaConfirm": "¿Restablecer la 2FA de {email}? Podrá iniciar sesión sin ella y volver a activarla.",
+    "revokeSessionsConfirm": "¿Cerrar todas las sesiones de {email}?",
+    "resyncPaddle": {
+      "done": "Facturación resincronizada desde Paddle — {email}",
+      "failed": "No se pudo resincronizar la facturación desde Paddle"
+    },
+    "resetMfa": {
+      "done": "MFA restablecida — {email}",
+      "failed": "No se pudo restablecer la MFA"
+    },
+    "passwordReset": {
+      "done": "Restablecimiento de contraseña enviado — {email}",
+      "failed": "No se pudo enviar el restablecimiento de contraseña"
+    },
+    "resendVerification": {
+      "done": "Verificación enviada — {email}",
+      "failed": "No se pudo enviar la verificación"
+    },
+    "forceVerify": {
+      "done": "Marcada como verificada — {email}",
+      "failed": "No se pudo marcar como verificada"
+    },
+    "revokeSessions": {
+      "done": "Sesiones revocadas — {email}",
+      "failed": "No se pudieron revocar las sesiones"
+    }
+  },
+  "audit": {
+    "heading": "Actividad reciente de administración",
+    "empty": "Todavía no hay acciones de administración.",
+    "operator": "operador"
+  }
+}

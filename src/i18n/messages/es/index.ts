@@ -9,15 +9,16 @@ import practice from './practice.json';
 import journal from './journal.json';
 import vocab from './vocab.json';
 import stats from './stats.json';
+import admin from './admin.json';
 import setup from './setup.json';
 import chat from './chat.json';
 import shared from './shared.json';
+import metadata from './metadata.json';
 
 /**
- * Spanish is a partial locale. It holds each namespace except `admin`, and it
- * does not hold the `shared.admin` section. `loadCatalogue` fills each message
- * that is not here from English.
- * The text is a machine translation, and a native speaker did not review it (#592).
+ * Spanish holds each message of the English catalogue (#592).
+ * The text is a machine translation. `src/i18n/reviewed/es.json` records each
+ * message that a person reviewed. The README shows the count.
  */
 const es = {
   common,
@@ -31,9 +32,11 @@ const es = {
   journal,
   vocab,
   stats,
+  admin,
   setup,
   chat,
   shared,
+  metadata,
 };
 
 export default es;

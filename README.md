@@ -147,6 +147,21 @@ Afrikaans was the first pack. It remains the most complete reference set. It is 
 
 See [lector.dev/docs/languages](https://lector.dev/docs/languages/) for pack status.
 
+## Interface languages
+
+The interface is in English and in Spanish. Lector uses the language of the browser. To select a different language, open Settings, then Appearance.
+
+The first version of each translation is a machine translation. A person then reviews it. The table shows the progress. Run `npm run i18n:status` to update it. Read [docs/i18n.md](docs/i18n.md#review-a-translation) to record a review.
+
+<!-- i18n-status:start -->
+
+| Language       | Messages | Translated   | Reviewed by a person |
+| -------------- | -------- | ------------ | -------------------- |
+| English (`en`) | 1,524    | Source text  | Source text          |
+| Spanish (`es`) | 1,524    | 1,524 (100%) | 0 (0%)               |
+
+<!-- i18n-status:end -->
+
 ## Anki
 
 Two transports exist. Open Settings, then Anki Integration, then Connection.

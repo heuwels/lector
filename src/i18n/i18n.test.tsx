@@ -1,10 +1,17 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createTranslator } from 'use-intl/core';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import Timezone from '@/app/settings/components/Timezone';
-import { DEFAULT_LOCALE, LOCALES, LOCALE_NAMES, regionalLocale, resolveLocale } from './config';
+import {
+  DEFAULT_LOCALE,
+  LOCALES,
+  LOCALE_NAMES,
+  PARTIAL_LOCALES,
+  regionalLocale,
+  resolveLocale,
+} from './config';
 import { languageName } from './language-names';
 import { loadCatalogue, mergeMessages } from './messages';
 import en from './messages/en';
@@ -23,7 +30,7 @@ function leaves(tree: Tree, prefix = ''): [string, string][] {
 describe('locale resolution', () => {
   it('uses the stored selection first, then the browser languages, then English', () => {
     expect(resolveLocale('en', ['es-ES'])).toBe('en');
-    expect(resolveLocale(null, ['es-ES', 'en-GB'])).toBe('en');
+    expect(resolveLocale(null, ['en-GB', 'es-ES'])).toBe('en');
     expect(resolveLocale('xx', [])).toBe(DEFAULT_LOCALE);
     expect(resolveLocale(undefined)).toBe(DEFAULT_LOCALE);
   });
@@ -75,15 +82,11 @@ describe('Spanish catalogue (#592)', () => {
     expect(spanish.filter(([key]) => !english.has(key)).map(([key]) => key)).toEqual([]);
   });
 
-  // A section is the first two segments of a key, for example `settings.timezone`. An extraction
-  // PR adds English sections only (docs/i18n.md), and English fills them in the interface.
-  it('translates each message of the sections that it holds', () => {
-    const section = (key: string) => key.split('.').slice(0, 2).join('.');
-    const held = new Set(spanish.map(([key]) => section(key)));
-    const missing = [...english.keys()].filter(
-      (key) => held.has(section(key)) && !spanish.some(([name]) => name === key),
-    );
-    expect(missing).toEqual([]);
+  // Spanish is a complete locale (#592). An extraction PR must add the Spanish text beside the
+  // English text, or add the locale to PARTIAL_LOCALES.
+  it('translates each message of the English catalogue', () => {
+    const held = new Set(spanish.map(([key]) => key));
+    expect([...english.keys()].filter((key) => !held.has(key))).toEqual([]);
   });
 
   // A brace opens an argument at the top level and inside a branch. A brace that is directly
@@ -147,8 +150,8 @@ describe('Spanish catalogue (#592)', () => {
   });
 });
 
-describe('a partial locale', () => {
-  it('shows the English message where the locale has none', async () => {
+describe('locale selection', () => {
+  it('loads every namespace of the English catalogue', async () => {
     const { locale, messages } = await loadCatalogue('es');
     expect(locale).toBe('es');
     expect(messages.nav.links.library).toBe('Biblioteca');
@@ -164,9 +167,11 @@ describe('a partial locale', () => {
     expect(merged).toEqual({ a: 'one', b: { c: 'dos', d: 'three' } });
   });
 
-  it('is never the selection of the browser language', () => {
-    expect(resolveLocale(null, ['es-ES'])).toBe('en');
-    expect(resolveLocale(null, ['es-MX', 'en-GB'])).toBe('en');
+  it('follows the browser language for a complete locale', () => {
+    expect(PARTIAL_LOCALES).toEqual([]);
+    expect(resolveLocale(null, ['es-ES'])).toBe('es');
+    expect(resolveLocale(null, ['fr-FR', 'es-MX', 'en-GB'])).toBe('es');
+    expect(resolveLocale(null, ['fr-FR'])).toBe('en');
   });
 
   it('is the locale after the user selects it', () => {
@@ -245,22 +250,22 @@ describe('I18nProvider', () => {
   });
 });
 
-describe('pending lists', () => {
-  const dir = path.join(__dirname, 'pending');
-  const lists = readdirSync(dir).map(
-    (name) => [name, JSON.parse(readFileSync(path.join(dir, name), 'utf8')) as string[]] as const,
-  );
-  const root = path.join(__dirname, '../..');
-
-  it('names only files that exist', () => {
-    const missing = lists.flatMap(([, files]) =>
-      files.filter((file) => !existsSync(path.join(root, file))),
+describe('review status (#592)', () => {
+  it('is up to date in review-status.json and in the README', async () => {
+    const script = await import('../../scripts/i18n-status.mjs');
+    const status = script.computeStatus();
+    const root = path.join(__dirname, '../..');
+    expect(readFileSync(path.join(__dirname, 'review-status.json'), 'utf8')).toBe(
+      script.renderStatusFile(status),
     );
-    expect(missing).toEqual([]);
+    const readme = readFileSync(path.join(root, 'README.md'), 'utf8');
+    expect(readme).toBe(script.renderReadme(readme, script.renderTable(status)));
   });
 
-  it('names each file one time', () => {
-    const all = lists.flatMap(([, files]) => files);
-    expect(all.length).toBe(new Set(all).size);
+  it('counts a review only while the two texts stay the same', async () => {
+    const { reviewHash } = await import('../../scripts/i18n-status.mjs');
+    expect(reviewHash('Save', 'Guardar')).toBe(reviewHash('Save', 'Guardar'));
+    expect(reviewHash('Save', 'Guardar')).not.toBe(reviewHash('Save', 'Guardar cambios'));
+    expect(reviewHash('Save', 'Guardar')).not.toBe(reviewHash('Save all', 'Guardar'));
   });
 });

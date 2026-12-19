@@ -12,6 +12,7 @@ import SetupGuard from '@/components/SetupGuard';
 import './globals.css';
 import NavHeader from '@/components/NavHeader';
 import I18nProvider from '@/i18n/provider';
+import en from '@/i18n/messages/en';
 
 // Nunito is the UI/chrome font; Literata stays the reading body (issue #147 §2.1).
 // Script subsets beyond Latin are #289 Phase 1.1: Literata ships Cyrillic and
@@ -30,9 +31,14 @@ const literata = Literata({
   subsets: ['latin', 'latin-ext', 'cyrillic', 'greek', 'greek-ext'],
 });
 
+// Code that runs before paint, not interface text.
+const THEME_INIT_SCRIPT = `(function(){if(!localStorage.getItem('lector-migrated')){var m={'afrikaans-reader-api-key':'lector-api-key','afrikaans-reader-google-api-key':'lector-google-api-key','afrikaans-reader-anki-deck':'lector-anki-deck','afrikaans-reader-anki-cloze-deck':'lector-anki-cloze-deck','afrikaans-reader-card-type':'lector-card-type','afrikaans-reader-tts-speed':'lector-tts-speed','afrikaans-reader-theme':'lector-theme','afrikaans-reader-tts-voice':'lector-tts-voice','afrikaans-reader-tts-mode':'lector-tts-mode'};for(var k in m){var v=localStorage.getItem(k);if(v!==null){localStorage.setItem(m[k],v);localStorage.removeItem(k)}}localStorage.setItem('lector-migrated','1')}var t=localStorage.getItem('theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme:dark)').matches);if(d)document.documentElement.classList.add('dark')})()`;
+
+// The static HTML carries the English text. I18nProvider changes the title and
+// the description on the client when the interface language is not English.
 export const metadata: Metadata = {
-  title: 'Lector',
-  description: 'A self-hosted language learning reader with SRS practice and Anki integration',
+  title: en.metadata.title,
+  description: en.metadata.description,
 };
 
 export default function RootLayout({
@@ -54,7 +60,7 @@ export default function RootLayout({
             next/script (beforeInteractive) rather than a raw <script> so React
             19 doesn't warn about a script tag inside the component tree. */}
         <Script id="lector-theme-init" strategy="beforeInteractive">
-          {`(function(){if(!localStorage.getItem('lector-migrated')){var m={'afrikaans-reader-api-key':'lector-api-key','afrikaans-reader-google-api-key':'lector-google-api-key','afrikaans-reader-anki-deck':'lector-anki-deck','afrikaans-reader-anki-cloze-deck':'lector-anki-cloze-deck','afrikaans-reader-card-type':'lector-card-type','afrikaans-reader-tts-speed':'lector-tts-speed','afrikaans-reader-theme':'lector-theme','afrikaans-reader-tts-voice':'lector-tts-voice','afrikaans-reader-tts-mode':'lector-tts-mode'};for(var k in m){var v=localStorage.getItem(k);if(v!==null){localStorage.setItem(m[k],v);localStorage.removeItem(k)}}localStorage.setItem('lector-migrated','1')}var t=localStorage.getItem('theme')||'system';var d=t==='dark'||(t==='system'&&window.matchMedia('(prefers-color-scheme:dark)').matches);if(d)document.documentElement.classList.add('dark')})()`}
+          {THEME_INIT_SCRIPT}
         </Script>
         <Analytics />
       </head>
