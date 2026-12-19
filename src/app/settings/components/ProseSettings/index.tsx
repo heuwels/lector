@@ -15,9 +15,18 @@ import {
   resolveProseStyle,
   withGlobalProseStyle,
   withLanguageProseStyle,
+  type NumericProseField,
   type ProseStyle,
   type ProseStyleOverride,
 } from '@/lib/prose-style';
+import {
+  READER_FONTS,
+  READER_FONT_IDS,
+  fontAppliesToLanguage,
+  fontSupportsLanguage,
+  fontsForLanguage,
+  isReaderFontId,
+} from '@/lib/reader-fonts';
 import type { LanguageCode } from '@/types/language';
 import { useActiveLanguage, useEnabledLanguages, useProseStyleSettings } from '@/utils/hooks';
 import { writeProseStyleSettings } from '@/utils/prose-style-storage';
@@ -29,7 +38,7 @@ type Scope = 'global' | LanguageCode;
 const PROSE_FIELDS = Object.keys(DEFAULT_PROSE_STYLE) as (keyof ProseStyle)[];
 
 const CONTROLS: {
-  field: keyof ProseStyle;
+  field: NumericProseField;
   step: number;
   format: (value: number) => string;
 }[] = [
@@ -110,7 +119,7 @@ export default function ProseSettings() {
   const shown: ProseStyle = draft ?? saved;
   const unsaved = PROSE_FIELDS.some((field) => shown[field] !== saved[field]);
 
-  function setField(field: keyof ProseStyle, value: number) {
+  function setField<K extends keyof ProseStyle>(field: K, value: ProseStyle[K]) {
     setDrafts((current) => ({ ...current, [scope]: { ...shown, [field]: value } }));
   }
 
@@ -131,10 +140,12 @@ export default function ProseSettings() {
    * every field the reader did not touch following the layer below it.
    */
   function save() {
-    const override: ProseStyleOverride = {};
-    for (const field of PROSE_FIELDS) {
-      if (shown[field] !== baseline[field]) override[field] = shown[field];
-    }
+    const override = Object.fromEntries(
+      PROSE_FIELDS.filter((field) => shown[field] !== baseline[field]).map((field) => [
+        field,
+        shown[field],
+      ]),
+    ) as ProseStyleOverride;
     writeProseStyleSettings(
       scope === 'global'
         ? withGlobalProseStyle(settings, override)
@@ -196,6 +207,53 @@ export default function ProseSettings() {
       )}
 
       <ProsePreview pack={pack} style={shown} />
+
+      <div className="mt-5">
+        <label
+          htmlFor="prose-fontFamily"
+          className="mb-1 block text-sm font-medium text-foreground"
+        >
+          {t('controls.fontFamily.label')}
+          {scope !== 'global' && settings.byLanguage[scope]?.fontFamily !== undefined && (
+            <span className="ml-2 text-xs font-normal text-muted-foreground">
+              {t('setForLanguage', { language: LANGUAGES[scope].native })}
+            </span>
+          )}
+        </label>
+        <select
+          id="prose-fontFamily"
+          data-testid="prose-fontFamily"
+          value={shown.fontFamily}
+          onChange={(event) => {
+            if (isReaderFontId(event.target.value)) setField('fontFamily', event.target.value);
+          }}
+          className="w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground"
+        >
+          {(scope === 'global' ? READER_FONT_IDS : fontsForLanguage(scope)).map((id) => (
+            <option key={id} value={id}>
+              {scope !== 'global' && !fontSupportsLanguage(id, scope)
+                ? t('controls.fontFamily.deviceFont')
+                : READER_FONTS[id].family}
+            </option>
+          ))}
+        </select>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {scope === 'global'
+            ? t('controls.fontFamily.hintGlobal')
+            : t('controls.fontFamily.hint', { language: LANGUAGES[scope].native })}
+        </p>
+        {scope === 'global' && !fontAppliesToLanguage(shown.fontFamily, pack.code) && (
+          <p
+            className="mt-1 text-xs text-muted-foreground"
+            data-testid="prose-font-not-for-language"
+          >
+            {t('fontNotForLanguage', {
+              font: READER_FONTS[shown.fontFamily].family,
+              language: pack.native,
+            })}
+          </p>
+        )}
+      </div>
 
       <div>
         {CONTROLS.map(({ field, step, format }) => (
@@ -261,6 +319,7 @@ export default function ProseSettings() {
             ? t('unsavedStatus')
             : scope === 'global'
               ? t('defaultsStatus', {
+                  fontFamily: READER_FONTS[DEFAULT_PROSE_STYLE.fontFamily].family,
                   fontSize: DEFAULT_PROSE_STYLE.fontSize,
                   fontWeight: DEFAULT_PROSE_STYLE.fontWeight,
                   lineHeight: DEFAULT_PROSE_STYLE.lineHeight,
@@ -289,11 +348,15 @@ const PREVIEW_REPEATS = 3;
 
 function ProsePreview({
   pack,
-  style,
+  style: wanted,
 }: {
   pack: (typeof LANGUAGES)[LanguageCode];
   style: ProseStyle;
 }) {
+  // The reader skips a font that does not draw this script, so the sample does too.
+  const style = fontAppliesToLanguage(wanted.fontFamily, pack.code)
+    ? wanted
+    : { ...wanted, fontFamily: resolveProseStyle(pack).fontFamily };
   // The word state is picked by position, so the running count has to come out
   // of the split rather than out of a variable the map mutates.
   const parts = useMemo(() => {
@@ -312,7 +375,7 @@ function ProsePreview({
       data-testid="prose-preview"
       className="rounded-lg border border-border bg-card p-4 text-foreground"
       style={{
-        fontFamily: 'var(--font-literata), Georgia, serif',
+        fontFamily: 'var(--reader-font-family)',
         fontSize: 'var(--reader-font-size)',
         letterSpacing: 'var(--reader-letter-spacing)',
         lineHeight: 'var(--reader-line-height)',

@@ -17,14 +17,20 @@
     "allLanguages": "Todos los idiomas",
     "hasOwnSettings": "tiene ajustes propios",
     "customisedNotice": "{language} tiene ajustes propios. Todo lo que no cambies sigue los ajustes de Todos los idiomas.",
-    "inheritsNotice": "{language} sigue tus ajustes de Todos los idiomas. Mueve un control y guarda para corregir uno de ellos.",
+    "inheritsNotice": "{language} sigue tus ajustes de Todos los idiomas. Cambia un ajuste y guarda para corregirlo en {language}.",
     "setForLanguage": "· ajustado para {language}",
     "resetToDefaults": "Restablecer los valores por defecto",
     "resetLanguage": "Restablecer {language}",
     "unsavedStatus": "La muestra de arriba enseña tus cambios. Guarda para aplicarlos al lector.",
-    "defaultsStatus": "Los valores por defecto son {fontSize}px, grosor {fontWeight}, interletraje 0 e interlineado {lineHeight}.",
+    "defaultsStatus": "Los valores por defecto son {fontFamily}, {fontSize}px, grosor {fontWeight}, interletraje 0 e interlineado {lineHeight}.",
     "resetStatus": "Al restablecer, {language} vuelve a seguir Todos los idiomas.",
     "controls": {
+      "fontFamily": {
+        "label": "Fuente",
+        "hint": "La lista muestra solo las fuentes que tienen todas las letras de {language}.",
+        "hintGlobal": "Una fuente se aplica solo a los idiomas cuyas letras tiene. Cada uno de los demás idiomas mantiene su propia fuente.",
+        "deviceFont": "La fuente de tu dispositivo"
+      },
       "fontSize": {
         "label": "Tamaño de letra",
         "hint": "El tamaño del texto de una lección."
@@ -41,7 +47,8 @@
         "label": "Interlineado",
         "hint": "El espacio entre las líneas, como múltiplo del tamaño de letra."
       }
-    }
+    },
+    "fontNotForLanguage": "{font} no tiene las letras de {language}. El lector mantiene la fuente de {language}. Para cambiarla, selecciona {language} arriba."
   },
   "practice": {
     "heading": "Práctica",
