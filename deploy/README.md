@@ -35,7 +35,11 @@ Root `docker-compose.yml` is the local path. This `deploy/docker-compose.yml` is
 
 Both files also carry `ghcr.io/heuwels/lector` as a commented-out line. Swap which line is active to pull the identical image without being counted; nothing else about the install changes.
 
-For cloud mode, Anki, backups, and adoption of self-host data, see the root [README.md](../README.md).
+The `ollama` service starts only when `COMPOSE_PROFILES=ollama` is in `.env`. Each key in `.env` also goes into the container, so a variable that the Compose file does not list still works.
+
+To let an AI agent do the install, give it [`AGENT-SETUP.md`](AGENT-SETUP.md).
+
+For cloud mode, Anki, backups, and adoption of self-host data, see the [docs](https://lector.dev/docs/).
 
 ## Text-to-speech server
 
