@@ -10,12 +10,15 @@ services:
     restart: unless-stopped
     volumes:
       - ollama-data:/root/.ollama
-    # Uncomment for GPU passthrough:
+    # NVIDIA GPU on Linux: remove the # from the block below. The host needs
+    # the NVIDIA Container Toolkit.
     # deploy:
     #   resources:
     #     reservations:
     #       devices:
-    #         - capabilities: [gpu]
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
 
   lector:
     # Pulled through registry.lector.dev, which counts pulls so we have a rough
