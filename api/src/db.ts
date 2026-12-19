@@ -1873,13 +1873,16 @@ export const db = new Proxy({} as Database, {
 });
 
 /**
- * Storage probe for /health. Returns the error message, or null when the data
- * dir is writable and the database opens.
+ * Storage probe for /health. Returns the error message, or null when the data,
+ * books and audio dirs and the database file are writable and the handle answers.
  */
 export function checkStorage(): string | null {
   try {
-    getDb();
-    fs.accessSync(DATA_DIR, fs.constants.W_OK);
+    const handle = getDb();
+    for (const target of [DATA_DIR, BOOKS_DIR, AUDIO_DIR, DB_PATH]) {
+      fs.accessSync(target, fs.constants.W_OK);
+    }
+    handle.prepare('select 1').get();
     return null;
   } catch (err) {
     return (err as Error).message;
