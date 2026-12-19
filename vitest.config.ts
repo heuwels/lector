@@ -6,7 +6,7 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     // api/ tests are written for bun:test and run via `bun test` (#110)
-    exclude: ['**/node_modules/**', '**/.claude/worktrees/**', '**/e2e/**', '**/api/**'],
+    exclude: ['**/node_modules/**', '**/.claude/worktrees/**', '**/e2e/**', '**/api/**', '**/apps/mobile/**'],
   },
   resolve: {
     alias: {
