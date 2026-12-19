@@ -111,6 +111,8 @@ export default defineConfig({
             // that opts into a language with no local copy starts a real
             // download from GitHub, mid-suite.
             DICT_FETCH: '0',
+            // Never call GitHub for release notes. The specs mock /api/releases.
+            RELEASE_FETCH: '0',
             PORT: apiPort,
             // Fixture starter pack for the seeding specs (#315) — a relative path
             // resolved against this server's cwd (./api). Real packs ship none yet;
@@ -142,6 +144,8 @@ export default defineConfig({
             // that opts into a language with no local copy starts a real
             // download from GitHub, mid-suite.
             DICT_FETCH: '0',
+            // Never call GitHub for release notes. The specs mock /api/releases.
+            RELEASE_FETCH: '0',
             PORT: authApiPort,
             LECTOR_MODE: 'cloud',
             BETTER_AUTH_SECRET: 'e2e-only-secret-0123456789abcdef',
@@ -172,6 +176,8 @@ export default defineConfig({
             // that opts into a language with no local copy starts a real
             // download from GitHub, mid-suite.
             DICT_FETCH: '0',
+            // Never call GitHub for release notes. The specs mock /api/releases.
+            RELEASE_FETCH: '0',
             PORT: isolationApiPort,
             LECTOR_MODE: 'cloud',
             BETTER_AUTH_SECRET: 'e2e-only-secret-0000000000000000',
@@ -202,6 +208,8 @@ export default defineConfig({
             // that opts into a language with no local copy starts a real
             // download from GitHub, mid-suite.
             DICT_FETCH: '0',
+            // Never call GitHub for release notes. The specs mock /api/releases.
+            RELEASE_FETCH: '0',
             PORT: billingApiPort,
             LECTOR_MODE: 'cloud',
             BETTER_AUTH_SECRET: 'e2e-only-secret-1111111111111111',
@@ -243,6 +251,8 @@ export default defineConfig({
             // that opts into a language with no local copy starts a real
             // download from GitHub, mid-suite.
             DICT_FETCH: '0',
+            // Never call GitHub for release notes. The specs mock /api/releases.
+            RELEASE_FETCH: '0',
             PORT: adminApiPort,
             LECTOR_MODE: 'cloud',
             BETTER_AUTH_SECRET: 'e2e-only-secret-2222222222222222',
@@ -273,6 +283,8 @@ export default defineConfig({
             // that opts into a language with no local copy starts a real
             // download from GitHub, mid-suite.
             DICT_FETCH: '0',
+            // Never call GitHub for release notes. The specs mock /api/releases.
+            RELEASE_FETCH: '0',
             PORT: freeApiPort,
             LECTOR_MODE: 'cloud',
             BETTER_AUTH_SECRET: 'e2e-only-secret-3333333333333333',

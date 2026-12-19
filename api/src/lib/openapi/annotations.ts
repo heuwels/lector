@@ -2994,6 +2994,39 @@ const serviceOps: Record<string, OperationDoc> = {
  * `--include-internal` produces a complete document for our own use.
  */
 const internalOps: Record<string, OperationDoc> = {
+  'GET /api/releases': {
+    summary: 'List the release notes',
+    description:
+      'Returns the app releases from GitHub, newest first, for the "What\'s new" dialog. The API keeps the list for six hours. `RELEASE_FETCH=0` stops the calls to GitHub.',
+    tag: 'Service',
+    responses: {
+      '200': {
+        description: 'The releases. The list is empty when GitHub does not answer.',
+        schema: {
+          type: 'object',
+          properties: {
+            enabled: { type: 'boolean' },
+            available: { type: 'boolean' },
+            releases: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  version: { type: 'string' },
+                  tag: { type: 'string' },
+                  title: { type: 'string' },
+                  body: { type: 'string', description: 'The release notes, as Markdown.' },
+                  publishedAt: { type: 'string', format: 'date-time' },
+                  url: { type: 'string', format: 'uri' },
+                },
+              },
+            },
+            releasesUrl: { type: 'string', format: 'uri' },
+          },
+        },
+      },
+    },
+  },
   'GET /api/email/unsubscribe': {
     summary: 'Show the stop-mail confirm page',
     tag: 'Service',

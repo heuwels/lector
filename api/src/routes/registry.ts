@@ -34,6 +34,7 @@ import onboarding from './onboarding';
 import learnerEvents from './learner-events';
 import emailUnsubscribe from './email-unsubscribe';
 import mcp from './mcp';
+import releases from './releases';
 
 export type RouteMount = {
   /** Mount prefix, exactly as `app.route()` receives it. */
@@ -97,4 +98,5 @@ export const routeMounts: readonly RouteMount[] = [
   { prefix: '/api/learner-events', app: learnerEvents },
   { prefix: '/api/email/unsubscribe', app: emailUnsubscribe },
   { prefix: '/api/mcp', app: mcp },
+  { prefix: '/api/releases', app: releases },
 ];

@@ -17,6 +17,7 @@ const TEST_KEYS = [
   'enabledLanguages',
   'glossLanguage',
   'glossLanguageOverrides',
+  'lastSeenRelease',
 ];
 
 function clear() {
@@ -58,6 +59,16 @@ describe('settings write validation (#233)', () => {
 
     expect((await putKey('timezone', 'Europe/Berlin')).status).toBe(200);
     expect(storedValue('timezone')).toBe(JSON.stringify('Europe/Berlin'));
+  });
+
+  test('lastSeenRelease takes a version and nothing else', async () => {
+    expect((await putKey('lastSeenRelease', '3.18.0')).status).toBe(200);
+    expect(storedValue('lastSeenRelease')).toBe(JSON.stringify('3.18.0'));
+
+    for (const bad of ['v3.18.0', '3.18', 'latest', 3, '3.18.0-3-gabc1234']) {
+      expect((await putKey('lastSeenRelease', bad)).status).toBe(400);
+    }
+    expect(storedValue('lastSeenRelease')).toBe(JSON.stringify('3.18.0'));
   });
 
   test('unknown key → 400 (per-key)', async () => {

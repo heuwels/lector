@@ -133,7 +133,11 @@
     "heading": "Acerca de",
     "build": "Versión",
     "commit": "Commit",
-    "built": "Compilado"
+    "built": "Compilado",
+    "update": "Actualización",
+    "updateAvailable": "{version} está disponible",
+    "upToDate": "Actualizado",
+    "whatsNew": "Novedades"
   },
   "glossLanguage": {
     "heading": "Significados",
