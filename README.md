@@ -30,12 +30,33 @@ Open [http://localhost:3400](http://localhost:3400). The UI uses port 3400 and t
 
 ## Set up with an AI agent
 
-An AI coding agent can do the install for you. The agent asks you about each setting, writes the files, starts Lector, and checks it. Paste this prompt into Claude Code, Codex, Cursor, or a similar agent on the server:
+An AI coding agent can do the install for you. The agent asks you about each setting, writes the files, starts Lector, and checks it. Run the agent on the server.
+
+**Claude Code.** Install the plugin, then run `/lector:lector-setup`:
+
+```text
+/plugin marketplace add heuwels/lector
+/plugin install lector@lector
+```
+
+On Claude Code 2.1.275 or later, one line also works: `/plugin install lector --marketplace heuwels/lector`.
+
+**Codex or Grok Build.** Install the skill, then run `$lector-setup` in Codex or `/lector-setup` in Grok:
+
+```bash
+mkdir -p ~/.agents/skills/lector-setup
+curl -fsSL -o ~/.agents/skills/lector-setup/SKILL.md \
+  https://raw.githubusercontent.com/heuwels/lector/master/plugins/lector/skills/lector-setup/SKILL.md
+```
+
+**A different agent.** Paste this prompt:
 
 ```text
 Read https://raw.githubusercontent.com/heuwels/lector/master/deploy/AGENT-SETUP.md
 and follow it to install Lector on this computer. Interview me before you write any file.
 ```
+
+The skill and the prompt use the same procedure, [`deploy/AGENT-SETUP.md`](deploy/AGENT-SETUP.md).
 
 ## Docs
 

@@ -1,6 +1,6 @@
 # Set up Lector with an AI agent
 
-This file is for an AI coding agent, for example Claude Code, Codex, or Cursor. A person gives you
+This file is for an AI coding agent, for example Claude Code, Codex, Grok Build, or Cursor. A person gives you
 this file to install a self-hosted Lector on a computer that they control. Do the steps in order.
 
 The human version of this procedure is at <https://lector.dev/docs/installation/>. The two files in
@@ -11,6 +11,8 @@ with these files, use the files.
 
 - Ask the user one question at a time. Give the default answer with each question.
 - If the user does not know an answer, use the default.
+- If the user says "defaults" at any time, use the default for each question that remains. Then
+  go to step 3.
 - Do not show a secret value in your output. If the user gives you a key, write it only into
   `.env`.
 - Do not use `sudo`, and do not install software, until the user agrees.
@@ -32,8 +34,25 @@ dictionaries together are about 2.6 GB. Ollama and one model need 5 GB to 10 GB 
 
 ## Step 2. Interview the user
 
-Ask these questions in this order. Record each answer. Do not write a file until the interview is
-complete.
+Do not write a file until the interview is complete.
+
+First, show the user this table of defaults. Then ask: "Do you want these defaults, or do you want
+to answer each question?"
+
+| Question       | Default                                  |
+| -------------- | ---------------------------------------- |
+| Folder         | `~/lector`                               |
+| Access         | Only this computer                       |
+| Port           | `3400`                                   |
+| Image address  | `registry.lector.dev`                    |
+| Version        | The newest version, with internet access |
+| Accounts       | One person with no login                 |
+| AI translation | No AI. The local dictionary only.        |
+| Languages      | Download each dictionary when you add it |
+| Speech         | The voice of the browser                 |
+
+If the user wants the defaults, go to step 3. If not, ask the questions below in this order. Tell
+the user that they can say "defaults" at any time to accept the remaining defaults.
 
 ### 2.1 Folder
 
@@ -83,11 +102,25 @@ For the second answer, put a `#` before the `registry.lector.dev` image line in
 ### 2.5 Version
 
 Ask: "Do you want the newest version on each update, or one fixed version?" The default is the
-newest version, `LECTOR_VERSION=latest`.
+newest version.
+
+Then ask: "Will this computer have an internet connection after the install?" The default is yes.
+
+Use the two answers to set `LECTOR_VERSION`:
+
+| Version | Internet after the install | `LECTOR_VERSION` | Other setting  |
+| ------- | -------------------------- | ---------------- | -------------- |
+| Newest  | Yes                        | `latest`         | None           |
+| Fixed   | Yes                        | `3.18.0`         | None           |
+| Newest  | No                         | `full`           | `DICT_FETCH=0` |
+| Fixed   | No                         | `3.18.0-full`    | `DICT_FETCH=0` |
 
 For a fixed version, get the latest release from
-<https://api.github.com/repos/heuwels/lector/releases/latest>. Use the `tag_name` with no `v`. For
-example, write `LECTOR_VERSION=3.18.0`. The value `v3.18.0` does not resolve.
+<https://api.github.com/repos/heuwels/lector/releases/latest>. Use the `tag_name` with no `v`. The
+value `v3.18.0` does not resolve.
+
+A `full` image holds every dictionary. It is about 2.6 GB larger. Without internet, Lector cannot
+download a dictionary, so it must use a `full` image.
 
 ### 2.6 Accounts
 
@@ -119,8 +152,30 @@ phrases, the tutor, and journal corrections. Ask: "Which AI do you want?"
 
 For a Claude plan, the user runs `claude setup-token` to get the token.
 
-For Ollama in Docker, ask which model to use. The default is `llama3.1:8b`. Write it to
-`OPENAI_COMPAT_MODEL`. Keep `OPENAI_COMPAT_URL` empty, because the default is the `ollama` service.
+For Ollama in Docker, keep `OPENAI_COMPAT_URL` empty, because the default is the `ollama` service.
+Then ask about the GPU and the model.
+
+#### Ollama: GPU
+
+Ask: "Does this computer have a GPU for the model?" Find the answer first if you can. On Linux, run
+`nvidia-smi` and `docker info`. On macOS, run `uname -m`.
+
+| GPU                      | What to do                                                                                                                       |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| An NVIDIA GPU on Linux   | Remove the `#` from the `deploy:` block under the `ollama` service in `docker-compose.yml`.                                      |
+| An AMD GPU on Linux      | Change the `ollama` image to `ollama/ollama:rocm`. Add the devices `/dev/kfd` and `/dev/dri` to the `ollama` service.            |
+| A Mac with Apple silicon | Docker cannot use the Mac GPU. Recommend the Ollama app on the Mac instead. Then use the OpenAI-compatible server answer below.  |
+| No GPU (default)         | Tell the user that a model on the CPU is slow. A word can take 10 seconds or more. Recommend a small model, or a cloud provider. |
+
+For an NVIDIA GPU, `docker info` must show `nvidia` in its runtimes. If it does not, the host needs
+the NVIDIA Container Toolkit. Give the user
+<https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html>. Do
+not install it without the permission of the user.
+
+#### Ollama: model
+
+Ask which model to use. With a GPU, the default is `llama3.1:8b`. With no GPU, the default is
+`llama3.2:3b`. Write the answer to `OPENAI_COMPAT_MODEL`.
 
 #### OpenAI-compatible server
 
@@ -163,15 +218,15 @@ needs 5 GB to 6 GB of memory.
 
 ### 2.8 Languages
 
+If the computer has no internet after the install, skip this question. The `full` image holds every
+dictionary.
+
 Ask: "Which languages will you study?" The list is at <https://lector.dev/docs/languages/>.
 
 - The default is to leave `DICT_LANGS` empty. Lector then downloads a dictionary when the user adds
   the language in the app.
 - To download dictionaries at the first start, write the codes to `DICT_LANGS`, for example
   `DICT_LANGS=es,fr`.
-
-Then ask: "Does this host have an internet connection after the install?" If the answer is no, set
-`LECTOR_VERSION=full` and `DICT_FETCH=0`. The `full` image holds every dictionary.
 
 ### 2.9 Speech
 
@@ -184,11 +239,6 @@ Ask: "Do you want text-to-speech?"
 | A speech server that runs now      | `TTS_URL`, and `TTS_MODEL` and `TTS_VOICE` if the server needs them |
 
 The speech server must accept `POST /v1/audio/speech`. Speaches and Kokoro-FastAPI are examples.
-
-### 2.10 Anki
-
-Ask: "Do you use Anki?" The answer changes no file. If the answer is yes, give the user the Lector
-Sync add-on in step 6.
 
 ## Step 3. Write the files
 
@@ -246,6 +296,6 @@ Give the user this information:
 - The folder that holds the files, and the `data` folder that holds the database.
 - The update commands: `docker compose pull`, then `docker compose up -d`.
 - The backup guide: <https://lector.dev/docs/backups/>.
-- If the user uses Anki: the Lector Sync add-on, code `1098736891`, at
+- For Anki: the Lector Sync add-on, code `1098736891`, at
   <https://ankiweb.net/shared/info/1098736891>. The setup is at <https://lector.dev/docs/anki/>.
 - Each setting that you changed. Give the names of keys, but not their values.
