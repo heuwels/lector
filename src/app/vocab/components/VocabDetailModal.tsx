@@ -1,7 +1,7 @@
 import { X } from 'lucide-react';
 import { useState } from 'react';
 import { VocabEntry, WordState } from '@/types';
-import { useTranslations } from '@/i18n';
+import { getFormatter, useTranslations } from '@/i18n';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog';
 
@@ -149,7 +149,7 @@ export default function VocabDetailModal({
           <div className="grid grid-cols-2 gap-4 text-sm">
             <div>
               {t.rich('added', {
-                date: new Date(entry.createdAt).toLocaleDateString('en-AU', {
+                date: getFormatter().dateTime(new Date(entry.createdAt), {
                   day: '2-digit',
                   month: 'short',
                   year: 'numeric',

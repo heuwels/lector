@@ -1,11 +1,15 @@
 import type { MetadataRoute } from 'next';
+import en from '@/i18n/messages/en';
+
+// A browser reads the manifest one time, when the app installs. It has no
+// interface language, so the manifest carries the English text.
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/',
-    name: 'Lector',
-    short_name: 'Lector',
-    description: 'Read in the language that you learn, mark words, and practise them.',
+    name: en.metadata.title,
+    short_name: en.metadata.title,
+    description: en.metadata.manifestDescription,
     start_url: '/',
     scope: '/',
     display: 'standalone',

@@ -520,7 +520,7 @@ export default function JournalPage() {
   }, [bodyText, showEditor, currentFace]);
 
   return (
-    <main className="mx-auto flex w-full max-w-5xl flex-col px-4 py-8 pb-24 sm:px-6 sm:pb-8 md:h-dvh lg:px-8">
+    <main className="mx-auto flex w-full max-w-5xl flex-col px-4 py-8 pb-24 sm:px-6 sm:pb-8 lg:h-dvh lg:px-8">
       <PageHeader title={t('heading')}>
         <Button onClick={handleNewEntry}>
           <Plus className="h-4 w-4" />
@@ -528,7 +528,7 @@ export default function JournalPage() {
         </Button>
       </PageHeader>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 md:flex-row md:items-stretch">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row lg:items-stretch">
         <EntrySidebar
           entries={entries}
           activeId={typeof activeId === 'string' && activeId !== 'new' ? activeId : null}

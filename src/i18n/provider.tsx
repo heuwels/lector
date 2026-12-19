@@ -29,6 +29,10 @@ export default function I18nProvider({ children }: { children: ReactNode }) {
       setCatalogue(next);
       document.documentElement.lang = next.locale;
       document.documentElement.dir = localeDirection(next.locale);
+      document.title = next.messages.metadata.title;
+      document
+        .querySelector('meta[name="description"]')
+        ?.setAttribute('content', next.messages.metadata.description);
     });
     return () => {
       cancelled = true;

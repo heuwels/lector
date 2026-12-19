@@ -63,7 +63,8 @@
   "interfaceLanguage": {
     "label": "Interface language",
     "hint": "The language of the menus and the buttons. It stays on this device.",
-    "partialNotice": "The translation into this language is not complete. Some screens stay in English."
+    "partialNotice": "The translation into this language is not complete. Some screens stay in English.",
+    "reviewNotice": "A machine translated this language. A person reviewed {reviewed, number} of {total, number} messages."
   },
   "timezone": {
     "heading": "Time Zone",

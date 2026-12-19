@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import { useFormatter, useTranslations } from '@/i18n';
+import { getFormatter, useFormatter, useTranslations } from '@/i18n';
 import { useIsDark } from '@/utils/hooks';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { DAYS_OF_WEEK } from './constants';
@@ -31,7 +31,7 @@ const ACTIVITY_TYPES: {
 // "Sat, 14 Jun 2026" — parse the parts so there's no UTC day-shift.
 function formatFullDate(dateStr: string): string {
   const [y, m, d] = dateStr.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('en-US', {
+  return getFormatter().dateTime(new Date(y, m - 1, d), {
     weekday: 'short',
     month: 'short',
     day: 'numeric',

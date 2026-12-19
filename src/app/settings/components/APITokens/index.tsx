@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button';
-import { useTranslations } from '@/i18n';
+import { getFormatter, useTranslations } from '@/i18n';
 import { ApiTokenMeta, createApiToken, getApiTokens, revokeApiToken } from '@/lib/data-layer';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -223,11 +223,11 @@ export default function APITokens() {
                 <div className="mt-1 text-xs text-muted-foreground">
                   {token.lastUsedAt
                     ? t('usedSummary', {
-                        created: new Date(token.createdAt).toLocaleDateString(),
-                        lastUsed: new Date(token.lastUsedAt).toLocaleDateString(),
+                        created: getFormatter().dateTime(new Date(token.createdAt), 'date'),
+                        lastUsed: getFormatter().dateTime(new Date(token.lastUsedAt), 'date'),
                       })
                     : t('neverUsedSummary', {
-                        created: new Date(token.createdAt).toLocaleDateString(),
+                        created: getFormatter().dateTime(new Date(token.createdAt), 'date'),
                       })}
                 </div>
               </div>

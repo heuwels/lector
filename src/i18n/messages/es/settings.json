@@ -63,7 +63,8 @@
   "interfaceLanguage": {
     "label": "Idioma de la interfaz",
     "hint": "El idioma de los menús y los botones. Se guarda en este dispositivo.",
-    "partialNotice": "La traducción a este idioma no está completa. Algunas pantallas siguen en inglés."
+    "partialNotice": "La traducción a este idioma no está completa. Algunas pantallas siguen en inglés.",
+    "reviewNotice": "Una máquina tradujo este idioma. Una persona revisó {reviewed, number} de {total, number} mensajes."
   },
   "timezone": {
     "heading": "Zona horaria",

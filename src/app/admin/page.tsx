@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import PageHeader from '@/components/PageHeader';
-import { useFormatter, useTranslations } from '@/i18n';
+import { getFormatter, useFormatter, useTranslations } from '@/i18n';
 import { useLectorMode } from '@/lib/use-env';
 import {
   getAdminSummary,
@@ -53,13 +53,13 @@ function formatDate(iso: string | null): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+  return getFormatter().dateTime(d, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 function formatDateTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString('en-US', {
+  return getFormatter().dateTime(d, {
     month: 'short',
     day: 'numeric',
     hour: '2-digit',

@@ -1,20 +1,8 @@
-import { readdirSync, readFileSync } from 'node:fs';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import nextVitals from 'eslint-config-next/core-web-vitals';
 import nextTs from 'eslint-config-next/typescript';
 import prettierConfig from 'eslint-config-prettier/flat';
 import i18next from 'eslint-plugin-i18next';
-
-// Files that still hold inline interface text. Each area has one list in
-// src/i18n/pending/. Remove a file from its list when you convert the file.
-const pendingDir = new URL('./src/i18n/pending/', import.meta.url);
-const i18nPendingFiles = process.env.I18N_LINT_ALL
-  ? []
-  : readdirSync(pendingDir)
-      .filter((name) => name.endsWith('.json'))
-      .flatMap((name) => JSON.parse(readFileSync(new URL(name, pendingDir), 'utf8')))
-      // A path such as `[id]` is a character class in a glob.
-      .map((path) => path.replace(/[[\]]/g, '\\$&'));
 
 const I18N_MESSAGE = 'Move this text to the message catalogue. Read docs/i18n.md';
 const TEXT_PROPERTIES = '/^(label|title|body|description|placeholder|message|heading|hint)$/';
@@ -33,7 +21,7 @@ const eslintConfig = defineConfig([
   prettierConfig,
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/**/*.test.{ts,tsx}', 'src/**/__tests__/**', 'src/i18n/**', ...i18nPendingFiles],
+    ignores: ['src/**/*.test.{ts,tsx}', 'src/**/__tests__/**', 'src/i18n/**'],
     plugins: { i18next },
     rules: {
       'i18next/no-literal-string': [
