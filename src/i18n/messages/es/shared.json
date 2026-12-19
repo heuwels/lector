@@ -79,5 +79,18 @@
     "clozeBuildFailed": "No se pudo crear el cloze: «{word}» no está en la frase",
     "queueFailed": "No se pudieron poner las tarjetas en cola para Anki"
   },
-  "admin": {}
+  "admin": {
+    "suspendFailed": "no se pudo suspender ({status})",
+    "restoreFailed": "no se pudo restaurar ({status})",
+    "compFailed": "no se pudo regalar ({status})",
+    "uncompFailed": "no se pudo quitar el regalo ({status})",
+    "impersonateFailed": "no se pudo ver como el usuario ({status})",
+    "exportFailed": "no se pudo exportar ({status})",
+    "mfaResetFailed": "No se pudo restablecer la MFA ({status})",
+    "passwordResetFailed": "No se pudo restablecer la contraseña ({status})",
+    "resendVerificationFailed": "No se pudo reenviar la verificación ({status})",
+    "verifyFailed": "No se pudo verificar ({status})",
+    "revokeSessionsFailed": "No se pudieron revocar las sesiones ({status})",
+    "paddleResyncFailed": "No se pudo resincronizar Paddle ({status})"
+  }
 }

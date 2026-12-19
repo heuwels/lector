@@ -13,6 +13,7 @@ import admin from './admin.json';
 import setup from './setup.json';
 import chat from './chat.json';
 import shared from './shared.json';
+import metadata from './metadata.json';
 
 /** One file for each namespace. The file name is the first segment of each message key. */
 const en = {
@@ -31,6 +32,7 @@ const en = {
   setup,
   chat,
   shared,
+  metadata,
 };
 
 export default en;

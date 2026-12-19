@@ -7,7 +7,7 @@ export type Locale = (typeof LOCALES)[number];
  * locale does not hold shows in English. The browser language never selects a
  * partial locale: the user selects it in Settings.
  */
-export const PARTIAL_LOCALES: readonly Locale[] = ['es'];
+export const PARTIAL_LOCALES: readonly Locale[] = [];
 
 /** The name of each locale in its own language, for the control in Settings. */
 export const LOCALE_NAMES: Record<Locale, string> = {

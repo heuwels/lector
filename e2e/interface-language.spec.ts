@@ -15,13 +15,17 @@ test.describe('Interface language', () => {
   test('the control changes the interface to Spanish and back', async ({ page }) => {
     const control = page.getByTestId('interface-language');
     await expect(control).toHaveValue('en');
-    await expect(page.getByTestId('interface-language-partial')).toHaveCount(0);
+    await expect(page.getByTestId('interface-language-review')).toHaveCount(0);
 
     await control.selectOption('es');
     await expect(page.getByRole('heading', { level: 1, name: 'Ajustes' })).toBeVisible();
     await expect(page.locator('aside').getByRole('link', { name: 'Biblioteca' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Apariencia' })).toBeVisible();
-    await expect(page.getByTestId('interface-language-partial')).toBeVisible();
+    await expect(page.getByTestId('interface-language-review')).toBeVisible();
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute(
+      'content',
+      /aprender idiomas/,
+    );
     await expect(page.locator('html')).toHaveAttribute('lang', 'es');
 
     // The selection stays after a new page load.
@@ -32,7 +36,23 @@ test.describe('Interface language', () => {
     await page.getByTestId('interface-language').selectOption('en');
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
     await expect(page.locator('aside').getByRole('link', { name: 'Library' })).toBeVisible();
-    await expect(page.getByTestId('interface-language-partial')).toHaveCount(0);
+    await expect(page.getByTestId('interface-language-review')).toHaveCount(0);
+  });
+
+  test('dates follow the interface language (#743)', async ({ page }) => {
+    await page.getByTestId('interface-language').selectOption('es');
+    await page.goto('/stats');
+    const today = page.getByTestId('stats-today');
+    // Playwright gives the browser the en-US locale, so Spanish uses the plain `es` tag.
+    const month = new Date().toLocaleDateString('es', { month: 'long' });
+    await expect(today).toContainText(`de ${month} de`);
+    await expect(today).toHaveText(/^[A-ZÁÉÍÓÚ]/);
+
+    await page.goto('/settings');
+    await page.getByTestId('interface-language').selectOption('en');
+    await page.goto('/stats');
+    const englishMonth = new Date().toLocaleDateString('en-US', { month: 'long' });
+    await expect(page.getByTestId('stats-today')).toContainText(englishMonth);
   });
 
   test('the practice hint names the language of meanings in Spanish', async ({ page }) => {
@@ -44,7 +64,7 @@ test.describe('Interface language', () => {
 test.describe('Interface language of a Spanish browser', () => {
   test.use({ locale: 'es-ES' });
 
-  // Spanish is a partial locale, so the browser language does not select it.
+  // Spanish is a complete locale, so the browser language selects it (#592).
   test('a lang parameter in a link selects Spanish and the Spanish meanings', async ({ page }) => {
     try {
       await page.goto('/?lang=es');
@@ -72,10 +92,14 @@ test.describe('Interface language of a Spanish browser', () => {
     }
   });
 
-  test('stays English until the user selects Spanish', async ({ page }) => {
+  test('follows the browser language until the user selects another', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/settings');
+    await expect(page.getByRole('heading', { level: 1, name: 'Ajustes' })).toBeVisible();
+    await expect(page.getByTestId('interface-language')).toHaveValue('es');
+
+    await page.getByTestId('interface-language').selectOption('en');
     await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-    await expect(page.getByTestId('interface-language')).toHaveValue('en');
+    await page.evaluate((key) => localStorage.removeItem(key), KEY);
   });
 });

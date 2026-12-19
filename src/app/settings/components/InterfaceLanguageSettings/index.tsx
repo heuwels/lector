@@ -9,11 +9,16 @@ import {
   useInterfaceLocale,
   useTranslations,
 } from '@/i18n';
+import reviewStatus from '@/i18n/review-status.json';
+
+// The counts come from scripts/i18n-status.mjs. English is the source text, so it has none.
+const REVIEW_STATUS: Partial<Record<string, { total: number; reviewed: number }>> = reviewStatus;
 
 /** The control for the language of the interface. It is a row of the Appearance block. */
 export default function InterfaceLanguageSettings() {
   const locale = useInterfaceLocale();
   const t = useTranslations('settings.interfaceLanguage');
+  const review = REVIEW_STATUS[locale];
 
   return (
     <div className="mt-6">
@@ -42,6 +47,11 @@ export default function InterfaceLanguageSettings() {
       {isPartialLocale(locale) && (
         <p data-testid="interface-language-partial" className="mt-2 text-xs text-muted-foreground">
           {t('partialNotice')}
+        </p>
+      )}
+      {review && review.reviewed < review.total && (
+        <p data-testid="interface-language-review" className="mt-2 text-xs text-muted-foreground">
+          {t('reviewNotice', { reviewed: review.reviewed, total: review.total })}
         </p>
       )}
     </div>

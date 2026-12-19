@@ -58,6 +58,21 @@ and follow it to install Lector on this computer. Interview me before you write 
 
 The skill and the prompt use the same procedure, [`deploy/AGENT-SETUP.md`](deploy/AGENT-SETUP.md).
 
+## Interface languages
+
+The interface is in English and in Spanish. Lector uses the language of the browser. To select a different language, open Settings, then Appearance.
+
+The first version of each translation is a machine translation. A person then reviews it. The table shows the progress. Run `npm run i18n:status` to update it. Read [docs/i18n.md](docs/i18n.md#review-a-translation) to record a review.
+
+<!-- i18n-status:start -->
+
+| Language       | Messages | Translated   | Reviewed by a person |
+| -------------- | -------- | ------------ | -------------------- |
+| English (`en`) | 1,523    | Source text  | Source text          |
+| Spanish (`es`) | 1,523    | 1,523 (100%) | 0 (0%)               |
+
+<!-- i18n-status:end -->
+
 ## Docs
 
 The docs at [lector.dev/docs](https://lector.dev/docs/) hold the full reference:

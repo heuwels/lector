@@ -39,9 +39,9 @@ export default function NotebookPage({
   const { day, month, year } = splitDateParts(entryDate);
 
   return (
-    <div className="relative flex min-h-[32rem] min-w-0 flex-1 flex-col md:min-h-0">
-      <div className="absolute inset-y-3 -left-2 w-3 rounded-l-sm bg-[color-mix(in_srgb,var(--lip)_80%,var(--card))] md:inset-y-4" />
-      <div className="journal-spine relative flex min-h-[32rem] flex-1 flex-col overflow-hidden rounded-l-sm rounded-r-2xl border border-border bg-card md:min-h-0">
+    <div className="relative flex min-h-[32rem] min-w-0 flex-1 flex-col lg:min-h-0">
+      <div className="absolute inset-y-3 -left-2 w-3 rounded-l-sm bg-[color-mix(in_srgb,var(--lip)_80%,var(--card))] lg:inset-y-4" />
+      <div className="journal-spine relative flex min-h-[32rem] flex-1 flex-col overflow-hidden rounded-l-sm rounded-r-2xl border border-border bg-card lg:min-h-0">
         <header className="flex h-16 shrink-0 items-center gap-3 border-b border-[var(--lip)] px-5 sm:px-8">
           {onTitleChange ? (
             <input
@@ -71,8 +71,8 @@ export default function NotebookPage({
           </div>
         </header>
 
-        <div className="relative flex-1 md:min-h-0 md:overflow-y-auto">
-          <div className="journal-lines relative flex min-h-[24rem] flex-col pl-12 sm:pl-16 md:min-h-full [&>*]:flex-1">
+        <div className="relative flex-1 lg:min-h-0 lg:overflow-y-auto">
+          <div className="journal-lines relative flex min-h-[24rem] flex-col pl-12 sm:pl-16 lg:min-h-full [&>*]:flex-1">
             <div className="journal-margin absolute top-0 bottom-0 left-10 w-px sm:left-14" />
             {children}
           </div>

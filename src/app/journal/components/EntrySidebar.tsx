@@ -93,11 +93,11 @@ export default function EntrySidebar({
 
   return (
     <aside
-      className="flex w-full shrink-0 flex-col md:h-full md:w-60"
+      className="flex w-full shrink-0 flex-col lg:h-full lg:w-60"
       data-testid="journal-timeline"
     >
       <h2 className="mb-1 px-1 text-sm font-medium text-muted-foreground">{t('heading')}</h2>
-      <ol className="relative max-h-64 min-h-0 flex-1 overflow-y-auto pr-1 pb-4 pl-6 md:max-h-none">
+      <ol className="relative max-h-64 min-h-0 flex-1 overflow-y-auto pr-1 pb-4 pl-6 lg:max-h-none">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute top-3 bottom-3 left-[7px] w-px bg-border"
