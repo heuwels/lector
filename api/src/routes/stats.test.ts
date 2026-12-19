@@ -1,5 +1,5 @@
 import '../test-guard';
-import { describe, test, expect, beforeEach, afterEach } from 'bun:test';
+import { describe, test, expect, beforeEach, afterEach, setSystemTime } from 'bun:test';
 import { db } from '../db';
 
 const { default: app } = await import('../routes/stats');
@@ -115,19 +115,51 @@ describe('GET /api/stats/activity — app-wide heatmap series (#238)', () => {
       'INSERT INTO dailyStats (date, language, dictionaryLookups, clozePracticed) VALUES (?, ?, ?, ?)',
     ).run('2026-06-01', 'de', 0, 7);
     // A de-only day — the language-scoped af series would render this empty.
-    db.prepare(
-      'INSERT INTO dailyStats (date, language, minutesRead) VALUES (?, ?, ?)',
-    ).run('2026-06-02', 'de', 12);
+    db.prepare('INSERT INTO dailyStats (date, language, minutesRead) VALUES (?, ?, ?)').run(
+      '2026-06-02',
+      'de',
+      12,
+    );
 
     const res = await app.request('/activity');
     expect(res.status).toBe(200);
     const rows = (await res.json()) as {
-      date: string; dictionaryLookups: number; clozePracticed: number; minutesRead: number;
+      date: string;
+      dictionaryLookups: number;
+      clozePracticed: number;
+      minutesRead: number;
     }[];
 
     expect(rows.length).toBe(2);
     expect(rows[0]).toMatchObject({ date: '2026-06-01', dictionaryLookups: 3, clozePracticed: 7 });
     // The de-only day is present regardless of the active language.
     expect(rows[1]).toMatchObject({ date: '2026-06-02', minutesRead: 12 });
+  });
+});
+
+describe('stats /today time zone', () => {
+  beforeEach(() => {
+    reset();
+    db.prepare("DELETE FROM settings WHERE key = 'timezone'").run();
+    setSystemTime(new Date('2026-12-18T21:00:00Z')); // 08:00 on 19 Dec in Sydney
+  });
+  afterEach(() => {
+    reset();
+    setSystemTime();
+  });
+
+  test('with no saved zone, a lookup counts on the date of the zone the client sent', async () => {
+    setLang('af');
+    const res = await app.request('/today?language=af', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', 'X-Lector-Time-Zone': 'Australia/Sydney' },
+      body: JSON.stringify({ field: 'dictionaryLookups', amount: 1 }),
+    });
+    expect(res.status).toBe(200);
+
+    const rows = db
+      .prepare("SELECT date, dictionaryLookups FROM dailyStats WHERE language = 'af'")
+      .all();
+    expect(rows).toEqual([{ date: '2026-12-19', dictionaryLookups: 1 }]);
   });
 });

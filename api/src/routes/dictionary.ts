@@ -4,7 +4,7 @@ import { getCurrentUserId } from '../lib/user';
 import { db } from '../db';
 import { resolveLanguage } from '../lib/active-language';
 import { resolveGlossLanguage } from '../lib/gloss-language';
-import { getTodayDate } from '../lib/dates';
+import { getTodayDate, requestTimeZone } from '../lib/dates';
 import { recordStudySessionPing } from '../lib/study-session';
 import {
   acceptedCacheContentBytes,
@@ -26,8 +26,8 @@ const MAX_CACHE_BODY_BYTES = 256 * 1024;
 // on the looked-up language's row) plus a dictionaryLookups bump, so daily lookup
 // stats stay accurate when the local DB serves a hit instead of the AI path. Both
 // writes target the looked-up language's (date, language) row.
-function recordDictionaryLookup(userId: string, language: string) {
-  const today = getTodayDate(userId);
+function recordDictionaryLookup(userId: string, language: string, requestZone: string | undefined) {
+  const today = getTodayDate(userId, requestZone);
   const verdict = recordStudySessionPing(userId, language, today);
   if (!verdict.allowed) return;
   db.prepare(
@@ -58,7 +58,7 @@ export function makeDictionaryRoutes(
       // accepted-translation cache (#584). On a miss the client asks the AI model.
       const gloss = resolveGlossLanguage(userId, lang);
       const entry = lookupWord(userId, word.trim(), lang, gloss.code);
-      if (entry) recordDictionaryLookup(userId, lang);
+      if (entry) recordDictionaryLookup(userId, lang, requestTimeZone(c));
 
       // A dictionary word can also have a meaning that the user accepted (#621). The reader
       // shows the two together, so a later lookup needs no AI call.

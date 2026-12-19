@@ -68,7 +68,6 @@
   "timezone": {
     "heading": "Time Zone",
     "description": "Daily stats, streaks and review days roll over at midnight in this time zone.",
-    "auto": "Auto — server time zone",
     "useDevice": "Use this device's time zone ({timezone})",
     "updated": "Timezone updated to {timezone}",
     "updateFailed": "Failed to change timezone"
