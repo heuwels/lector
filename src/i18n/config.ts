@@ -18,11 +18,7 @@ export const LOCALE_NAMES: Record<Locale, string> = {
 /** The direction of a run of text. */
 export type TextDirection = 'ltr' | 'rtl';
 
-/**
- * The direction of the interface text of each locale (#593). The provider sets
- * it on `<html dir>`. A right-to-left locale changes the direction of the
- * whole interface, and `TargetText` keeps the study text in its own direction.
- */
+/** The provider sets the direction of the active locale on `<html dir>`. */
 export const LOCALE_DIRECTIONS: Record<Locale, TextDirection> = {
   en: 'ltr',
   es: 'ltr',

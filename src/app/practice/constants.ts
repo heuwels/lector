@@ -45,9 +45,5 @@ export const DICTATION_MAX_REPLAYS = 3;
 // Playback speed multipliers offered during dictation (× the normal TTS rate).
 export const DICTATION_SPEEDS = [1, 0.75, 0.5] as const;
 
-/**
- * The language of the translation of each cloze sentence. The sentence banks
- * and the `clozeSentences` table hold English for every gloss language (#717).
- * The feedback isolates the translation in this language (#593).
- */
+/** The sentence banks hold English translations for every gloss language (#717). */
 export const CLOZE_TRANSLATION_LANGUAGE = 'en' as const;
