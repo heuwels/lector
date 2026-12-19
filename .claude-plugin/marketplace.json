@@ -1,0 +1,14 @@
+{
+  "name": "lector",
+  "description": "Plugins for Lector, the language-learning reader.",
+  "owner": {
+    "name": "heuwels"
+  },
+  "plugins": [
+    {
+      "name": "lector",
+      "source": "./plugins/lector",
+      "description": "Install a self-hosted Lector with an interview about each setting."
+    }
+  ]
+}
