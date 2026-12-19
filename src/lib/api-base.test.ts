@@ -1,5 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { apiBase, apiUrl, apiFetch, lectorMode, isAuthRoute, isBareRoute } from './api-base';
+import {
+  apiBase,
+  apiUrl,
+  apiFetch,
+  lectorMode,
+  isAuthRoute,
+  isBareRoute,
+  markTimeZoneSaved,
+  TIME_ZONE_HEADER,
+} from './api-base';
 
 // The module reads `window.__ENV__` (browser) or `process.env` (server) at
 // call time, so each test sets the environment it needs and restores after.
@@ -157,7 +166,10 @@ describe('apiFetch', () => {
     const init = { method: 'POST', body: '{}' };
     await apiFetch('/api/vocab', init);
 
-    expect(fetchMock).toHaveBeenCalledWith('http://localhost:3457/api/vocab', init);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://localhost:3457/api/vocab',
+      expect.objectContaining(init),
+    );
   });
 
   it('returns a synthetic JSON 502 when fetch rejects (API unreachable)', async () => {
@@ -198,5 +210,26 @@ describe('apiFetch authRedirect (#616)', () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('{}', { status: 401 }));
     await apiFetch('/api/journal/x');
     expect(replace).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('apiFetch time zone header', () => {
+  it('sends the device zone until the setting is saved, then stops', async () => {
+    setWindowEnv('http://localhost:3457');
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('{}', { status: 200 }));
+    const sentZone = (call: number) =>
+      new Headers((fetchMock.mock.calls[call][1] as RequestInit).headers).get(TIME_ZONE_HEADER);
+
+    await apiFetch('/api/stats/today', { headers: { 'Content-Type': 'application/json' } });
+    expect(sentZone(0)).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    expect(
+      new Headers((fetchMock.mock.calls[0][1] as RequestInit).headers).get('Content-Type'),
+    ).toBe('application/json');
+
+    markTimeZoneSaved();
+    await apiFetch('/api/stats/today');
+    expect(sentZone(1)).toBeNull();
   });
 });

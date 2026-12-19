@@ -60,7 +60,8 @@ Maps of every app domain are in `docs/flows/`. Open `docs/flows/index.html` to w
 
 ## Dates, Streaks & Time Zone
 
-- Day rollover (daily stats, streaks, review days) uses the `timezone` setting (Settings → Time Zone), falling back to the server's zone — never raw UTC. Server helper: `api/src/lib/dates.ts` (`getTodayDate()`); pure client-side math in `src/lib/dates.ts`.
+- Day rollover (daily stats, streaks, review days) uses the `timezone` setting (Settings → Time Zone). Server helper: `api/src/lib/dates.ts` (`getTodayDate()`). Client-side date math is in `src/lib/dates.ts`.
+- When the setting is empty, `TimeZoneSync` saves the zone of the device. Until the save completes, `apiFetch` sends the `X-Lector-Time-Zone` header. A route that dates a write must pass `requestTimeZone(c)` to `getTodayDate()`. Without a setting or a header, the server uses its own zone, which is UTC in a container.
 - One streak definition app-wide: a day is active if it has any dictionary lookups, cloze practice, or reading minutes. Computed by `computeStreaks` (`src/lib/streak.ts`, mirrored in `api/src/lib/streak.ts`), served by `/api/stats/streak` (current + longest). Pages must not compute their own streaks.
 - Pure helpers used on both sides (e.g. `dates`, `streak`, `stats-derive`) are mirrored between the client `src/lib/` copy and the Hono `api/src/lib/` copy — keep them in sync when editing. The Hono API owns the DB; the client copies are for rendering only.
 
