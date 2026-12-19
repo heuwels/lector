@@ -11,7 +11,7 @@ import { getActiveLanguage } from '@/lib/data-layer';
 import { apiFetch } from '@/lib/api-base';
 import TargetText from '@/components/TargetText';
 import { useTranslations } from '@/i18n';
-import { MASTERY_LABEL_KEYS } from '@/app/practice/constants';
+import { CLOZE_TRANSLATION_LANGUAGE, MASTERY_LABEL_KEYS } from '@/app/practice/constants';
 
 export default function ClozeFeedback({
   isCorrect,
@@ -97,8 +97,8 @@ export default function ClozeFeedback({
         {!isCorrect && (
           <div className="flex items-center gap-2 text-sm">
             <span className="font-medium text-muted-foreground">{t('yourAnswer')}</span>
-            {/* Target-language text on the same line as an English label, so
-                the chip needs its own direction (#253). */}
+            {/* Study-language text on the same line as an interface label, so
+                the chip needs its own direction (#253, #593). */}
             <TargetText
               as="span"
               className="rounded bg-[color-mix(in_srgb,var(--destructive)_12%,var(--card))] px-2 py-0.5 font-medium text-destructive line-through"
@@ -125,7 +125,9 @@ export default function ClozeFeedback({
       {/* Translation */}
       <div className="mb-4 rounded-lg bg-muted p-3">
         <p className="text-sm font-medium text-muted-foreground">{t('translation')}</p>
-        <p className="text-foreground">{translation}</p>
+        <TargetText as="p" language={CLOZE_TRANSLATION_LANGUAGE} className="text-foreground">
+          {translation}
+        </TargetText>
       </div>
 
       {/* Mastery progress */}

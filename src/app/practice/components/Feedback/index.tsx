@@ -11,7 +11,7 @@ import { queueForAnki } from '@/lib/anki-queue';
 import { useAnkiTransport } from '@/lib/anki-transport';
 import { clozeTokenSeparator, foldWord, resolveClozeTokens } from '@/lib/languages';
 import { getVocabByText, saveVocab } from '@/lib/data-layer';
-import { ANKI_CLOZE_DECK_SETTING_KEY } from '../../constants';
+import { ANKI_CLOZE_DECK_SETTING_KEY, CLOZE_TRANSLATION_LANGUAGE } from '../../constants';
 import { CurrentSentence, IFeedbackData } from '../../types';
 import { canSpeak, speak } from '@/lib/tts';
 import { useActiveLanguage } from '@/utils/hooks';
@@ -135,10 +135,10 @@ export default function Feedback({
             </Button>
           )}
         </div>
-        {/* The sentence lays out in its own direction (#253): the tokens have to
-            read right to left for Arabic, and the sentence-final full stop
-            belongs at the end of the run and not at the paragraph's left edge.
-            The English translation below stays ltr because the run is isolated. */}
+        {/* The sentence lays out in its own direction (#253, #593): the tokens
+            read in the direction of the study language, and the sentence-final
+            full stop belongs at the end of the run, whatever the direction of
+            the interface. The translation below gets its own direction too. */}
         <TargetText className="text-xl leading-relaxed font-medium text-foreground" as="p">
           {current &&
             resolveClozeTokens(current.sentence.sentence, current.sentence.tokens).map(
@@ -187,9 +187,13 @@ export default function Feedback({
               ),
             )}
         </TargetText>
-        <p className="mt-2 text-base text-muted-foreground italic">
+        <TargetText
+          as="p"
+          language={CLOZE_TRANSLATION_LANGUAGE}
+          className="mt-2 text-base text-muted-foreground italic"
+        >
           {current && current.sentence.translation}
-        </p>
+        </TargetText>
       </div>
 
       <ClozeFeedback

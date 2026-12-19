@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { getCurrentUserId } from '../lib/user';
 import { db } from '../db';
-import { getTodayDate } from '../lib/dates';
+import { getTodayDate, requestTimeZone } from '../lib/dates';
 import { resolveLanguage } from '../lib/active-language';
 import { recordStudySessionPing } from '../lib/study-session';
 import { planLimitResponse } from '../lib/entitlements';
@@ -37,7 +37,7 @@ function getDayActivity(userId: string, date: string): DayActivity {
 // Guardian MCP to poll. Aggregated across languages (app-wide).
 app.get('/', (c) => {
   const userId = getCurrentUserId(c);
-  const today = getTodayDate(userId);
+  const today = getTodayDate(userId, requestTimeZone(c));
   const activity = getDayActivity(userId, today);
 
   return c.json({
@@ -55,7 +55,7 @@ app.get('/', (c) => {
 // start time once per day, on the active language's row (compound PK).
 app.post('/', (c) => {
   const userId = getCurrentUserId(c);
-  const today = getTodayDate(userId);
+  const today = getTodayDate(userId, requestTimeZone(c));
   const lang = resolveLanguage(c.req.query('language'), userId);
 
   const verdict = recordStudySessionPing(userId, lang, today);

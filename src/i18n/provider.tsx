@@ -5,6 +5,7 @@ import { IntlProvider } from 'use-intl';
 import { formats } from './formats';
 import { useInterfaceLocale } from './locale-store';
 import SignupLanguage from './SignupLanguage';
+import { localeDirection } from './config';
 import { DEFAULT_CATALOGUE, loadCatalogue } from './messages';
 import { activeCatalogue, formatLocale, setActiveCatalogue, TIME_ZONE } from './translator';
 
@@ -27,6 +28,7 @@ export default function I18nProvider({ children }: { children: ReactNode }) {
       setActiveCatalogue(next);
       setCatalogue(next);
       document.documentElement.lang = next.locale;
+      document.documentElement.dir = localeDirection(next.locale);
       document.title = next.messages.metadata.title;
       document
         .querySelector('meta[name="description"]')

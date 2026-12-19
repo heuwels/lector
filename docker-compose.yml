@@ -1,16 +1,24 @@
 services:
+  # Optional local model server. It does not start by default. To start it,
+  # run `docker compose --profile ollama up -d`, then pull a model:
+  # `docker compose exec ollama ollama pull llama3.1:8b`. Then set
+  # LLM_PROVIDER=openai.
   ollama:
     image: ollama/ollama:latest
+    profiles: ["ollama"]
     container_name: lector-ollama
     restart: unless-stopped
     volumes:
       - ollama-data:/root/.ollama
-    # Uncomment for GPU passthrough:
+    # NVIDIA GPU on Linux: remove the # from the block below. The host needs
+    # the NVIDIA Container Toolkit.
     # deploy:
     #   resources:
     #     reservations:
     #       devices:
-    #         - capabilities: [gpu]
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
 
   lector:
     # Pulled through registry.lector.dev, which counts pulls so we have a rough
@@ -22,8 +30,6 @@ services:
     # image: ghcr.io/heuwels/lector:latest
     container_name: lector
     restart: unless-stopped
-    depends_on:
-      - ollama
     ports:
       - "3400:3000"
       - "3457:3457"

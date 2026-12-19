@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { getCurrentUserId } from '../lib/user';
 import { db, VocabRow, AnkiCardType, WordState } from '../db';
 import { getActiveLanguageCode, packForLanguage, resolveLanguage } from '../lib/active-language';
-import { getTodayDate } from '../lib/dates';
+import { getTodayDate, requestTimeZone } from '../lib/dates';
 import { foldWord, getLanguageConfig } from '../lib/languages';
 import {
   ankiCardToState,
@@ -1107,7 +1107,8 @@ app.post('/sync-reviews', async (c) => {
   const result = upsertAnkiReviewDays(userId, normalized);
   if (!result.verdict.allowed) return planLimitResponse(c, result.verdict);
 
-  const reviewsToday = normalized.find(([d]) => d === getTodayDate(userId))?.[1] ?? 0;
+  const today = getTodayDate(userId, requestTimeZone(c));
+  const reviewsToday = normalized.find(([d]) => d === today)?.[1] ?? 0;
 
   return c.json({ connected: true, synced: result.synced, reviewsToday });
 });

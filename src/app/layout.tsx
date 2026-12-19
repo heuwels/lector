@@ -9,6 +9,7 @@ import ChatWidget from '@/components/ChatWidget';
 import OfflineSync from '@/components/OfflineSync';
 import ServiceWorker from '@/components/ServiceWorker';
 import SetupGuard from '@/components/SetupGuard';
+import TimeZoneSync from '@/components/TimeZoneSync';
 import './globals.css';
 import NavHeader from '@/components/NavHeader';
 import I18nProvider from '@/i18n/provider';
@@ -47,7 +48,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" dir="ltr" suppressHydrationWarning>
       <head>
         {/* Runtime browser config: docker-entrypoint.sh writes /__env.js from
             the container's env (API_URL, LECTOR_MODE); the client reads it as
@@ -82,6 +83,7 @@ export default function RootLayout({
               <BillingGuard>
                 <SetupGuard>
                   <OfflineSync />
+                  <TimeZoneSync />
                   {children}
                 </SetupGuard>
               </BillingGuard>

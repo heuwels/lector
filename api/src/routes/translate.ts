@@ -21,6 +21,7 @@ import {
   buildWordEntryPrompt,
 } from '../lib/translate-prompts';
 import { recordStudySessionPing } from '../lib/study-session';
+import { getTodayDate, requestTimeZone } from '../lib/dates';
 import { notifyGlossCapHit } from '../lib/lifecycle-email';
 import {
   entitlements,
@@ -267,7 +268,7 @@ export function makeTranslateRoutes({
       parsed.value.sentence,
       glossLangName,
     );
-    recordStudySessionPing(userId, lang);
+    recordStudySessionPing(userId, lang, getTodayDate(userId, requestTimeZone(c)));
 
     const reservation = reserve(c, engine, userId, metricForGloss(resolved));
     if (reservation instanceof Response) return reservation;
@@ -361,7 +362,7 @@ export function makeTranslateRoutes({
     const langConfig = getLanguageConfig(lang);
     const langName = langConfig.name;
     const glossLangName = resolveGlossLanguage(userId, lang).name;
-    recordStudySessionPing(userId, lang);
+    recordStudySessionPing(userId, lang, getTodayDate(userId, requestTimeZone(c)));
 
     const metric: MeteredMetric = managedFree
       ? type === 'phrase'

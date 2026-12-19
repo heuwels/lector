@@ -271,7 +271,6 @@ describe('I18nProvider', () => {
     expect(html).toContain(
       'Daily stats, streaks and review days roll over at midnight in this time zone.',
     );
-    expect(html).toContain('<option value="" selected="">Auto — server time zone</option>');
   });
 });
 

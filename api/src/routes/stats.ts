@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { db, DailyStatsRow } from '../db';
 import { resolveLanguage } from '../lib/active-language';
 import { getCurrentUserId } from '../lib/user';
-import { getTodayDate, addDaysToDateString } from '../lib/dates';
+import { getTodayDate, addDaysToDateString, requestTimeZone } from '../lib/dates';
 import { activeDateSet, computeStreaks } from '../lib/streak';
 import { deriveReadingStats } from '../lib/stats-derive';
 import { deriveCefrProgress } from '../lib/cefr';
@@ -28,7 +28,7 @@ app.get('/', (c) => {
     query += ' AND date BETWEEN ? AND ?';
     params.push(startDate, endDate);
   } else if (days) {
-    const end = getTodayDate(userId);
+    const end = getTodayDate(userId, requestTimeZone(c));
     const start = addDaysToDateString(end, -(parseInt(days) - 1));
     query += ' AND date BETWEEN ? AND ?';
     params.push(start, end);
@@ -44,7 +44,7 @@ app.get('/', (c) => {
 app.get('/today', (c) => {
   const userId = getCurrentUserId(c);
   const lang = resolveLanguage(c.req.query('language'), userId);
-  const today = getTodayDate(userId);
+  const today = getTodayDate(userId, requestTimeZone(c));
   let stats = db
     .prepare('SELECT * FROM dailyStats WHERE userId = ? AND date = ? AND language = ?')
     .get(userId, today, lang) as DailyStatsRow | undefined;
@@ -72,7 +72,7 @@ app.get('/today', (c) => {
 app.put('/today', async (c) => {
   const userId = getCurrentUserId(c);
   const lang = resolveLanguage(c.req.query('language'), userId);
-  const today = getTodayDate(userId);
+  const today = getTodayDate(userId, requestTimeZone(c));
   const body = await c.req.json();
 
   const field = body.field as string;
@@ -157,7 +157,7 @@ app.get('/fluency', (c) => {
     deriveCefrProgress(totalKnownWords);
 
   // Weekly growth: words marked known in last 7 days vs previous 7 days
-  const today = getTodayDate(userId);
+  const today = getTodayDate(userId, requestTimeZone(c));
   const weekStart = addDaysToDateString(today, -6);
   const prevWeekStart = addDaysToDateString(today, -13);
   const prevWeekEnd = addDaysToDateString(today, -7);
@@ -216,7 +216,7 @@ app.get('/fluency', (c) => {
 // streaks (the deleted Next route had no filter).
 app.get('/streak', (c) => {
   const userId = getCurrentUserId(c);
-  const today = getTodayDate(userId);
+  const today = getTodayDate(userId, requestTimeZone(c));
 
   // App-wide across languages, but strictly one user's rows.
   const rows = db

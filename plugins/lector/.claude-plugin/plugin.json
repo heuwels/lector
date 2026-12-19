@@ -1,0 +1,10 @@
+{
+  "name": "lector",
+  "description": "Install a self-hosted Lector with an interview about each setting.",
+  "homepage": "https://lector.dev/docs/agent-setup/",
+  "repository": "https://github.com/heuwels/lector",
+  "license": "AGPL-3.0-only",
+  "author": {
+    "name": "heuwels"
+  }
+}

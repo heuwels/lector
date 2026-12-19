@@ -181,6 +181,26 @@ export interface ApiFetchOptions {
   authRedirect?: boolean;
 }
 
+/** Mirrors TIME_ZONE_HEADER in api/src/lib/dates.ts. */
+export const TIME_ZONE_HEADER = 'X-Lector-Time-Zone';
+
+let timeZoneSaved = false;
+
+/**
+ * Stops the time zone header once the `timezone` setting holds a zone. The
+ * header makes a cross-origin GET send a CORS preflight, so it is temporary.
+ */
+export function markTimeZoneSaved(): void {
+  timeZoneSaved = true;
+}
+
+function withTimeZoneHeader(init: RequestInit | undefined): RequestInit | undefined {
+  if (timeZoneSaved || typeof window === 'undefined') return init;
+  const headers = new Headers(init?.headers);
+  headers.set(TIME_ZONE_HEADER, Intl.DateTimeFormat().resolvedOptions().timeZone);
+  return { ...init, headers };
+}
+
 export async function apiFetch(
   path: string,
   init?: RequestInit,
@@ -188,6 +208,7 @@ export async function apiFetch(
 ): Promise<Response> {
   const cloud = lectorMode() === 'cloud';
   const redirect = options.authRedirect !== false;
+  init = withTimeZoneHeader(init);
   try {
     // Cloud sessions are cookies (#218/#220). Same-origin (the prod path-split
     // deploy) sends them regardless; cross-origin (dev: UI :3456 → API :3467)

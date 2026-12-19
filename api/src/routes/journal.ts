@@ -19,7 +19,7 @@ import {
   journalContentBytes,
 } from '../lib/storage-limits';
 import { validateDateKey, validateOptionalLanguage } from '../lib/persisted-input';
-import { getTodayDate } from '../lib/dates';
+import { getTodayDate, requestTimeZone } from '../lib/dates';
 import {
   MAX_TITLE_LENGTH,
   parseCritique,
@@ -95,7 +95,7 @@ app.get('/', (c) => {
 app.get('/stats', (c) => {
   const userId = getCurrentUserId(c);
   const lang = resolveLanguage(c.req.query('language'), userId);
-  const today = getTodayDate(userId);
+  const today = getTodayDate(userId, requestTimeZone(c));
   const row = db
     .prepare(
       `SELECT
@@ -151,7 +151,7 @@ app.post('/', async (c) => {
   const languageError = validateOptionalLanguage(language);
   if (languageError) return c.json({ error: languageError }, 400);
   const lang = resolveLanguage(language, userId);
-  const date = entryDate || getTodayDate(userId);
+  const date = entryDate || getTodayDate(userId, requestTimeZone(c));
   const now = new Date().toISOString();
   const bodyText = body || '';
   const wordCount = countTypedWords(bodyText, getLanguageConfig(lang));

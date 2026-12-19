@@ -1,7 +1,14 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { DEFAULT_LOCALE, LOCALE_STORAGE_KEY, resolveLocale, type Locale } from './config';
+import {
+  DEFAULT_LOCALE,
+  LOCALE_STORAGE_KEY,
+  localeDirection,
+  resolveLocale,
+  type Locale,
+  type TextDirection,
+} from './config';
 
 const LOCALE_CHANGED_EVENT = 'lector-interface-language-changed';
 
@@ -34,6 +41,11 @@ function subscribe(onChange: () => void): () => void {
 }
 
 /** The prerendered HTML is in the default locale, so the server snapshot is that locale. */
+/** The direction of the interface text in the selected locale (#593). */
+export function useInterfaceDirection(): TextDirection {
+  return localeDirection(useInterfaceLocale());
+}
+
 export function useInterfaceLocale(): Locale {
   return useSyncExternalStore(subscribe, readLocale, () => DEFAULT_LOCALE);
 }
