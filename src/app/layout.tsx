@@ -41,7 +41,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" dir="ltr" suppressHydrationWarning>
       <head>
         {/* Runtime browser config: docker-entrypoint.sh writes /__env.js from
             the container's env (API_URL, LECTOR_MODE); the client reads it as
