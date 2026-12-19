@@ -124,7 +124,7 @@ export default function SortableLessonRow({
           )}
         </div>
 
-        <div className="flex flex-shrink-0 items-center gap-3 text-sm text-muted-foreground group-hover:text-foreground">
+        <div className="flex flex-shrink-0 items-center gap-3 pr-2 text-sm text-muted-foreground group-hover:text-foreground">
           <span className="hidden md:block">{CTALabel}</span>
           <BookOpenText className="h-4 w-4" />
         </div>
