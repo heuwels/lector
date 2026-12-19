@@ -88,6 +88,7 @@ function TranscriptReader({
       // Same typography seam as the markdown article (#570): publish the custom
       // properties here and every cue below inherits them.
       style={{
+        fontFamily: 'var(--reader-font-family)',
         fontSize: 'var(--reader-font-size)',
         letterSpacing: 'var(--reader-letter-spacing)',
         ...proseStyleVars(prose, pack),

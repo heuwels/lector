@@ -18,9 +18,18 @@
 // component needs the settings passed down to it.
 
 import type { LanguageCode, LanguageConfig, ProseDefaults } from '@/lib/languages';
+import {
+  DEFAULT_READER_FONT,
+  fontAppliesToLanguage,
+  isReaderFontId,
+  readerFontStack,
+  type ReaderFontId,
+} from '@/lib/reader-fonts';
 
 /** A complete, resolved reader typography. Every field carries a real value. */
 export interface ProseStyle {
+  /** A font that does not draw the lesson's script is skipped for that lesson. */
+  fontFamily: ReaderFontId;
   /** Body text size in CSS pixels. */
   fontSize: number;
   /** Body text weight, 100 to 900. */
@@ -57,21 +66,24 @@ export const EMPTY_PROSE_STYLE_SETTINGS: ProseStyleSettings = { global: {}, byLa
  * punctuation between the words. It is now the first thing worth turning down.
  */
 export const DEFAULT_PROSE_STYLE: ProseStyle = {
+  fontFamily: DEFAULT_READER_FONT,
   fontSize: 20,
   fontWeight: 700,
   letterSpacing: 0,
   lineHeight: 1.9,
 };
 
+export type NumericProseField = Exclude<keyof ProseStyle, 'fontFamily'>;
+
 /** The range each field accepts. A value outside it is clamped, never dropped. */
-export const PROSE_STYLE_LIMITS: Record<keyof ProseStyle, { min: number; max: number }> = {
+export const PROSE_STYLE_LIMITS: Record<NumericProseField, { min: number; max: number }> = {
   fontSize: { min: 12, max: 40 },
   fontWeight: { min: 300, max: 800 },
   letterSpacing: { min: -0.05, max: 0.3 },
   lineHeight: { min: 1, max: 3.5 },
 };
 
-const PROSE_STYLE_FIELDS = Object.keys(PROSE_STYLE_LIMITS) as (keyof ProseStyle)[];
+const NUMERIC_PROSE_FIELDS = Object.keys(PROSE_STYLE_LIMITS) as NumericProseField[];
 
 /**
  * Extra leading a paragraph of annotated words needs, added to the resolved
@@ -124,7 +136,7 @@ export function annotatedLineHeight(style: ProseStyle, pack: LanguageConfig): nu
   return Math.max(wanted, MIN_ANNOTATED_LEADING);
 }
 
-function clampField(field: keyof ProseStyle, value: number): number {
+function clampField(field: NumericProseField, value: number): number {
   const { min, max } = PROSE_STYLE_LIMITS[field];
   return Math.min(max, Math.max(min, value));
 }
@@ -141,7 +153,8 @@ export function parseProseStyleOverride(input: unknown): ProseStyleOverride {
   if (!input || typeof input !== 'object') return {};
   const source = input as Record<string, unknown>;
   const parsed: ProseStyleOverride = {};
-  for (const field of PROSE_STYLE_FIELDS) {
+  if (isReaderFontId(source.fontFamily)) parsed.fontFamily = source.fontFamily;
+  for (const field of NUMERIC_PROSE_FIELDS) {
     const value = source[field];
     if (typeof value !== 'number' || !Number.isFinite(value)) continue;
     parsed[field] = clampField(field, value);
@@ -179,11 +192,15 @@ export function resolveProseStyle(
   const packDefaults: ProseDefaults = pack.script.prose ?? {};
   const perLanguage = settings.byLanguage[pack.code] ?? {};
   const resolved = { ...DEFAULT_PROSE_STYLE };
-  for (const field of PROSE_STYLE_FIELDS) {
+  for (const field of NUMERIC_PROSE_FIELDS) {
     const value = perLanguage[field] ?? settings.global[field] ?? packDefaults[field];
     if (typeof value === 'number' && Number.isFinite(value))
       resolved[field] = clampField(field, value);
   }
+  const font = [perLanguage.fontFamily, settings.global.fontFamily].find(
+    (id) => id !== undefined && fontAppliesToLanguage(id, pack.code),
+  );
+  if (font) resolved.fontFamily = font;
   return resolved;
 }
 
@@ -238,6 +255,7 @@ export function withLanguageProseStyle(
  */
 export function proseStyleVars(style: ProseStyle, pack: LanguageConfig): Record<string, string> {
   return {
+    '--reader-font-family': readerFontStack(style.fontFamily),
     '--reader-font-size': `${style.fontSize}px`,
     '--reader-font-weight': String(style.fontWeight),
     '--reader-letter-spacing': `${style.letterSpacing}em`,
