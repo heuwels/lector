@@ -39,6 +39,22 @@ test.describe('Interface language', () => {
     await expect(page.getByTestId('interface-language-review')).toHaveCount(0);
   });
 
+  test('dates follow the interface language (#743)', async ({ page }) => {
+    await page.getByTestId('interface-language').selectOption('es');
+    await page.goto('/stats');
+    const today = page.getByTestId('stats-today');
+    // Playwright gives the browser the en-US locale, so Spanish uses the plain `es` tag.
+    const month = new Date().toLocaleDateString('es', { month: 'long' });
+    await expect(today).toContainText(`de ${month} de`);
+    await expect(today).toHaveText(/^[A-ZÁÉÍÓÚ]/);
+
+    await page.goto('/settings');
+    await page.getByTestId('interface-language').selectOption('en');
+    await page.goto('/stats');
+    const englishMonth = new Date().toLocaleDateString('en-US', { month: 'long' });
+    await expect(page.getByTestId('stats-today')).toContainText(englishMonth);
+  });
+
   test('the practice hint names the language of meanings in Spanish', async ({ page }) => {
     await page.getByTestId('interface-language').selectOption('es');
     await expect(page.getByText('Oculta por defecto la traducción al inglés')).toBeVisible();

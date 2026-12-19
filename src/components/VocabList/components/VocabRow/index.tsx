@@ -1,7 +1,7 @@
 'use client';
 
 import AnkiStatus from '@/components/AnkiStatus';
-import { useTranslations } from '@/i18n';
+import { getFormatter, useTranslations } from '@/i18n';
 import StateIndicator from '@/components/StateIndicator';
 import { VocabRowProps } from './types';
 
@@ -13,7 +13,7 @@ export default function VocabRow({
   onClick,
 }: VocabRowProps) {
   const t = useTranslations('vocab.list');
-  const formattedDate = new Date(entry.createdAt).toLocaleDateString('en-AU', {
+  const formattedDate = getFormatter().dateTime(new Date(entry.createdAt), {
     day: '2-digit',
     month: 'short',
     year: 'numeric',

@@ -2,8 +2,10 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createTranslator } from 'use-intl/core';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { formatDate, formatMonth } from '@/app/journal/utils';
 import Timezone from '@/app/settings/components/Timezone';
+import { relativeBuildAge } from '@/lib/build-info';
 import {
   DEFAULT_LOCALE,
   LOCALES,
@@ -13,11 +15,11 @@ import {
   resolveLocale,
 } from './config';
 import { languageName } from './language-names';
-import { loadCatalogue, mergeMessages } from './messages';
+import { DEFAULT_CATALOGUE, loadCatalogue, mergeMessages } from './messages';
 import en from './messages/en';
 import es from './messages/es';
 import I18nProvider from './provider';
-import { getFormatter, getTranslator } from './translator';
+import { getFormatter, getTranslator, setActiveCatalogue } from './translator';
 
 type Tree = { [key: string]: string | Tree };
 
@@ -232,6 +234,29 @@ describe('messages outside React', () => {
     expect(
       format.relativeTime(new Date('2026-06-25T16:10:00Z'), new Date('2026-06-25T18:10:00Z')),
     ).toBe('2 hours ago');
+  });
+});
+
+describe('dates outside React (#743)', () => {
+  afterEach(() => {
+    setActiveCatalogue(DEFAULT_CATALOGUE);
+    vi.stubGlobal('navigator', { languages: ['en-US'] });
+  });
+
+  it('formats a date in the regional form of the interface language', async () => {
+    vi.stubGlobal('navigator', { languages: ['es-ES'] });
+    setActiveCatalogue(await loadCatalogue('es'));
+    expect(formatMonth('2026-12-19')).toBe('diciembre de 2026');
+    expect(formatDate('2026-12-19')).toBe('sáb, 19 dic 2026');
+    expect(relativeBuildAge('2026-06-25T16:10:00Z', Date.parse('2026-06-25T18:10:00Z'))).toBe(
+      'hace 2 horas',
+    );
+  });
+
+  it('keeps English for the English interface', () => {
+    vi.stubGlobal('navigator', { languages: ['en-US'] });
+    expect(formatMonth('2026-12-19')).toBe('December 2026');
+    expect(formatDate('2026-12-19')).toBe('Sat, Dec 19, 2026');
   });
 });
 

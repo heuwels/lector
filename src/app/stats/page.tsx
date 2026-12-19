@@ -18,7 +18,7 @@ import {
 } from '@/lib/data-layer';
 import { lectorMode } from '@/lib/api-base';
 import { dateStringInTimeZone, isValidTimeZone } from '@/lib/dates';
-import { useTranslations } from '@/i18n';
+import { useFormatter, useTranslations } from '@/i18n';
 import { compositeActivityCount, deriveVocabGrowth, sliceSeriesByDays } from '@/lib/stats-derive';
 import ActivityHeatmap from '@/components/ActivityHeatmap';
 import AnkiReviewsChart from '@/components/AnkiReviewsChart';
@@ -36,19 +36,20 @@ import {
 } from './components';
 import { StatsData } from './types';
 
-// The date in the page header. The locale is fixed (docs/i18n.md, "Fixed
-// formats"), so this text is the same in each interface language.
-function formatToday(): string {
-  return new Date().toLocaleDateString('en-US', {
+// Spanish writes the weekday in lower case. The date starts a line, so it takes a capital.
+function formatToday(format: ReturnType<typeof useFormatter>): string {
+  const text = format.dateTime(new Date(), {
     weekday: 'long',
     year: 'numeric',
     month: 'long',
     day: 'numeric',
   });
+  return text.charAt(0).toLocaleUpperCase() + text.slice(1);
 }
 
 export default function StatsPage() {
   const t = useTranslations('stats.page');
+  const format = useFormatter();
   const [stats, setStats] = useState<StatsData | null>(null);
   const [loading, setLoading] = useState(true);
   // Time window for the vocabulary-growth chart. Defaults to one year.
@@ -222,7 +223,9 @@ export default function StatsPage() {
   return (
     <main className="mx-auto max-w-7xl px-6 py-8">
       <PageHeader title={t('title')}>
-        <p className="text-sm text-muted-foreground">{formatToday()}</p>
+        <p className="text-sm text-muted-foreground" data-testid="stats-today">
+          {formatToday(format)}
+        </p>
       </PageHeader>
       <FluencyBadge fluency={stats.fluency} />
 

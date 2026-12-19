@@ -1,5 +1,7 @@
+import { getFormatter } from '@/i18n';
+
 export function formatDisplayDate(date: string): string {
-  return new Date(date).toLocaleDateString('en-US', {
+  return getFormatter().dateTime(new Date(date), {
     month: 'short',
     day: 'numeric',
   });

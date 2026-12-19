@@ -6,6 +6,8 @@
 // accesses so Next replaces them statically in the client bundle — do not
 // destructure `process.env`, or the replacement won't fire.
 
+import { formatLocale } from '@/i18n/translator';
+
 /** The GitHub repo these builds are cut from, used to link commits. */
 export const REPO_SLUG = 'heuwels/lector';
 
@@ -106,7 +108,7 @@ export function relativeBuildAge(iso: string, nowMs: number): string {
   const then = Date.parse(iso);
   if (Number.isNaN(then)) return '';
 
-  const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+  const rtf = new Intl.RelativeTimeFormat(formatLocale(), { numeric: 'auto' });
   const diffSec = Math.round((then - nowMs) / 1000);
   const absSec = Math.abs(diffSec);
 
