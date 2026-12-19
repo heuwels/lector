@@ -10,6 +10,7 @@ import OfflineSync from '@/components/OfflineSync';
 import ServiceWorker from '@/components/ServiceWorker';
 import SetupGuard from '@/components/SetupGuard';
 import TimeZoneSync from '@/components/TimeZoneSync';
+import WhatsNew from '@/components/WhatsNew';
 import './globals.css';
 import { readerFontVariables } from './reader-font-faces';
 import NavHeader from '@/components/NavHeader';
@@ -85,6 +86,7 @@ export default function RootLayout({
                 <SetupGuard>
                   <OfflineSync />
                   <TimeZoneSync />
+                  <WhatsNew />
                   {children}
                 </SetupGuard>
               </BillingGuard>

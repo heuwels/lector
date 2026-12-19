@@ -108,12 +108,12 @@ Then ask: "Will this computer have an internet connection after the install?" Th
 
 Use the two answers to set `LECTOR_VERSION`:
 
-| Version | Internet after the install | `LECTOR_VERSION` | Other setting  |
-| ------- | -------------------------- | ---------------- | -------------- |
-| Newest  | Yes                        | `latest`         | None           |
-| Fixed   | Yes                        | `3.18.0`         | None           |
-| Newest  | No                         | `full`           | `DICT_FETCH=0` |
-| Fixed   | No                         | `3.18.0-full`    | `DICT_FETCH=0` |
+| Version | Internet after the install | `LECTOR_VERSION` | Other setting                     |
+| ------- | -------------------------- | ---------------- | --------------------------------- |
+| Newest  | Yes                        | `latest`         | None                              |
+| Fixed   | Yes                        | `3.18.0`         | None                              |
+| Newest  | No                         | `full`           | `DICT_FETCH=0`, `RELEASE_FETCH=0` |
+| Fixed   | No                         | `3.18.0-full`    | `DICT_FETCH=0`, `RELEASE_FETCH=0` |
 
 For a fixed version, get the latest release from
 <https://api.github.com/repos/heuwels/lector/releases/latest>. Use the `tag_name` with no `v`. The

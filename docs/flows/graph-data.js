@@ -441,6 +441,12 @@
     summary: "One resolver selects the language of meanings for each study language. An environment variable on the server sets the languages beside English.",
     steps: ["file:gloss-language-settings", "route:settings-gloss-get", "fn:resolveGlossLanguage", "fn:setSetting", "table:settings"],
   });
+  N("flow:whats-new", "flow", "What's new", {
+    domain: "settings",
+    md: "settings.md#whats-new",
+    summary: "After an update, a toast opens the release notes since the last release the learner saw. Self-host also gets a notice about a newer release.",
+    steps: ["file:whats-new", "route:settings-get", "fn:setSetting", "route:releases-get", "file:route-releases"],
+  });
   N("flow:delete-account", "flow", "Delete account", {
     domain: "settings",
     md: "settings.md#delete-account",
@@ -572,6 +578,9 @@
   N("file:mcp-tools", "file", "mcp/tools.ts", { path: "api/src/lib/mcp/tools.ts", domain: "settings" });
   N("file:gloss-language-settings", "file", "GlossLanguageSettings", { path: "src/app/settings/components/GlossLanguageSettings/index.tsx", domain: "settings" });
   N("file:gloss-language", "file", "gloss-language.ts", { path: "api/src/lib/gloss-language.ts", domain: "settings" });
+  N("file:whats-new", "file", "WhatsNew", { path: "src/components/WhatsNew/index.tsx", domain: "settings" });
+  N("file:version-info", "file", "VersionInfo", { path: "src/app/settings/components/VersionInfo/index.tsx", domain: "settings" });
+  N("file:route-releases", "file", "releases.ts (API)", { path: "api/src/routes/releases.ts", domain: "settings" });
   N("file:delete-account", "file", "DeleteAccount", { path: "src/app/settings/components/DeleteAccount/index.tsx", domain: "settings" });
   N("file:data-management", "file", "DataManagement", { path: "src/app/settings/components/DataManagement/index.tsx", domain: "data" });
   N("file:cloud-plan-settings", "file", "CloudPlanSettings", { path: "src/app/settings/components/CloudPlanSettings.tsx", domain: "billing" });
@@ -757,6 +766,7 @@
   N("route:lessons-segments", "route", "GET /api/lessons/:id/segments", { path: "api/src/routes/lessons.ts" });
   N("route:lessons-audio", "route", "GET /api/lessons/:id/audio", { path: "api/src/routes/lessons.ts" });
   N("route:mcp-post", "route", "POST /api/mcp", { path: "api/src/routes/mcp.ts" });
+  N("route:releases-get", "route", "GET /api/releases", { path: "api/src/routes/releases.ts" });
   N("route:known-words-get", "route", "GET /api/known-words", { path: "api/src/routes/known-words.ts" });
   N("route:known-words-post", "route", "POST /api/known-words", { path: "api/src/routes/known-words.ts" });
   N("route:import-epub", "route", "POST /api/import/epub", { path: "api/src/routes/import.ts" });
@@ -924,7 +934,7 @@
   domainFlows("onboarding", ["flow:language-setup", "flow:add-language"]);
   domainFlows("stats", ["flow:daily-stats", "flow:fluency-radar"]);
   domainFlows("auth", ["flow:sign-in", "flow:sign-up", "flow:lifecycle-email", "flow:session-gate"]);
-  domainFlows("settings", ["flow:save-settings", "flow:configure-llm", "flow:gloss-language", "flow:api-tokens", "flow:mcp-assistant", "flow:delete-account"]);
+  domainFlows("settings", ["flow:save-settings", "flow:configure-llm", "flow:gloss-language", "flow:api-tokens", "flow:mcp-assistant", "flow:whats-new", "flow:delete-account"]);
   domainFlows("data", ["flow:export-data", "flow:restore-data"]);
   domainFlows("billing", ["flow:subscribe", "flow:entitlements", "flow:plan-change"]);
   domainFlows("admin", ["flow:admin-list", "flow:admin-support", "flow:impersonate"]);
@@ -1443,6 +1453,14 @@
   edge("flow:mcp-assistant", "file:connect-assistant", "starts");
   edge("file:api-tokens", "file:connect-assistant", "opens");
   edge("file:connect-assistant", "route:mcp-post", "http");
+  edge("flow:whats-new", "file:whats-new", "starts");
+  edge("file:setup-guard", "file:whats-new", "opens");
+  edge("file:whats-new", "route:settings-get", "http");
+  edge("file:whats-new", "fn:setSetting", "calls");
+  edge("file:whats-new", "route:releases-get", "http");
+  edge("file:settings-page", "file:version-info", "opens");
+  edge("file:version-info", "route:releases-get", "http");
+  edge("route:releases-get", "file:route-releases", "in");
   edge("route:mcp-post", "file:mcp-tools", "calls");
   edge("file:mcp-tools", "table:knownWords", "reads");
   edge("file:mcp-tools", "table:lessons", "writes");
