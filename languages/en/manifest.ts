@@ -159,9 +159,34 @@ export const en = {
     extraJoiners: "'‘’ʼʹ`´",
     foldApostrophes: true,
   },
+  // English inflection that a non-English Wiktionary edition leaves out (#587).
+  // The Spanish edition lists `walk` and omits `walks`, `walked` and
+  // `walking`. Irregular forms (`went`, `been`, `can't`) are not rules: they
+  // are rows in scripts/languages/en/irregular-forms-en.tsv, which the builder
+  // merges into the inflections table.
   morphology: {
-    clitics: ["'s"],
+    // The possessive and the contractions: `John's`, `we're`, `don't`.
+    clitics: ["'s", "'re", "'ve", "'ll", "'d", "'m", "n't"],
     maxClitics: 1,
     minStem: 2,
+    // Shortest suffix first. See MorphologyConfig.suffixRules.
+    suffixRules: [
+      { suffix: 's' },
+      { suffix: 'es', label: '-s' },
+      { suffix: 'ies', replace: 'y', label: '-s' },
+      { suffix: 'd', label: '-ed' },
+      { suffix: 'ed', undouble: true },
+      { suffix: 'ied', replace: 'y', label: '-ed' },
+      { suffix: 'ing', undouble: true, silentE: true },
+      { suffix: 'r', label: '-er' },
+      { suffix: 'er', undouble: true },
+      { suffix: 'ier', replace: 'y', label: '-er' },
+      { suffix: 'st', label: '-est' },
+      { suffix: 'est', undouble: true },
+      { suffix: 'iest', replace: 'y', label: '-est' },
+      { suffix: 'ly' },
+      { suffix: 'ly', replace: 'le', label: '-ly' },
+      { suffix: 'ily', replace: 'y', label: '-ly' },
+    ],
   },
 };

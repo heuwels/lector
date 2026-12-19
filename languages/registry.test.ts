@@ -243,7 +243,7 @@ describe('registry pronunciation conformance', () => {
     expect(en.script.kind).toBe('alpha-spaced');
     expect(en.script.hasCase).toBe(true);
     expect(en.script.foldApostrophes).toBe(true);
-    expect(en.morphology?.clitics).toEqual(["'s"]);
+    expect(en.morphology?.clitics).toEqual(["'s", "'re", "'ve", "'ll", "'d", "'m", "n't"]);
   });
 });
 

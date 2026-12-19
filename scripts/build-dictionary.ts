@@ -1152,6 +1152,26 @@ const PROFILES: Record<string, LangProfile> = {
     // Mirrors the en pack's script.foldApostrophes.
     foldApostrophes: true,
     glossFilter: true,
+    // Irregular forms (went, been, can't) that no suffix rule reaches (#587).
+    supplementalInflectionsRel: 'scripts/languages/en/irregular-forms-en.tsv',
+  },
+  // English headwords with Polish glosses, from the Polish Wiktionary (#587).
+  // The Polish edition names its English section `język angielski`. Every
+  // record in its English section has a gloss, so glossFilter is a no-op.
+  // Measured 2026-12-19: 78.2% as published, 99.3% with the English suffix
+  // rules and the irregular table.
+  'en-pl': {
+    glossLang: 'pl',
+    kaikkiUrls: [kaikkiEditionUrl('pl', 'język angielski')],
+    letterClass: "a-zàâäçèéêëîïñôöûüA-ZÀÂÄÇÈÉÊËÎÏÑÔÖÛÜ'-",
+    prefixes: [],
+    suffixes: [],
+    vowels: 'aeiouy',
+    rootsJsonRel: null,
+    coverageCorpusRel: 'scripts/languages/en/coverage-corpus-en.txt',
+    foldApostrophes: true,
+    glossFilter: true,
+    supplementalInflectionsRel: 'scripts/languages/en/irregular-forms-en.tsv',
   },
 };
 
