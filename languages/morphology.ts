@@ -14,6 +14,11 @@ export interface StemCandidate {
   peeled: string[];
 }
 
+/** A stem that ends in consonant, vowel, consonant: `hop`, `mak`, `visit`. */
+const SHORT_SYLLABLE = /(?:^|[^aeiou])[aeiou][^aeiouwxy]$/;
+/** A stem that ends in a doubled consonant: `stopp`, `bigg`. */
+const DOUBLED_CONSONANT = /([bcdfgklmnprtvz])\1$/;
+
 function longestFirst(items: string[]): string[] {
   return [...items].sort((a, b) => b.length - a.length);
 }
@@ -76,6 +81,22 @@ export function stemCandidates(word: string, config: MorphologyConfig): StemCand
     }
   }
 
+  if (config.suffixRules) {
+    for (const rule of config.suffixRules) {
+      if (!word.endsWith(rule.suffix)) continue;
+      const base = word.slice(0, -rule.suffix.length);
+      if (base.length < config.minStem) continue;
+      const keys: string[] = [];
+      if (rule.silentE && SHORT_SYLLABLE.test(base)) keys.push(`${base}e`);
+      keys.push(base + (rule.replace ?? ''));
+      if (rule.undouble && DOUBLED_CONSONANT.test(base)) keys.push(base.slice(0, -1));
+      for (const key of keys) {
+        if (key.length < config.minStem || seen.has(key)) continue;
+        seen.add(key);
+        out.push({ key, peeled: [rule.label ?? `-${rule.suffix}`] });
+      }
+    }
+  }
   if (config.prefixes) {
     const prefixes = longestFirst(config.prefixes);
     // Stacking is opt-in, and one pass is what id and it want. Arabic sets 3:
