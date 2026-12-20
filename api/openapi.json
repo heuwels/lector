@@ -12251,6 +12251,17 @@
               "null"
             ]
           },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "assistant",
+              null
+            ],
+            "description": "\"assistant\" for a word that an AI assistant saved through MCP. Otherwise null."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"

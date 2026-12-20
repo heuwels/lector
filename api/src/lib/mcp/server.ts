@@ -18,12 +18,14 @@ const META_SERVER_INFO = 'io.modelcontextprotocol/serverInfo';
 export const SERVER_INFO = { name: 'lector', title: 'Lector', version: '1.0.0' };
 
 export const SERVER_INSTRUCTIONS = [
-  'Lector is a reading app for language learners. Use these tools to write texts at the level of the learner.',
+  'Lector is a reading app for language learners. It keeps the vocabulary of the learner. Use these tools to save new words to it, and to write texts at the level of the learner.',
+  'To write a text:',
   '1. Call get_progress. It gives the active language and the number of words in each state.',
   '2. Call list_words with state "known". Read all pages until nextOffset is null. These are the words that the learner knows.',
   '3. Write a text in the target language. About 95% of the words in the text must be words that the learner knows. Use new words only where the text needs them.',
   '4. Call create_lesson with a title and the text. The result gives coverage.knownPercent. Tell the learner this number.',
   'Each tool uses the active language of the learner when the call gives no language.',
+  'When the learner meets a new word or phrase in the conversation, offer to save it. If the learner agrees, call save_words with the sentence from the conversation and the meaning in that sentence.',
   'Call mark_words only when the learner tells you to change the state of a word. No tool deletes data.',
 ].join('\n');
 

@@ -1,6 +1,6 @@
 # MCP endpoint for AI assistants
 
-Lector has a Model Context Protocol (MCP) endpoint. An AI assistant, for example Claude, can connect to it. The assistant can read the words that the learner knows. It can then write a text at the level of the learner and save the text as a lesson.
+Lector has a Model Context Protocol (MCP) endpoint. An AI assistant, for example Claude, can connect to it. The assistant can read the words that the learner knows. It can then write a text at the level of the learner and save the text as a lesson. The assistant can also save the new words of a conversation to the vocabulary of the learner.
 
 ## Endpoint
 
@@ -60,6 +60,7 @@ A token with all scopes can use all tools. A narrow token can use the tools that
 | `get_lesson` | `collections:read` |
 | `create_lesson` | `collections:write` |
 | `mark_words` | `vocab:write` |
+| `save_words` | `vocab:write` |
 
 If the token does not have the scope of a tool, the tool result has `isError: true` and names the scope.
 
@@ -133,6 +134,46 @@ Sets the state of one or more words.
 
 Lector stores each word in the same form as the reader does, so `Kat` and `kat` are one word. The state `learning` sets a new word to `level1`. A word that is already at `level1` to `level4` keeps its level. The known-word limits of the plan apply.
 
+`mark_words` sets a state only. It does not save a sentence or a meaning. To save a word to the vocabulary, use `save_words`.
+
+### save_words
+
+Saves words and phrases to the vocabulary of the learner. Each word has the sentence where the learner met it and its meaning. Lector stores the word as the reader does. The word then shows in Vocabulary, and the learner can practise it and send it to Anki.
+
+| Argument | Type | Note |
+| --- | --- | --- |
+| `words` | object array | Required. 1 to 100 items. |
+| `language` | string | Optional |
+
+Each item of `words` has these fields:
+
+| Field | Type | Note |
+| --- | --- | --- |
+| `text` | string | Required. The word or phrase in the target language. |
+| `sentence` | string | Required. A sentence in the target language that contains the word. |
+| `translation` | string | Required. The meaning of the word in this sentence. |
+| `type` | string | Optional. `word` or `phrase`. If you do not give a type, a text with a space is a `phrase`. |
+| `state` | string | Optional. `learning` or `known`. The default is `learning`. |
+
+Lector applies these rules:
+
+- Lector folds each text as the reader does. If two items have the same folded text, Lector keeps the first item.
+- A new word gets the state `level1`, or `known` if the item asks for it. A word that is already at `level1` to `level4` or `known` in the reader keeps that state.
+- A word that the learner saved before keeps its state. Lector adds the sentence or the meaning only if the saved word has none.
+- Lector sets the source of each new word to `assistant`. In Vocabulary, the collection filter has the option `Saved by an AI assistant`.
+- If an item is not correct, Lector saves nothing and the result has `isError: true`.
+- The vocabulary limits and the known-word limits of the plan apply. If a limit stops the call, Lector saves nothing. The result then has `isError: true` and `structuredContent.error` is `plan_limit`.
+
+The result gives the count of words in each status, and a `words` list in the order of the items. Each item has `id`, `text`, `type`, `state`, and `status`:
+
+| Status | Meaning |
+| --- | --- |
+| `created` | Lector saved a new word. |
+| `updated` | The word was saved before. Lector added its sentence or its meaning. |
+| `existing` | The word was saved before. Lector changed nothing. |
+
+A new word does not go to Anki immediately. In Vocabulary, the filter `Not in Anki` shows it. Select it, then select `Export to Anki`.
+
 ## Server instructions
 
 The server sends instructions to the assistant. The instructions tell the assistant to do these steps:
@@ -142,6 +183,8 @@ The server sends instructions to the assistant. The instructions tell the assist
 3. Write a text. About 95% of its words must be words that the learner knows.
 4. Save the text with `create_lesson`.
 5. Tell the learner the `coverage.knownPercent` value.
+
+The instructions also tell the assistant to offer to save each new word in the conversation. If the learner agrees, the assistant calls `save_words` with the sentence from the conversation.
 
 ## Connect a client
 
