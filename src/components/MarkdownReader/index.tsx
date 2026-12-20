@@ -444,6 +444,7 @@ export default function MarkdownReader({
       {/* Content */}
       <div
         ref={containerRef}
+        data-testid="reader-scroll"
         onScroll={handleScroll}
         onMouseUp={handleMouseUp}
         className="flex-1 overflow-auto print:block print:h-auto print:overflow-visible"
