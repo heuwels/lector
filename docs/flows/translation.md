@@ -128,7 +128,9 @@ sequenceDiagram
     API->>LLM: completeJson task context-rich
   end
   LLM-->>Read: translation plus senses
-  alt Dict entry already shown
+  alt Another lookup has started
+    Read->>Read: Ignore the late response
+  else Dict entry already shown
     Read->>Drawer: aiContextTranslation only
   else No dict entry
     Read->>Drawer: overwrite translation
@@ -150,6 +152,7 @@ sequenceDiagram
 ### Branches
 
 - Nested lookup keeps the original sentence. If the nested word is not in that sentence, the drawer hides the In-context action.
+- The reader also ignores errors from an earlier lookup so they cannot interrupt the current one.
 - Practice replaces the shown gloss and clears `dictEntry`.
 - Managed Free meters `contextTranslationsPerDay` and uses a short prompt.
 - Paid and BYOK use `llmRequestsPerMonth` and a rich word entry.
