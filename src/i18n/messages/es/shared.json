@@ -92,5 +92,16 @@
     "verifyFailed": "No se pudo verificar ({status})",
     "revokeSessionsFailed": "No se pudieron revocar las sesiones ({status})",
     "paddleResyncFailed": "No se pudo resincronizar Paddle ({status})"
+  },
+  "whatsNew": {
+    "title": "Novedades",
+    "close": "Cerrar",
+    "unavailable": "Lector no puede cargar las notas de la versión. Léelas en GitHub.",
+    "allReleases": "Todas las versiones en GitHub",
+    "updated": "Tu Lector ahora usa la versión {version}.",
+    "show": "Novedades",
+    "updateAvailable": "Lector {version} está disponible.",
+    "updateAvailableHint": "Descarga la nueva imagen para actualizar.",
+    "releaseNotes": "Notas de la versión"
   }
 }

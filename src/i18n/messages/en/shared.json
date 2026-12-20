@@ -92,5 +92,16 @@
     "verifyFailed": "Verify failed ({status})",
     "revokeSessionsFailed": "Revoke sessions failed ({status})",
     "paddleResyncFailed": "Paddle resync failed ({status})"
+  },
+  "whatsNew": {
+    "title": "What's new",
+    "close": "Close",
+    "unavailable": "Lector cannot load the release notes. Read them on GitHub.",
+    "allReleases": "All releases on GitHub",
+    "updated": "Your Lector now runs version {version}.",
+    "show": "What's new",
+    "updateAvailable": "Lector {version} is available.",
+    "updateAvailableHint": "Pull the new image to update.",
+    "releaseNotes": "Release notes"
   }
 }

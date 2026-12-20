@@ -157,6 +157,30 @@ An AI assistant connects to the Model Context Protocol (MCP) endpoint with an AP
 
 Each tool scopes rows to the token owner and to one language. `create_lesson`, `mark_words`, and `save_words` pass the same plan limits as the app. `save_words` writes `vocab` rows with `source` set to `assistant`.
 
+## What's new
+
+**App domain:** Settings
+
+After an update, a toast tells the learner the new version. Its button opens the release notes since the last release that the learner saw. Settings → About has the same dialog, with the five newest releases of the bundle.
+
+| Role | Path | Function |
+| --- | --- | --- |
+| Toast | `src/components/WhatsNew/index.tsx` | `WhatsNew`, `noticeFor` |
+| Dialog | `src/components/WhatsNew/WhatsNewDialog.tsx` | `WhatsNewDialog` |
+| About | `src/app/settings/components/VersionInfo/index.tsx` | `VersionInfo` |
+| Client | `src/lib/releases.ts` | `releaseOfBuild`, `unseenReleases`, `getReleases` |
+| API | `api/src/routes/releases.ts` | `GET /api/releases` |
+
+The `lastSeenRelease` setting holds the last release that the learner saw. A new account stores the release of the bundle and gets no toast. The release of a bundle comes from its `git describe` string, so a cloud deploy at `v3.18.0-3-gabc1234` reads as `3.18.0`.
+
+The API reads the GitHub releases and keeps them in memory for six hours. The browser never calls GitHub. `RELEASE_FETCH=0` stops the calls, and the dialog then gives a link to the releases page.
+
+### Branches
+
+- Cloud removes the `## Self-host` section of each release body.
+- When GitHub has a newer release, self-host shows a toast. The toast waits for a page load with no update toast. A closed toast stays closed for that release.
+- Self-host shows the newer release in Settings → About.
+
 ## Delete account
 
 **App domain:** Settings
