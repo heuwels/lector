@@ -53,6 +53,7 @@ const SETTING_VALUE_BYTE_LIMITS: Record<string, number> = {
   // it can hold.
   enabledLanguages: Buffer.byteLength(JSON.stringify(Object.keys(LANGUAGES)), 'utf8'),
   glossLanguage: 16,
+  lastSeenRelease: 32,
   ttsModel: TTS_MODEL_MAX_BYTES,
   // One entry per registry code, each mapped to a voice name.
   ttsVoices: Object.keys(LANGUAGES).length * (TTS_VOICE_MAX_BYTES + 16),
@@ -76,6 +77,9 @@ export const KNOWN_SETTING_KEYS = new Set([
   'glossLanguage',
   'glossLanguageOverrides',
   'timezone',
+  // The last release whose notes the learner saw, e.g. "3.18.0". The "What's
+  // new" notice compares it with the version of the bundle.
+  'lastSeenRelease',
   // LLM provider config (Settings → AI, setup)
   'llmProvider',
   'openaiPreset',
@@ -172,6 +176,11 @@ export function validateSettingWrite(key: string, value: unknown): string | null
       if (Buffer.byteLength(voice, 'utf8') > TTS_VOICE_MAX_BYTES) {
         return 'ttsVoices has a voice name that is too long';
       }
+    }
+  }
+  if (key === 'lastSeenRelease' && value !== null) {
+    if (typeof value !== 'string' || !/^\d+\.\d+\.\d+$/.test(value)) {
+      return 'lastSeenRelease must be a version such as 3.18.0';
     }
   }
   if (key === 'ankiTransport' && value !== '' && value !== null) {

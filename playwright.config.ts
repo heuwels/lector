@@ -91,7 +91,9 @@ export default defineConfig({
           command: `rm -rf tmp/e2e-data && mkdir -p tmp/e2e-data && (cp data/dictionary-*.db tmp/e2e-data/ 2>/dev/null || true) && npx next dev --port ${uiPort}`,
           url: uiOrigin,
           reuseExistingServer: false,
-          env: { DATA_DIR: 'tmp/e2e-data' },
+          // CI checks out one commit with no tags, so `git describe` gives a
+          // bare SHA. Set a release version, so the What's new spec runs.
+          env: { DATA_DIR: 'tmp/e2e-data', APP_VERSION: process.env.APP_VERSION || 'v3.18.0' },
         },
         {
           // Hono API — the browser client and the specs' page.request calls hit it
@@ -111,6 +113,8 @@ export default defineConfig({
             // that opts into a language with no local copy starts a real
             // download from GitHub, mid-suite.
             DICT_FETCH: '0',
+            // Never call GitHub for release notes. The specs mock /api/releases.
+            RELEASE_FETCH: '0',
             PORT: apiPort,
             // Fixture starter pack for the seeding specs (#315) — a relative path
             // resolved against this server's cwd (./api). Real packs ship none yet;
@@ -142,6 +146,8 @@ export default defineConfig({
             // that opts into a language with no local copy starts a real
             // download from GitHub, mid-suite.
             DICT_FETCH: '0',
+            // Never call GitHub for release notes. The specs mock /api/releases.
+            RELEASE_FETCH: '0',
             PORT: authApiPort,
             LECTOR_MODE: 'cloud',
             BETTER_AUTH_SECRET: 'e2e-only-secret-0123456789abcdef',
@@ -172,6 +178,8 @@ export default defineConfig({
             // that opts into a language with no local copy starts a real
             // download from GitHub, mid-suite.
             DICT_FETCH: '0',
+            // Never call GitHub for release notes. The specs mock /api/releases.
+            RELEASE_FETCH: '0',
             PORT: isolationApiPort,
             LECTOR_MODE: 'cloud',
             BETTER_AUTH_SECRET: 'e2e-only-secret-0000000000000000',
@@ -202,6 +210,8 @@ export default defineConfig({
             // that opts into a language with no local copy starts a real
             // download from GitHub, mid-suite.
             DICT_FETCH: '0',
+            // Never call GitHub for release notes. The specs mock /api/releases.
+            RELEASE_FETCH: '0',
             PORT: billingApiPort,
             LECTOR_MODE: 'cloud',
             BETTER_AUTH_SECRET: 'e2e-only-secret-1111111111111111',
@@ -243,6 +253,8 @@ export default defineConfig({
             // that opts into a language with no local copy starts a real
             // download from GitHub, mid-suite.
             DICT_FETCH: '0',
+            // Never call GitHub for release notes. The specs mock /api/releases.
+            RELEASE_FETCH: '0',
             PORT: adminApiPort,
             LECTOR_MODE: 'cloud',
             BETTER_AUTH_SECRET: 'e2e-only-secret-2222222222222222',
@@ -273,6 +285,8 @@ export default defineConfig({
             // that opts into a language with no local copy starts a real
             // download from GitHub, mid-suite.
             DICT_FETCH: '0',
+            // Never call GitHub for release notes. The specs mock /api/releases.
+            RELEASE_FETCH: '0',
             PORT: freeApiPort,
             LECTOR_MODE: 'cloud',
             BETTER_AUTH_SECRET: 'e2e-only-secret-3333333333333333',

@@ -314,6 +314,7 @@ jobs:
         run: |
           docker run -d --name lector-e2e -p 3456:3000 -p 3457:3457 \
             -e DICT_FETCH=0 \
+            -e RELEASE_FETCH=0 \
             -v "$PWD/data:/app/dict:ro" \
             --add-host=host.docker.internal:host-gateway lector:e2e
       - run: npm ci

@@ -100,6 +100,9 @@ services:
       # Set to 0 to never download. Use it with the `:full` image tag, which
       # bakes every dictionary, for an install with no internet.
       - DICT_FETCH=${DICT_FETCH:-}
+      # The API reads the release notes from GitHub for "What's new" and the
+      # update notice. Set to 0 to never call GitHub.
+      - RELEASE_FETCH=${RELEASE_FETCH:-}
       # Move the dictionaries under your data directory instead of the named
       # volume above. Both paths must agree.
       - DICT_DIR=${DICT_DIR:-/app/dict}
