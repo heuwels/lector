@@ -1,5 +1,21 @@
 #!/bin/sh
 set -eu
+
+# Mounted folders (#606). Lector runs as the nextjs user (uid 1001). On Linux
+# a bind mount keeps the owner from the host, and Docker creates a missing
+# ./data as root, so the API could not write its database (EACCES). The image
+# starts as root only for this step: give nextjs each file that it does not
+# own, then run this script again as nextjs. A container that already starts
+# as a different user (for example `user: "1001:1001"`) skips this step.
+if [ "$(id -u)" = "0" ]; then
+  for dir in /app/data "${DICT_DIR:-/app/dict}"; do
+    mkdir -p "$dir"
+    if ! find "$dir" ! -user nextjs -exec chown nextjs:nodejs {} +; then
+      echo "WARNING: could not give the nextjs user (uid 1001) the folder $dir. Lector cannot write there. On the host, run: sudo chown -R 1001:1001 <the folder that you mount>" >&2
+    fi
+  done
+  exec su-exec nextjs sh "$0" "$@"
+fi
 # Deployment-mode guard (#242, re-purposed by #218). `selfhost` (default) is
 # the app as it has always been. `cloud` proper runs built-in accounts &
 # sessions (Better Auth) and must never sign them with the library's default

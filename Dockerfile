@@ -136,6 +136,9 @@ COPY --from=oven/bun:1-alpine /usr/local/bin/bun /usr/local/bin/bun
 # OpenAI-compatible ASR server via ASR_URL (in-container Whisper would be
 # CPU-only inside Docker's VM — slow, and it pins the cores Lector shares).
 RUN apk add --no-cache espeak-ng ffmpeg
+# su-exec lets the entrypoint start as root, give the nextjs user the mounted
+# data and dict folders, and then drop to nextjs (#606).
+RUN apk add --no-cache su-exec
 
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -182,7 +185,11 @@ COPY docker-entrypoint.sh ./docker-entrypoint.sh
 # Set ownership
 RUN chown -R nextjs:nodejs /app
 
-USER nextjs
+# No USER line (#606). The entrypoint starts as root only to give the nextjs
+# user the mounted folders: on Linux a bind mount keeps the host owner, and
+# Docker creates a missing ./data as root. It then drops to nextjs with
+# su-exec, so Lector itself never runs as root. A deployment that sets
+# `user: "1001:1001"` (the cloud canary) skips that step.
 
 EXPOSE 3000 3457
 

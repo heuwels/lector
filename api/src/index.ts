@@ -17,6 +17,7 @@ import { startDictWorker } from './lib/dict-worker';
 import { startLifecycleEmailWorker } from './lib/lifecycle-email';
 import { isByokAvailable } from './lib/byok';
 import { defaultRequestBodyLimit } from './lib/request-body-limit';
+import { checkStorage } from './db';
 // Aliased: this file's Bun.serve export below is also named `config`.
 import {
   config as deploymentConfig,
@@ -172,8 +173,16 @@ app.onError((err, c) => {
 });
 
 // Health check — reports the deployment mode so a canary can be smoke-checked
-// end-to-end (e.g. curl .../health → {"ok":true,"mode":"cloud"}).
-app.get('/health', (c) => c.json({ ok: true, mode: deploymentConfig.mode }));
+// end-to-end (e.g. curl .../health → {"ok":true,"mode":"cloud"}). It answers
+// 503 when the API cannot open its database or write its data folder (#607),
+// so the container health check goes red instead of hiding a broken API.
+app.get('/health', (c) => {
+  const storage = checkStorage();
+  if (!storage.ok) {
+    return c.json({ ok: false, mode: deploymentConfig.mode, error: storage.error }, 503);
+  }
+  return c.json({ ok: true, mode: deploymentConfig.mode });
+});
 
 const port = parseInt(process.env.PORT || '3457');
 
