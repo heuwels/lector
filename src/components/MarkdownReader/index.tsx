@@ -261,10 +261,24 @@ export default function MarkdownReader({
   const handleScroll = useCallback(() => {
     if (!containerRef.current) return;
     const { scrollTop, scrollHeight, clientHeight } = containerRef.current;
-    const percentage = Math.round((scrollTop / (scrollHeight - clientHeight)) * 100) || 0;
+    if (!clientHeight) return;
+    const distance = scrollHeight - clientHeight;
+    const percentage = distance > 0 ? Math.round((scrollTop / distance) * 100) : 100;
     setScrollPercentage(percentage);
     progressWriter(scrollTop, percentage);
   }, [progressWriter]);
+
+  // A lesson that fits on one screen never fires a scroll event. Check on
+  // initial layout and when the reader grows, without resetting longer lessons.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || isEditing || !lesson.textContent.trim()) return;
+    const observer = new ResizeObserver(() => {
+      if (container.scrollHeight <= container.clientHeight) handleScroll();
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [handleScroll, isEditing, lesson.textContent]);
 
   const findSentence = useCallback(
     (element: HTMLElement): string => {
