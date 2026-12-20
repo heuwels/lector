@@ -232,7 +232,7 @@
   N("flow:vocab-list", "flow", "Vocab list", {
     domain: "vocabulary",
     md: "vocabulary.md#vocab-list",
-    summary: "Filter, search, and page in memory. GET /api/vocab has no limit. Learning, Known and Ignored tiles count knownWords.",
+    summary: "Filter, search, and page in memory. Long collection titles fit the filter row. GET /api/vocab has no limit. Learning, Known and Ignored tiles count knownWords.",
     steps: ["file:vocab-page", "route:vocab-get", "table:vocab", "route:stats-fluency", "table:knownWords"],
   });
   N("flow:known-word-import", "flow", "Known-word import", {

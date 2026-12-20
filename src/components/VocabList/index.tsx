@@ -342,7 +342,7 @@ export default function VocabList({
         <select
           value={bookFilter}
           onChange={(e) => setBookFilter(e.target.value)}
-          className="rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none"
+          className="max-w-full min-w-0 rounded-lg border border-input bg-background px-3 py-2 text-sm text-ellipsis text-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none"
         >
           <option value="all">{t('filters.allCollections')}</option>
           <option value={ASSISTANT_SOURCE_FILTER}>{t('filters.savedByAssistant')}</option>

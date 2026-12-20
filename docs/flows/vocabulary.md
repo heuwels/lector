@@ -74,13 +74,15 @@ The reader passes `queueOffline`. If the API is out of reach, `saveVocab` and `u
 | Client | `src/lib/data-layer.ts` | `getAllVocab`, `updateVocabEntry`, `deleteVocabEntry`, `getFluencyStats` |
 | API | `api/src/routes/vocab.ts`, `api/src/routes/stats.ts` | `GET /`, `PUT /:id`, `DELETE /:id`, `GET /fluency` |
 
+The collection filter fits its row. Long titles show an ellipsis in the closed filter and keep their full text in the list.
+
 Filter and page run in memory. `GET /api/vocab` has no `limit`. Delete of the last vocab row for a folded key also deletes `knownWords`.
 
 The tiles Learning, Known, and Ignored count `knownWords` through `GET /api/stats/fluency`. The language menu and the Stats page read the same query. The tile Saved entries counts the vocab rows. A word that `Mark remaining as known` or a plain import writes has no vocab row. So Known can be larger than the count of known rows in the list.
 
 A note under the tiles then gives both numbers. If the counts do not load, the tiles use the vocab rows. Each word-state write clears the cached counts, and `useFluencyStats` reads them again.
 
-Tests: `e2e/vocab-edit.spec.ts`, `e2e/vocab-pagination.spec.ts`, `e2e/vocab-known-count.spec.ts`.
+Tests: `e2e/vocab-collection-filter.spec.ts`, `e2e/vocab-edit.spec.ts`, `e2e/vocab-pagination.spec.ts`, `e2e/vocab-known-count.spec.ts`.
 
 ## Known-word import
 
