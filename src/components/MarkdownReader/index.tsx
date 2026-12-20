@@ -2,7 +2,16 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ChevronLeft, ChevronRight, Languages, SquarePen } from 'lucide-react';
+import {
+  ArrowLeft,
+  CircleCheck,
+  ChevronLeft,
+  ChevronRight,
+  Languages,
+  LoaderCircle,
+  SquarePen,
+} from 'lucide-react';
+import { toast } from 'sonner';
 import { getLessonReadings, updateLessonProgress } from '@/lib/data-layer';
 import { createTrailingThrottle } from './throttle';
 import { snapToWordBoundaries } from './utils';
@@ -47,8 +56,10 @@ export default function MarkdownReader({
   nextLesson,
   headerAction,
   onMarkRemainingKnown,
+  onCompleteLesson,
 }: MarkdownReaderProps) {
   const t = useTranslations('reader.markdown');
+  const tComplete = useTranslations('reader.completeLesson');
   const router = useRouter();
   const activeLang = useActiveLanguage();
   // Tokenize by the LESSON's language, not the active UI language: content
@@ -122,6 +133,24 @@ export default function MarkdownReader({
     () => remainingNewWords(wordTokens, pack, knownWordsMap),
     [wordTokens, pack, knownWordsMap],
   );
+  const markRemainingBlocked = markRemainingBlockedReason(pack, activeLang.code);
+  const wordsToMark = onMarkRemainingKnown && !markRemainingBlocked ? remainingWords : [];
+
+  const [completing, setCompleting] = useState(false);
+  const completeLesson = async () => {
+    if (!onCompleteLesson) return;
+    setCompleting(true);
+    try {
+      if (wordsToMark.length > 0) await onMarkRemainingKnown?.(wordsToMark);
+      await onCompleteLesson();
+    } catch {
+      toast.error(tComplete('failed'));
+      setCompleting(false);
+      return;
+    }
+    if (nextLesson) router.push(`/read/${nextLesson.id}`);
+    else router.push(lesson.collectionId ? `/collection/${lesson.collectionId}` : '/');
+  };
 
   const [seekTarget, setSeekTarget] = useState<SeekTarget | null>(null);
   const [activeSegmentIndex, setActiveSegmentIndex] = useState<number | null>(null);
@@ -422,7 +451,7 @@ export default function MarkdownReader({
               <MarkRemainingKnown
                 words={remainingWords}
                 onConfirm={onMarkRemainingKnown}
-                blockedReason={markRemainingBlockedReason(pack, activeLang.code)}
+                blockedReason={markRemainingBlocked}
               />
             )}
             {headerAction}
@@ -517,6 +546,29 @@ export default function MarkdownReader({
             onActivateWord={setActiveWord}
             onClearPhrase={clearPhraseHighlight}
           />
+        )}
+
+        {!isEditing && onCompleteLesson && (
+          <div className="mx-auto flex max-w-[38em] flex-col items-center gap-2 px-4 pb-8 sm:px-8 print:hidden">
+            <Button
+              onClick={() => void completeLesson()}
+              disabled={completing}
+              aria-busy={completing || undefined}
+              data-testid="complete-lesson"
+            >
+              {completing ? (
+                <LoaderCircle className="h-4 w-4 animate-spin" />
+              ) : (
+                <CircleCheck className="h-4 w-4" />
+              )}
+              {completing ? tComplete('completing') : tComplete('action')}
+            </Button>
+            {wordsToMark.length > 0 && (
+              <p className="text-xs text-muted-foreground" data-testid="complete-lesson-hint">
+                {tComplete('hint', { count: wordsToMark.length })}
+              </p>
+            )}
+          </div>
         )}
 
         {/* Prev/Next navigation at bottom */}

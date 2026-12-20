@@ -71,6 +71,8 @@ export interface Lesson {
   textContent: string;
   progress_scrollPosition: number;
   progress_percentComplete: number;
+  /** When the lesson was first completed. Null until then. */
+  completedAt?: string | null;
   wordCount: number;
   language?: string;
   /** 'youtube' for imported transcripts; null/undefined for markdown lessons. */
@@ -102,6 +104,8 @@ export interface LessonSummary {
   sortOrder: number;
   progress_scrollPosition: number;
   progress_percentComplete: number;
+  /** When the lesson was first completed. Null until then. */
+  completedAt?: string | null;
   wordCount: number;
   createdAt: string;
   lastReadAt: string;

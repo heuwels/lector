@@ -13,6 +13,7 @@ import {
 import { LessonSummary } from '@/types';
 import Link from 'next/link';
 import { useTranslations } from '@/i18n';
+import { isLessonComplete } from '@/lib/lesson-progress';
 
 export default function SortableLessonRow({
   lesson,
@@ -43,17 +44,16 @@ export default function SortableLessonRow({
     zIndex: isDragging ? 10 : undefined,
   };
   const progress = Math.round(lesson.progress_percentComplete);
-  const isComplete = progress >= 95;
+  const isComplete = isLessonComplete(lesson);
   const transcribing =
     lesson.transcriptionStatus === 'pending' || lesson.transcriptionStatus === 'processing';
   const transcriptionFailed = lesson.transcriptionStatus === 'error';
 
-  const CTALabel =
-    progress === 0
+  const CTALabel = isComplete
+    ? t('lessonRow.reread')
+    : progress === 0
       ? t('lessonRow.read')
-      : isComplete
-        ? t('lessonRow.reread')
-        : t('lessonRow.continue');
+      : t('lessonRow.continue');
 
   return (
     <div

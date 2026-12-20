@@ -28,7 +28,7 @@ app.get('/', (c) => {
     .prepare(
       `
     SELECT c.*, g.name as groupName, COUNT(l.id) as lessonCount,
-      COALESCE(AVG(l.progress_percentComplete), 0) as avgProgress
+      COALESCE(AVG(CASE WHEN l.completedAt IS NOT NULL THEN 100 ELSE l.progress_percentComplete END), 0) as avgProgress
     FROM collections c
     LEFT JOIN collection_groups g ON g.id = c.groupId AND g.userId = c.userId
     LEFT JOIN lessons l ON l.collectionId = c.id AND l.language = c.language AND l.userId = c.userId
@@ -130,7 +130,7 @@ app.get('/:id', (c) => {
     .prepare(
       `
     SELECT c.*, COUNT(l.id) as lessonCount,
-      COALESCE(AVG(l.progress_percentComplete), 0) as avgProgress
+      COALESCE(AVG(CASE WHEN l.completedAt IS NOT NULL THEN 100 ELSE l.progress_percentComplete END), 0) as avgProgress
     FROM collections c
     LEFT JOIN lessons l ON l.collectionId = c.id AND l.language = c.language AND l.userId = c.userId
     WHERE c.id = ? AND c.userId = ? AND c.language = ?
@@ -297,7 +297,7 @@ app.get('/:id/lessons', (c) => {
     .prepare(
       `
     SELECT id, collectionId, title, sortOrder, progress_scrollPosition,
-      progress_percentComplete, wordCount, createdAt, lastReadAt,
+      progress_percentComplete, completedAt, wordCount, createdAt, lastReadAt,
       audioDurationMs, transcriptionStatus, transcriptionError
     FROM lessons
     WHERE collectionId = ? AND userId = ?
