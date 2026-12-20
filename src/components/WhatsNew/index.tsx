@@ -75,7 +75,7 @@ export default function WhatsNew() {
       if (notice === 'announce') {
         // Store the release first, so the toast shows once only.
         await setSetting(LAST_SEEN_RELEASE_KEY, current).catch(() => {});
-        toast(t('updated', { version: `v${current}` }), {
+        toast(t('updated', { version: current }), {
           id: 'whats-new',
           duration: Infinity,
           closeButton: true,

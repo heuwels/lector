@@ -93,7 +93,7 @@ test.describe("What's new", () => {
     });
 
     await page.goto('/');
-    const updated = page.getByText(`Lector is now v${current}.`);
+    const updated = page.getByText(`Version ${current} of Lector has been released!`);
     await expect(updated).toBeVisible();
     // The toast shows once: the setting now holds this release.
     await expect.poll(() => lastSeen(page)).toBe(current);
@@ -120,7 +120,7 @@ test.describe("What's new", () => {
     await expect(page.getByText('Lector v99.0.0 is available.')).toHaveCount(0);
 
     await page.reload();
-    await expect(page.getByText(`Lector is now v${current}.`)).toHaveCount(0);
+    await expect(page.getByText(`Version ${current} of Lector has been released!`)).toHaveCount(0);
     // In self-host, a toast tells the operator about the newer release.
     const update = page.getByText('Lector v99.0.0 is available.');
     await expect(update).toBeVisible();
@@ -132,7 +132,7 @@ test.describe("What's new", () => {
     // Closing it stores the release, so it does not show again.
     await page.getByRole('button', { name: 'Close toast' }).click();
     await page.reload();
-    await expect(page.getByText(`Lector is now v${current}.`)).toHaveCount(0);
+    await expect(page.getByText(`Version ${current} of Lector has been released!`)).toHaveCount(0);
     await expect(update).toHaveCount(0);
   });
 

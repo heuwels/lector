@@ -98,7 +98,7 @@
     "close": "Close",
     "unavailable": "Lector cannot load the release notes. Read them on GitHub.",
     "allReleases": "All releases on GitHub",
-    "updated": "Lector is now {version}.",
+    "updated": "Version {version} of Lector has been released!",
     "show": "What's new",
     "updateAvailable": "Lector {version} is available.",
     "updateAvailableHint": "Pull the new image to update.",
