@@ -61,7 +61,9 @@ export default function VocabRow({
       </td>
 
       <td className="max-w-[150px] px-4 py-3">
-        <span className="line-clamp-1 text-sm text-muted-foreground">{bookTitle || '-'}</span>
+        <span className="line-clamp-1 text-sm text-muted-foreground">
+          {bookTitle || (entry.source === 'assistant' ? t('aiAssistant') : '-')}
+        </span>
       </td>
       <td className="px-4 py-3 text-sm whitespace-nowrap text-muted-foreground">{formattedDate}</td>
       <td className="px-4 py-3">

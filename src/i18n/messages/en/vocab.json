@@ -77,6 +77,7 @@
   "filters": {
     "searchPlaceholder": "Search words, translations, or sentences...",
     "allCollections": "All Collections",
+    "savedByAssistant": "Saved by an AI assistant",
     "ankiLabel": "Anki sync status",
     "state": {
       "all": "All",
@@ -106,6 +107,7 @@
     "translation": "Translation",
     "state": "State",
     "source": "Source",
+    "aiAssistant": "AI assistant",
     "dateAdded": "Date Added",
     "anki": "Anki",
     "loading": "Loading vocabulary...",

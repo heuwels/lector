@@ -88,6 +88,7 @@ app.get('/', (c) => {
       createdAt: v.createdAt,
       pushedToAnki: v.pushedToAnki === 1,
       ankiNoteId: v.ankiNoteId,
+      source: v.source ?? null,
     })),
   );
 });

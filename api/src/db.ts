@@ -660,6 +660,12 @@ function getDb(): Database {
     _db.exec('ALTER TABLE clozeSentences ADD COLUMN tokens TEXT');
   }
 
+  // NULL is a word saved in Lector. 'assistant' is a word saved through MCP.
+  const vocabCols = _db.prepare('PRAGMA table_info(vocab)').all() as { name: string }[];
+  if (vocabCols.length > 0 && !vocabCols.some((c) => c.name === 'source')) {
+    _db.exec('ALTER TABLE vocab ADD COLUMN source TEXT');
+  }
+
   // Dead table from a long-removed translation-comparison experiment (DEBT-03).
   _db.exec('DROP TABLE IF EXISTS translation_evaluations');
 
@@ -1981,7 +1987,10 @@ export interface VocabRow {
   createdAt: string;
   pushedToAnki: number;
   ankiNoteId: number | null;
+  source: VocabSource | null;
 }
+
+export type VocabSource = 'assistant';
 
 export interface KnownWordRow {
   userId: string;

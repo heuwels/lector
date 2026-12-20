@@ -396,6 +396,16 @@ describe('learning-data takeout', () => {
           bookId: 'takeout-lesson',
           language: 'de',
         },
+        {
+          id: 'takeout-assistant-vocab',
+          text: 'jeden tag',
+          type: 'phrase',
+          sentence: 'Ich lese jeden Tag.',
+          translation: 'every day',
+          state: 'level1',
+          language: 'de',
+          source: 'assistant',
+        },
       ],
       knownWords: [{ word: 'tag', state: 'known', domain: 'daily_life', language: 'de' }],
       clozeSentences: [
@@ -448,6 +458,10 @@ describe('learning-data takeout', () => {
     expect(before).toMatchObject({
       format: 'lector-learning-data',
       version: 1,
+      vocab: expect.arrayContaining([
+        expect.objectContaining({ id: 'takeout-vocab', source: null }),
+        expect.objectContaining({ id: 'takeout-assistant-vocab', source: 'assistant' }),
+      ]),
       lessons: [
         {
           id: 'takeout-lesson',

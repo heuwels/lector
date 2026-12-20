@@ -68,8 +68,8 @@ The first version of each translation is a machine translation. A person then re
 
 | Language       | Messages | Translated   | Reviewed by a person |
 | -------------- | -------- | ------------ | -------------------- |
-| English (`en`) | 1,528    | Source text  | Source text          |
-| Spanish (`es`) | 1,528    | 1,528 (100%) | 0 (0%)               |
+| English (`en`) | 1,530    | Source text  | Source text          |
+| Spanish (`es`) | 1,530    | 1,530 (100%) | 0 (0%)               |
 
 <!-- i18n-status:end -->
 
