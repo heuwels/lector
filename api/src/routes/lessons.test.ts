@@ -137,6 +137,51 @@ describe('lessons route', () => {
     });
     expect(missing.status).toBe(404);
   });
+
+  test('a lesson read to the end stays complete when the learner scrolls back (#779)', async () => {
+    seedLesson();
+    const progress = (percentComplete: number) =>
+      app.request('/lesson-1/progress?language=af', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scrollPosition: 10, percentComplete }),
+      });
+    const completedAt = () =>
+      (
+        db.prepare("SELECT completedAt FROM lessons WHERE id = 'lesson-1'").get() as {
+          completedAt: string | null;
+        }
+      ).completedAt;
+
+    await progress(60);
+    expect(completedAt()).toBeNull();
+
+    await progress(96);
+    const first = completedAt();
+    expect(first).not.toBeNull();
+
+    await progress(20);
+    expect(completedAt()).toBe(first);
+  });
+
+  test('PUT /:id/complete sets the progress to 100 and keeps the first completion time (#779)', async () => {
+    seedLesson();
+
+    const response = await app.request('/lesson-1/complete?language=af', { method: 'PUT' });
+    expect(response.status).toBe(200);
+    const { completedAt } = (await response.json()) as { completedAt: string };
+    expect(
+      db
+        .prepare("SELECT progress_percentComplete, completedAt FROM lessons WHERE id = 'lesson-1'")
+        .get(),
+    ).toEqual({ progress_percentComplete: 100, completedAt });
+
+    const again = await app.request('/lesson-1/complete?language=af', { method: 'PUT' });
+    expect(((await again.json()) as { completedAt: string }).completedAt).toBe(completedAt);
+
+    const missing = await app.request('/missing/complete?language=af', { method: 'PUT' });
+    expect(missing.status).toBe(404);
+  });
 });
 
 describe('GET /:id/readings (#289 4.4)', () => {

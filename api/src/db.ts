@@ -633,6 +633,11 @@ function getDb(): Database {
   if (!lessonAudioCols.some((c) => c.name === 'audioDurationMs')) {
     _db.exec('ALTER TABLE lessons ADD COLUMN audioDurationMs INTEGER');
   }
+  if (!lessonAudioCols.some((c) => c.name === 'completedAt')) {
+    // Set once a lesson is read to the end or completed by hand (#779). It stays
+    // set when the learner scrolls back, so a lesson stays complete.
+    _db.exec('ALTER TABLE lessons ADD COLUMN completedAt TEXT');
+  }
   if (!lessonAudioCols.some((c) => c.name === 'audioBytes')) {
     // Size of the stored audio file — the entitlement engine's live usage
     // source for maxAudioStorageBytes (the file itself lives outside SQLite).
@@ -1979,6 +1984,8 @@ export interface LessonRow {
   transcriptionStatus: TranscriptionStatus | null;
   transcriptionError: string | null;
   transcriptionAttempts: number;
+  /** When the lesson was first completed (#779). Null until then. */
+  completedAt: string | null;
 }
 
 export interface TranscriptSegmentRow {
