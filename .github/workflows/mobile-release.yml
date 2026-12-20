@@ -1,0 +1,88 @@
+name: Mobile release
+
+# Builds the Expo app (apps/mobile) on EAS and submits it to the stores.
+#
+# Push a tag of the form mobile-vX.Y.Z. The version must equal "version" in
+# apps/mobile/app.json. EAS sets the build number (appVersionSource: remote).
+#
+#   git tag mobile-v0.1.0 && git push origin mobile-v0.1.0
+#
+# The tag does not match the `v*` trigger of release.yml, so it starts no
+# server release. Run the workflow by hand for one platform or for a build
+# with no store submission.
+#
+# Needs the EXPO_TOKEN secret, and the store credentials stored on EAS.
+# See apps/mobile/README.md.
+
+on:
+  push:
+    tags:
+      - 'mobile-v*'
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform to build
+        type: choice
+        options: [all, ios, android]
+        default: all
+      profile:
+        description: EAS build profile
+        type: choice
+        options: [production, preview]
+        default: production
+      submit:
+        description: Submit the production build to the stores
+        type: boolean
+        default: true
+
+concurrency:
+  group: mobile-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+
+      - name: Check that the tag matches the app version
+        if: github.event_name == 'push'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          want="${TAG#mobile-v}"
+          have="$(node -p 'require("./app.json").expo.version')"
+          if [ "$want" != "$have" ]; then
+            echo "The tag $TAG asks for $want, but app.json has $have." >&2
+            echo "Change expo.version in apps/mobile/app.json, merge it, then tag that commit." >&2
+            exit 1
+          fi
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+      - name: Build on EAS
+        env:
+          PLATFORM: ${{ inputs.platform || 'all' }}
+          PROFILE: ${{ inputs.profile || 'production' }}
+          # A tag always submits. A manual run submits only a production build
+          # with the box ticked.
+          SUBMIT: ${{ github.event_name == 'push' || (inputs.submit && inputs.profile == 'production') }}
+        run: |
+          args=(--platform "$PLATFORM" --profile "$PROFILE" --non-interactive)
+          if [ "$SUBMIT" = "true" ]; then args+=(--auto-submit); fi
+          eas build "${args[@]}"

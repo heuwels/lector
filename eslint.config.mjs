@@ -79,6 +79,8 @@ const eslintConfig = defineConfig([
     // Generated CDK synthesis output (gitignored); first-party CDK source in
     // deploy/cloud/cdk/{bin,lib} stays linted. Keep aligned with .gitignore.
     'deploy/cloud/cdk/cdk.out/**',
+    // The Expo app has its own lint and type check (apps/mobile).
+    'apps/mobile/**',
   ]),
 ]);
 
