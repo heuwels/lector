@@ -30,6 +30,21 @@ test.describe('Journal', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Journal' })).toBeVisible();
   });
 
+  test('keeps an empty journal page free of scrollbars when the window shrinks', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 950 });
+    await page.goto('/journal');
+    const editor = page.getByPlaceholder(/journal entry in/i);
+    await expect(editor).toBeVisible();
+    const sheet = page.locator('.journal-lines').locator('..');
+    const initialHeight = await editor.evaluate((el) => el.clientHeight);
+
+    await page.setViewportSize({ width: 1280, height: 740 });
+    await expect.poll(() => editor.evaluate((el) => el.clientHeight)).toBeLessThan(initialHeight);
+    expect(await sheet.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+  });
+
   test('should show journal in navigation', async ({ page }) => {
     await page.goto('/');
     await page.waitForLoadState('load');

@@ -515,8 +515,15 @@ export default function JournalPage() {
   useLayoutEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
-    el.style.minHeight = '0px';
-    el.style.minHeight = `${el.scrollHeight}px`;
+    // scrollHeight includes the available space in the flex layout. Recompute
+    // it when the viewport shrinks or the text wraps onto a different line.
+    const resize = () => {
+      el.style.minHeight = '0px';
+      el.style.minHeight = `${el.scrollHeight}px`;
+    };
+    resize();
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
   }, [bodyText, showEditor, currentFace]);
 
   return (
