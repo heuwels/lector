@@ -91,7 +91,9 @@ export default defineConfig({
           command: `rm -rf tmp/e2e-data && mkdir -p tmp/e2e-data && (cp data/dictionary-*.db tmp/e2e-data/ 2>/dev/null || true) && npx next dev --port ${uiPort}`,
           url: uiOrigin,
           reuseExistingServer: false,
-          env: { DATA_DIR: 'tmp/e2e-data' },
+          // CI checks out one commit with no tags, so `git describe` gives a
+          // bare SHA. Set a release version, so the What's new spec runs.
+          env: { DATA_DIR: 'tmp/e2e-data', APP_VERSION: process.env.APP_VERSION || 'v3.18.0' },
         },
         {
           // Hono API — the browser client and the specs' page.request calls hit it

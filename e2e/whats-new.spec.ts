@@ -34,10 +34,12 @@ const NOTES = [
 /** The release of the bundle under test, from the Build row of Settings → About. */
 async function bundleRelease(page: Page): Promise<string | null> {
   await page.goto('/settings');
+  await expect(page.getByText('Build', { exact: true })).toBeVisible();
   const build = await page
     .getByText(/^v\d+\.\d+\.\d+/)
     .first()
-    .textContent({ timeout: 10_000 });
+    .textContent({ timeout: 2_000 })
+    .catch(() => null);
   return /^v(\d+\.\d+\.\d+)/.exec(build ?? '')?.[1] ?? null;
 }
 
