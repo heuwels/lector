@@ -79,6 +79,8 @@ Blacklisted rows stay out. Order is random.
 
 ### Branches
 
+- A review uses up to 20 due cards. It leaves the Learn New size unchanged.
+- Review choices draw from the full round. With fewer than four distinct answers, new cards from the same collection supply choices without entering the review queue. If there are still too few, the review sentences supply extra words.
 - The Type or MC mode lives in `localStorage` key `cloze-practice-mode`.
 - Type mode can fall back to MC mode for one card. The next card returns to type.
 - If `persistReview` fails, the round does not advance.

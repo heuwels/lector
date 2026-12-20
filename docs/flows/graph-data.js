@@ -697,7 +697,7 @@
   N("fn:createStandaloneLesson", "fn", "createStandaloneLesson", { path: "src/lib/data-layer.ts" });
   N("fn:parseEpub", "fn", "parseEpub", { path: "api/src/lib/epub-parser.ts" });
   N("fn:buildSegmentWords", "fn", "buildSegmentWords", { path: "api/src/lib/html-to-markdown.ts" });
-  N("fn:practice-startRoundWith", "fn", "startRoundWith", { path: "src/app/practice/page.tsx" });
+  N("fn:practice-startRoundWith", "fn", "startRoundWith", { path: "src/app/practice/page.tsx", summary: "Review rounds keep their own choice pool and leave the Learn New size unchanged." });
   N("fn:seedSentenceBank", "fn", "seedSentenceBank", { path: "src/lib/data-layer.ts" });
   N("fn:checkAnswer", "fn", "checkAnswer", { path: "src/app/practice/utils.ts" });
   N("fn:calculateNextReview", "fn", "calculateNextReview", { path: "src/app/practice/utils.ts" });
