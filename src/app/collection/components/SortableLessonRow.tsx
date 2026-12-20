@@ -75,7 +75,7 @@ export default function SortableLessonRow({
       <Link
         href={`/read/${lesson.id}`}
         title={lesson.title}
-        className="group flex min-w-0 flex-1 items-center gap-2 pr-2 md:gap-4 md:pr-0"
+        className="group flex min-w-0 flex-1 items-center gap-2 pr-2 md:gap-4"
       >
         {/* Lesson number */}
         <div
