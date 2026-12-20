@@ -42,6 +42,19 @@ The server finds the day in the `timezone` setting. When the setting is empty, `
 
 `e2e/stats.spec.ts`, `e2e/activity-heatmap.spec.ts`, `e2e/fluency.spec.ts`.
 
+## Vocabulary growth range
+
+**App domain:** Stats
+
+The stats page reads the last range for the Vocabulary Growth chart from browser storage. The chart starts at one year when storage has no valid range or is unavailable. Each selection, including All, updates the chart and saves the range in the same browser.
+
+| Role | Path | Function |
+| --- | --- | --- |
+| Stats page | `src/app/stats/page.tsx` | `StatsPage` |
+| Range storage | `src/app/stats/vocab-growth-range.ts` | `readVocabGrowthRange`, `saveVocabGrowthRange` |
+
+Tests: `src/app/stats/vocab-growth-range.test.ts`, `e2e/stats-range.spec.ts`.
+
 ## Fluency radar
 
 **App domain:** Stats

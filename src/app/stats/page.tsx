@@ -35,6 +35,12 @@ import {
   WordStateBreakdown,
 } from './components';
 import { StatsData } from './types';
+import {
+  DEFAULT_VOCAB_GROWTH_RANGE,
+  readVocabGrowthRange,
+  saveVocabGrowthRange,
+  type VocabGrowthRange,
+} from './vocab-growth-range';
 
 // Spanish writes the weekday in lower case. The date starts a line, so it takes a capital.
 function formatToday(format: ReturnType<typeof useFormatter>): string {
@@ -52,8 +58,7 @@ export default function StatsPage() {
   const format = useFormatter();
   const [stats, setStats] = useState<StatsData | null>(null);
   const [loading, setLoading] = useState(true);
-  // Time window for the vocabulary-growth chart. Defaults to one year.
-  const [range, setRange] = useState<number | null>(365);
+  const [range, setRange] = useState<VocabGrowthRange>(DEFAULT_VOCAB_GROWTH_RANGE);
 
   useEffect(() => {
     async function loadStats() {
@@ -166,6 +171,7 @@ export default function StatsPage() {
           endDate,
         );
 
+        setRange(readVocabGrowthRange());
         setStats({
           totalKnown: fluency.totalKnownWords,
           totalLearning: fluency.totalLearning,
@@ -195,6 +201,11 @@ export default function StatsPage() {
 
     loadStats();
   }, []);
+
+  function changeRange(next: VocabGrowthRange) {
+    setRange(next);
+    saveVocabGrowthRange(next);
+  }
 
   // Window the cumulative growth series for display. Cumulative values are kept
   // intact — only the x-window narrows.
@@ -291,7 +302,7 @@ export default function StatsPage() {
       <div className="mb-8">
         <VocabGrowthChart
           data={displayedVocabGrowth}
-          controls={<RangeSelector value={range} onChange={setRange} />}
+          controls={<RangeSelector value={range} onChange={changeRange} />}
         />
       </div>
 
