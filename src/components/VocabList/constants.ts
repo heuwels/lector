@@ -44,3 +44,6 @@ export const stateOrder: Record<WordState, number> = {
   known: 5,
   ignored: 6,
 };
+
+/** The collection filter value for words that an AI assistant saved. No collection id has this form. */
+export const ASSISTANT_SOURCE_FILTER = 'source:assistant';

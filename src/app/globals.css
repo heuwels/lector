@@ -725,3 +725,13 @@ html {
     max-width: 100% !important;
   }
 }
+
+/*
+ * The native app (apps/mobile) adds "LectorNative/<version>" to the user agent.
+ * The theme script in layout.tsx then sets data-shell="native" on <html>. The
+ * native tabs replace the bottom bar of the web app.
+ */
+html[data-shell='native'] [data-mobile-bottom-nav],
+html[data-shell='native'] [data-mobile-nav-spacer] {
+  display: none;
+}

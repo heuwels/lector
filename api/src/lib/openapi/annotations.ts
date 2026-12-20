@@ -327,6 +327,12 @@ export const schemas: Record<string, JsonSchema> = {
       language: { type: 'string' },
       pushedToAnki: { type: 'integer', enum: [0, 1] },
       ankiNoteId: { type: ['integer', 'null'] },
+      source: {
+        type: ['string', 'null'],
+        enum: ['assistant', null],
+        description:
+          '"assistant" for a word that an AI assistant saved through MCP. Otherwise null.',
+      },
       createdAt: ISO_DATE_TIME,
     },
     required: ['id', 'text', 'type', 'state', 'language', 'createdAt'],

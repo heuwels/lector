@@ -432,8 +432,8 @@
   N("flow:mcp-assistant", "flow", "MCP assistant", {
     domain: "settings",
     md: "settings.md#mcp-assistant",
-    summary: "An AI assistant calls /api/mcp with a token. It reads known words and saves lessons.",
-    steps: ["file:connect-assistant", "route:mcp-post", "file:mcp-tools", "table:knownWords", "table:lessons"],
+    summary: "An AI assistant calls /api/mcp with a token. It reads known words, saves words, and saves lessons.",
+    steps: ["file:connect-assistant", "route:mcp-post", "file:mcp-tools", "table:knownWords", "table:vocab", "table:lessons"],
   });
   N("flow:gloss-language", "flow", "Gloss language", {
     domain: "settings",
@@ -1464,6 +1464,7 @@
   edge("route:mcp-post", "file:mcp-tools", "calls");
   edge("file:mcp-tools", "table:knownWords", "reads");
   edge("file:mcp-tools", "table:lessons", "writes");
+  edge("file:mcp-tools", "table:vocab", "writes");
   edge("route:tokens-list", "file:route-tokens", "in");
   edge("route:tokens-list", "table:api_tokens", "reads");
   edge("flow:delete-account", "file:delete-account", "starts");

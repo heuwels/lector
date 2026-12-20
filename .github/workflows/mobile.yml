@@ -1,0 +1,34 @@
+name: Mobile
+
+# Checks the Expo app (apps/mobile) on each pull request that changes it.
+# The store release is mobile-release.yml.
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'apps/mobile/**'
+      - '.github/workflows/mobile.yml'
+      - '.github/workflows/mobile-release.yml'
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      # A bundle that builds is no proof that a screen renders, but a broken
+      # import or a missing asset fails here and not in an EAS build.
+      - name: Bundle for iOS and Android
+        run: npx expo export --platform ios --platform android --output-dir "$RUNNER_TEMP/expo-dist"

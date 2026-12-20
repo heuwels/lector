@@ -1,10 +1,25 @@
-import { db } from '../../db';
+import { randomUUID } from 'crypto';
+import { db, type VocabSource, type VocabType } from '../../db';
 import { resolveLanguage } from '../active-language';
 import { readEnabledLanguages } from '../enabled-languages';
 import { tokenHasScope } from '../auth';
-import { foldWord, getLanguageConfig, LANGUAGES, type LanguageCode } from '../languages';
-import type { LimitVerdict } from '../entitlements';
-import { validateOptionalLanguage } from '../persisted-input';
+import {
+  foldWord,
+  getLanguageConfig,
+  LANGUAGES,
+  normalizeText,
+  type LanguageCode,
+} from '../languages';
+import { entitlements, type AtomicLimitCheck, type LimitVerdict } from '../entitlements';
+import { validateOptionalLanguage, validateWordKey } from '../persisted-input';
+import {
+  aggregateGrowthCheck,
+  batchGrowthCheck,
+  growingRowCheck,
+  utf8Bytes,
+  vocabContentBytes,
+} from '../storage-limits';
+import { notifyVocabSaved } from '../lifecycle-email';
 import {
   WORD_STATES,
   normalizeKnownWordUpdates,
@@ -52,6 +67,8 @@ const LIST_WORDS_MAX_LIMIT = 2000;
 const LIST_LESSONS_DEFAULT_LIMIT = 20;
 const LIST_LESSONS_MAX_LIMIT = 100;
 const MARK_WORDS_MAX = 500;
+const SAVE_WORDS_MAX = 100;
+const ASSISTANT_SOURCE: VocabSource = 'assistant';
 const LESSON_TITLE_MAX_CHARS = 200;
 /** get_lesson returns at most this many UTF-16 code units of lesson text. */
 const LESSON_TEXT_MAX_CHARS = 100_000;
@@ -144,34 +161,53 @@ function storedFormCandidates(word: string): string[] {
   return [...new Set([word, capitalised, word.toUpperCase()])];
 }
 
-const MEANING_QUERY_CHUNK = 300;
+const VOCAB_QUERY_CHUNK = 300;
+
+interface StoredVocab {
+  id: string;
+  text: string;
+  type: VocabType;
+  sentence: string;
+  translation: string;
+}
 
 /**
- * Folded word -> vocab translation, for the words given. Reads only the vocab
- * rows whose text is one of the candidate forms, then confirms each by fold.
+ * Folded word -> the vocab rows of that word, newest first. Reads only the rows
+ * whose text is one of the candidate forms, then confirms each by fold.
  */
-function meaningsFor(userId: string, lang: LanguageCode, words: readonly string[]) {
-  const meanings = new Map<string, string>();
-  if (words.length === 0) return meanings;
+function vocabRowsByFold(userId: string, lang: LanguageCode, words: Iterable<string>) {
+  const rowsByWord = new Map<string, StoredVocab[]>();
   const wanted = new Set(words);
+  if (wanted.size === 0) return rowsByWord;
   const pack = getLanguageConfig(lang);
-  const candidates = [...new Set(words.flatMap(storedFormCandidates))];
-  for (let i = 0; i < candidates.length; i += MEANING_QUERY_CHUNK) {
-    const chunk = candidates.slice(i, i + MEANING_QUERY_CHUNK);
+  const candidates = [...new Set([...wanted].flatMap(storedFormCandidates))];
+  for (let i = 0; i < candidates.length; i += VOCAB_QUERY_CHUNK) {
+    const chunk = candidates.slice(i, i + VOCAB_QUERY_CHUNK);
     const rows = db
       .prepare(
-        `SELECT text, translation FROM vocab
-          WHERE userId = ? AND language = ? AND type = 'word'
+        `SELECT id, text, type, sentence, translation FROM vocab
+          WHERE userId = ? AND language = ?
             AND text IN (${chunk.map(() => '?').join(', ')})
           ORDER BY createdAt DESC`,
       )
-      .all(userId, lang, ...chunk) as Array<{ text: string; translation: string }>;
+      .all(userId, lang, ...chunk) as StoredVocab[];
     for (const row of rows) {
       const key = foldWord(row.text, pack);
-      if (wanted.has(key) && !meanings.has(key) && row.translation) {
-        meanings.set(key, row.translation);
-      }
+      if (!wanted.has(key)) continue;
+      const list = rowsByWord.get(key) ?? [];
+      list.push(row);
+      rowsByWord.set(key, list);
     }
+  }
+  return rowsByWord;
+}
+
+/** Folded word -> the newest saved meaning of that word. */
+function meaningsFor(userId: string, lang: LanguageCode, words: readonly string[]) {
+  const meanings = new Map<string, string>();
+  for (const [word, rows] of vocabRowsByFold(userId, lang, words)) {
+    const meaning = rows.find((row) => row.type === 'word' && row.translation)?.translation;
+    if (meaning) meanings.set(word, meaning);
   }
   return meanings;
 }
@@ -559,6 +595,255 @@ const markWords: ToolDefinition = {
   },
 };
 
+interface WordToSave {
+  text: string;
+  type: VocabType;
+  sentence: string;
+  translation: string;
+  state: 'learning' | 'known';
+}
+
+const SAVE_WORD_KEYS = ['text', 'sentence', 'translation', 'type', 'state'] as const;
+
+function itemString(item: Record<string, unknown>, field: string, label: string): string {
+  const value = item[field];
+  if (typeof value !== 'string' || value.trim().length === 0) {
+    throw new ToolInputError(`${label}.${field} must be a non-empty string`);
+  }
+  return normalizeText(value.trim());
+}
+
+/** Validates the items and folds each text. A repeated text keeps its first item. */
+function parseWordsToSave(value: unknown, lang: LanguageCode): WordToSave[] {
+  if (!Array.isArray(value) || value.length === 0 || value.length > SAVE_WORDS_MAX) {
+    throw new ToolInputError(`words must be an array of 1 to ${SAVE_WORDS_MAX} objects`);
+  }
+  const pack = getLanguageConfig(lang);
+  const byText = new Map<string, WordToSave>();
+  value.forEach((raw, index) => {
+    const label = `words[${index}]`;
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+      throw new ToolInputError(`${label} must be an object`);
+    }
+    const item = raw as Record<string, unknown>;
+    const unknown = Object.keys(item).filter(
+      (key) => !(SAVE_WORD_KEYS as readonly string[]).includes(key),
+    );
+    if (unknown.length > 0) {
+      throw new ToolInputError(`${label} has an unknown field: ${unknown.join(', ')}`);
+    }
+    const written = itemString(item, 'text', label);
+    const text = foldWord(written, pack);
+    const textError = validateWordKey(text, `${label}.text`);
+    if (textError) throw new ToolInputError(textError);
+    const type = item.type ?? (/\s/u.test(written) ? 'phrase' : 'word');
+    if (type !== 'word' && type !== 'phrase') {
+      throw new ToolInputError(`${label}.type must be "word" or "phrase"`);
+    }
+    const state = item.state ?? 'learning';
+    if (state !== 'learning' && state !== 'known') {
+      throw new ToolInputError(`${label}.state must be "learning" or "known"`);
+    }
+    const sentence = itemString(item, 'sentence', label);
+    const translation = itemString(item, 'translation', label);
+    if (!byText.has(text)) byText.set(text, { text, type, sentence, translation, state });
+  });
+  return [...byText.values()];
+}
+
+type SaveStatus = 'created' | 'updated' | 'existing';
+
+const saveWords: ToolDefinition = {
+  name: 'save_words',
+  title: 'Save words to the vocabulary',
+  description:
+    'Saves words or phrases to the vocabulary of the learner, with the sentence where the learner met each one and its meaning. Lector saves them as the reader does, so the learner can practise them and send them to Anki. Use it when the learner meets a new word in the conversation and agrees to save it. A word that is already saved keeps its state. Lector adds a sentence or a meaning to it only where it has none.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      words: {
+        type: 'array',
+        minItems: 1,
+        maxItems: SAVE_WORDS_MAX,
+        items: {
+          type: 'object',
+          properties: {
+            text: {
+              type: 'string',
+              description: 'The word or phrase in the target language, as it appears in a text.',
+            },
+            sentence: {
+              type: 'string',
+              description:
+                'A full sentence in the target language that contains the word. Use the sentence from the conversation.',
+            },
+            translation: {
+              type: 'string',
+              description:
+                'The meaning of the word in this sentence, in the language of the learner.',
+            },
+            type: {
+              type: 'string',
+              enum: ['word', 'phrase'],
+              description: 'Leave it out to use "phrase" for a text with a space in it.',
+            },
+            state: {
+              type: 'string',
+              enum: ['learning', 'known'],
+              default: 'learning',
+              description:
+                'The state of a new word. Use "known" only when the learner says so. A word that the learner already studies keeps its level.',
+            },
+          },
+          required: ['text', 'sentence', 'translation'],
+          additionalProperties: false,
+        },
+      },
+      language: languageProperty,
+    },
+    required: ['words'],
+    additionalProperties: false,
+  },
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
+  scope: 'vocab:write',
+  run(args, ctx) {
+    rejectUnknownKeys(args, ['words', 'language']);
+    const lang = languageArg(args, ctx);
+    const items = parseWordsToSave(args.words, lang);
+    const stored = vocabRowsByFold(
+      ctx.userId,
+      lang,
+      items.map((item) => item.text),
+    );
+    const knownStates = readKnownWordStates(
+      ctx.userId,
+      lang,
+      items.map((item) => item.text),
+    );
+
+    const now = new Date().toISOString();
+    const inserts: Array<WordToSave & { id: string; wordState: WordState }> = [];
+    const updates: Array<{ id: string; sentence: string; translation: string }> = [];
+    const results: Array<{
+      id: string;
+      text: string;
+      type: VocabType;
+      state: WordState;
+      status: SaveStatus;
+    }> = [];
+    let vocabGrowth = 0;
+    let largestVocabRow = 0;
+
+    for (const item of items) {
+      const rows = stored.get(item.text) ?? [];
+      const existing = rows.find((row) => row.type === item.type) ?? rows[0];
+      const knownState = knownStates.get(item.text);
+      if (existing) {
+        const sentence = existing.sentence || item.sentence;
+        const translation = existing.translation || item.translation;
+        const changed = sentence !== existing.sentence || translation !== existing.translation;
+        if (changed) {
+          updates.push({ id: existing.id, sentence, translation });
+          const next = vocabContentBytes({ text: existing.text, sentence, translation });
+          vocabGrowth += next - vocabContentBytes(existing);
+          largestVocabRow = Math.max(largestVocabRow, next);
+        }
+        results.push({
+          id: existing.id,
+          text: existing.text,
+          type: existing.type,
+          state: knownState ?? 'new',
+          status: changed ? 'updated' : 'existing',
+        });
+        continue;
+      }
+      const wordState: WordState =
+        item.state === 'known'
+          ? 'known'
+          : knownState && knownState !== 'new'
+            ? knownState
+            : 'level1';
+      const id = randomUUID();
+      inserts.push({ ...item, id, wordState });
+      const bytes = vocabContentBytes(item);
+      vocabGrowth += bytes;
+      largestVocabRow = Math.max(largestVocabRow, bytes);
+      results.push({ id, text: item.text, type: item.type, state: wordState, status: 'created' });
+    }
+
+    const newKnownWords = inserts.filter((item) => !knownStates.has(item.text));
+    const knownGrowth = newKnownWords.reduce((total, item) => total + utf8Bytes(item.text), 0);
+    const checks: AtomicLimitCheck[] = [
+      ...(inserts.length > 0
+        ? [{ metric: 'maxVocabEntries' as const, requested: inserts.length }]
+        : []),
+      ...growingRowCheck('maxVocabEntryBytes', largestVocabRow),
+      ...aggregateGrowthCheck('maxVocabTextBytesTotal', vocabGrowth),
+      ...(newKnownWords.length > 0
+        ? [{ metric: 'maxKnownWords' as const, requested: newKnownWords.length }]
+        : []),
+      ...growingRowCheck(
+        'maxKnownWordBytes',
+        newKnownWords.reduce((largest, item) => Math.max(largest, utf8Bytes(item.text)), 0),
+      ),
+      ...aggregateGrowthCheck('maxKnownWordsTextBytesTotal', knownGrowth),
+      ...batchGrowthCheck(vocabGrowth + knownGrowth),
+    ];
+
+    const insertVocab = db.prepare(
+      `INSERT INTO vocab (id, text, type, sentence, translation, state, stateUpdatedAt, reviewCount,
+                          bookId, chapter, createdAt, pushedToAnki, ankiNoteId, language, userId, source)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL, NULL, ?, 0, NULL, ?, ?, ?)`,
+    );
+    const updateVocab = db.prepare(
+      'UPDATE vocab SET sentence = ?, translation = ? WHERE userId = ? AND id = ?',
+    );
+    const upsertKnown = db.prepare(
+      `INSERT INTO knownWords (userId, word, language, state) VALUES (?, ?, ?, ?)
+       ON CONFLICT(userId, word, language) DO UPDATE SET state = excluded.state`,
+    );
+    const verdict = entitlements.reserveCount(ctx.userId, checks, () => {
+      for (const item of inserts) {
+        insertVocab.run(
+          item.id,
+          item.text,
+          item.type,
+          item.sentence,
+          item.translation,
+          item.wordState,
+          now,
+          now,
+          lang,
+          ctx.userId,
+          ASSISTANT_SOURCE,
+        );
+        if (knownStates.get(item.text) !== item.wordState) {
+          upsertKnown.run(ctx.userId, item.text, lang, item.wordState);
+        }
+      }
+      for (const update of updates) {
+        updateVocab.run(update.sentence, update.translation, ctx.userId, update.id);
+      }
+    });
+    if (!verdict.allowed) return planLimitError(verdict);
+    if (inserts.length > 0) void notifyVocabSaved(ctx.userId);
+
+    const count = (status: SaveStatus) => results.filter((r) => r.status === status).length;
+    return ok({
+      language: lang,
+      created: count('created'),
+      updated: count('updated'),
+      existing: count('existing'),
+      words: results,
+    });
+  },
+};
+
 export const TOOLS: readonly ToolDefinition[] = [
   getProgress,
   listWords,
@@ -566,6 +851,7 @@ export const TOOLS: readonly ToolDefinition[] = [
   getLesson,
   createLesson,
   markWords,
+  saveWords,
 ];
 
 export function listToolDescriptors() {
