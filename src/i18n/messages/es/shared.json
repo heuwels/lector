@@ -98,7 +98,7 @@
     "close": "Cerrar",
     "unavailable": "Lector no puede cargar las notas de la versión. Léelas en GitHub.",
     "allReleases": "Todas las versiones en GitHub",
-    "updated": "¡Se publicó la versión {version} de Lector!",
+    "updated": "Tu Lector ahora usa la versión {version}.",
     "show": "Novedades",
     "updateAvailable": "Lector {version} está disponible.",
     "updateAvailableHint": "Descarga la nueva imagen para actualizar.",
