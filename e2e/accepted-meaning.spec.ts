@@ -57,6 +57,29 @@ test.describe('accepted meaning for a dictionary word (#621)', () => {
     await removeTestData(page);
   });
 
+  test('a late context translation cannot replace another word’s selected meaning', async ({
+    page,
+  }) => {
+    const drawer = page.getByTestId('translation-drawer');
+    const aiOption = drawer.getByTestId('meaning-option-ai');
+    const inContext = drawer.getByRole('button', { name: 'In context' });
+    const pending = Promise.withResolvers<Route>();
+    await page.route('**/api/translate', (route) => pending.resolve(route), { times: 1 });
+
+    await page.locator('article span.cursor-pointer', { hasText: /^deur$/ }).click();
+    await inContext.click();
+    const door = await pending.promise;
+
+    await page.locator('article span.cursor-pointer', { hasText: /^hond$/ }).click();
+    await inContext.click();
+    await expect(aiOption).toContainText(AI_MEANING);
+
+    await door.fulfill({ json: { translation: 'the door', partOfSpeech: 'noun' } });
+    await page.waitForLoadState('networkidle');
+    await expect(aiOption).toContainText(AI_MEANING);
+    await expect(aiOption.getByRole('radio')).toBeChecked();
+  });
+
   test('an accepted AI translation stays next to the dictionary entry', async ({ page }) => {
     const word = page.locator('article span.cursor-pointer', { hasText: /^hond$/ });
     const drawer = page.getByTestId('translation-drawer');
