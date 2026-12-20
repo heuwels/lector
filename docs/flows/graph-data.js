@@ -197,7 +197,7 @@
   N("flow:in-context", "flow", "In-context translation", {
     domain: "translation",
     md: "translation.md#in-context-translation",
-    summary: "Drawer In-context action. LLM sense that fits the sentence. Does not overwrite a dict gloss on save.",
+    summary: "In context asks for the meaning that fits the sentence. The reader ignores late answers and errors after a new lookup starts.",
     steps: [
       "file:translation-drawer",
       "fn:read-requestContextTranslation",

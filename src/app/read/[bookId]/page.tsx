@@ -632,9 +632,11 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
   );
 
   const requestContextTranslation = useCallback(async () => {
+    const requestId = translationRequestId.current;
     setWordPanel((prev) => ({ ...prev, isContextLoading: true }));
     try {
       const result = await translateWord(wordPanel.word, wordPanel.sentence);
+      if (requestId !== translationRequestId.current) return;
       const structured =
         result.senses && result.senses.length > 0
           ? {
@@ -674,6 +676,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         };
       });
     } catch (err) {
+      if (requestId !== translationRequestId.current) return;
       console.error('Context translation error:', err);
       setWordPanel((prev) => ({
         ...prev,

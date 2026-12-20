@@ -91,7 +91,7 @@ export function StatCard({
 export function WordStateBreakdown({ byState }: { byState: Record<WordState, number> }) {
   const t = useTranslations('stats.wordStates');
   const format = useFormatter();
-  const states: { key: WordState; color: string; bgColor: string }[] = [
+  const states: { key: Exclude<WordState, 'new'>; color: string; bgColor: string }[] = [
     {
       key: 'known',
       color: 'text-primary',
@@ -117,7 +117,6 @@ export function WordStateBreakdown({ byState }: { byState: Record<WordState, num
       color: 'text-clay',
       bgColor: 'bg-clay',
     },
-    { key: 'new', color: 'text-[var(--w-new-fg)]', bgColor: 'bg-[var(--chart-5)]' },
     {
       key: 'ignored',
       color: 'text-muted-foreground',
@@ -125,7 +124,7 @@ export function WordStateBreakdown({ byState }: { byState: Record<WordState, num
     },
   ];
 
-  const total = Object.values(byState).reduce((a, b) => a + b, 0);
+  const total = states.reduce((sum, { key }) => sum + (byState[key] || 0), 0);
 
   return (
     <div className="panel p-6">

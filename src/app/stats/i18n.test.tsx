@@ -120,8 +120,9 @@ describe('stats components in English', () => {
       '|Words Known|12,345|',
     );
     const states = text(render(<WordStateBreakdown byState={fluency.byState} />));
-    expect(states).toContain('|Words by State|Known|1,234 (94.9%)|');
-    for (const label of ['Level 4', 'Level 3', 'Level 2', 'Level 1', 'New', 'Ignored']) {
+    expect(states).not.toContain('|New|');
+    expect(states).toContain('|Words by State|Known|1,234 (95.4%)|');
+    for (const label of ['Level 4', 'Level 3', 'Level 2', 'Level 1', 'Ignored']) {
       expect(states).toContain(`|${label}|`);
     }
   });
