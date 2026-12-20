@@ -241,6 +241,27 @@ describe('extract URL fetch and readability boundaries', () => {
     expect(body.wordCount).toBeGreaterThan(40);
   });
 
+  test('keeps linked words, images and bare URLs without linking out of the lesson', async () => {
+    const app = appWithFetch(
+      async () =>
+        new Response(
+          `<!doctype html><html><body><article>
+            <p>Die <a href="https://example.org/word">berge</a> is hoog. Visit https://example.org/plain.</p>
+            <p><a href="https://example.org/photo"><img src="https://example.org/hill.jpg" alt="Hill"></a></p>
+            <p>${'Readable sentence. '.repeat(40)}</p>
+          </article></body></html>`,
+          { headers: { 'Content-Type': 'text/html' } },
+        ),
+    );
+
+    const response = await extract(app);
+    expect(response.status).toBe(200);
+    const { content } = (await response.json()) as { content: string };
+    expect(content).toContain('Die berge is hoog. Visit https://example.org/plain.');
+    expect(content).toContain('![Hill](https://example.org/hill.jpg)');
+    expect(content).not.toContain('https://example.org/photo');
+  });
+
   test('drops ruby readings from the content and the excerpt', async () => {
     const app = appWithFetch(
       async () =>
