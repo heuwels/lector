@@ -288,6 +288,14 @@ The first start can take one minute. The health check starts after 40 seconds.
 If a check fails, run `docker compose logs --tail 100 lector`. Correct the cause. Then run
 `docker compose up -d` again.
 
+If the log shows `EACCES: permission denied` for a path in `/app/data`, Lector cannot write the
+data folder. This occurs on Linux with an older image. To correct it, do these steps:
+
+1. In the folder from 2.1, run `sudo chown -R 1001:1001 data`. If `.env` sets `DATA_PATH`, use
+   that folder.
+2. Run `docker compose restart lector`.
+3. Do the checks again.
+
 ## Step 6. Tell the user
 
 Give the user this information:

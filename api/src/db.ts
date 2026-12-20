@@ -1873,6 +1873,25 @@ export const db = new Proxy({} as Database, {
 });
 
 /**
+ * The storage probe for `GET /health` (#607). The API answers requests before
+ * it opens the database, so a data folder that it cannot write still gave a
+ * green health check. This opens the database (or reuses it), runs one query,
+ * and checks that the data folders accept writes.
+ */
+export function checkStorage(): { ok: true } | { ok: false; error: string } {
+  try {
+    getDb().query('SELECT 1').get();
+    for (const dir of [DATA_DIR, BOOKS_DIR, AUDIO_DIR]) {
+      fs.accessSync(dir, fs.constants.W_OK);
+    }
+    return { ok: true };
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    return { ok: false, error: code ?? 'STORAGE_UNAVAILABLE' };
+  }
+}
+
+/**
  * The raw bun:sqlite handle behind the lazy proxy. Better Auth's adapter
  * detection inspects the instance itself (#218), which the proxy defeats —
  * everything else should keep importing `db`. Calling this boots the DB

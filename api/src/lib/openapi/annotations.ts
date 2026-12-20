@@ -2973,7 +2973,8 @@ const onboardingOps: Record<string, OperationDoc> = {
 const serviceOps: Record<string, OperationDoc> = {
   'GET /health': {
     summary: 'Check that the service runs',
-    description: 'Answers without a credential. Reports the deployment mode.',
+    description:
+      'Answers without a credential. Reports the deployment mode. Answers 503 when the service cannot open its database or write its data folder.',
     tag: 'Service',
     auth: 'none',
     visibility: 'public',
@@ -2985,6 +2986,17 @@ const serviceOps: Record<string, OperationDoc> = {
           properties: {
             ok: { type: 'boolean' },
             mode: { type: 'string', enum: ['selfhost', 'cloud'] },
+          },
+        },
+      },
+      '503': {
+        description: 'The service cannot open its database or write its data folder.',
+        schema: {
+          type: 'object',
+          properties: {
+            ok: { type: 'boolean' },
+            mode: { type: 'string', enum: ['selfhost', 'cloud'] },
+            error: { type: 'string', description: 'The error code, for example EACCES.' },
           },
         },
       },
