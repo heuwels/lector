@@ -421,6 +421,14 @@ export async function updateLessonProgress(
   return res.ok;
 }
 
+/** Marks the lesson complete. Throws when the API refuses. */
+export async function completeLesson(id: string): Promise<void> {
+  const res = await apiFetch(`/api/lessons/${id}/complete`, { method: 'PUT' });
+  if (!res.ok) throw new Error(`Complete lesson failed: ${res.status}`);
+  invalidateCollections();
+  invalidateReadingStats();
+}
+
 export async function importEpub(
   file: File,
   groupId?: string | null,

@@ -30,6 +30,7 @@ jobs:
         run: |
           bash -n scripts/ci/fetch-dicts.sh
           bash -n scripts/ci/retag-tree-image.sh
+          bash -n scripts/ci/data-mount-check.sh
           bash scripts/ci/retag-tree-image.test.sh
 
   # Anki addon (#241): aqt-free contract tests over anki-addon/lector — chunk
@@ -265,6 +266,12 @@ jobs:
           echo "health: $BODY"
           docker rm -f lector-canary
           echo "$BODY" | grep -q '"mode":"cloud"'
+
+      - name: Linux bind mounts on the data folder (#606, #607)
+        # On Linux a bind mount keeps the host owner, and Docker creates a
+        # missing ./data as root. The entrypoint must give the folder to
+        # uid 1001. A folder that the API cannot write must turn /health red.
+        run: bash scripts/ci/data-mount-check.sh lector:e2e
 
       - name: Save the image for the e2e shards
         run: docker save lector:e2e -o "$RUNNER_TEMP/lector-e2e.tar"
