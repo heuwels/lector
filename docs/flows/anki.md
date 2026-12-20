@@ -4,7 +4,7 @@ This domain pushes cards out. It also writes the state of reviews back to Lector
 
 The add-on is on AnkiWeb as [Lector Sync](https://ankiweb.net/shared/info/1098736891). The add-on code is `1098736891`. AnkiConnect stays available for a local self-host until Lector retires it.
 
-`useAnkiTransport` in `src/lib/anki-transport.ts` chooses the path. Cloud always uses `addon`. Self-host reads `settings.ankiTransport`. The self-host default is still `ankiconnect`.
+`useAnkiTransport` in `src/lib/anki-transport.ts` chooses the path. Cloud always uses `addon`. Self-host reads `settings.ankiTransport`. The self-host default is still `ankiconnect`. If the browser cannot reach AnkiConnect, Anki Settings offers a button to switch to the Lector Sync add-on. The user can create its token in API Tokens. The setting changes only when the user selects a transport.
 
 ## Push to Anki
 

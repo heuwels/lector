@@ -103,7 +103,7 @@
     md: "listen.md",
   });
   N("domain:anki", "domain", "Anki", {
-    summary: "Card push and review sync. AnkiConnect or the Lector Sync add-on.",
+    summary: "Card push and review sync. If the AnkiConnect probe fails, self-host settings offer a switch to the Lector Sync add-on.",
     md: "anki.md",
   });
   N("domain:onboarding", "domain", "Onboarding", {
