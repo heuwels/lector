@@ -16,7 +16,6 @@ import {
 import { apiFetch, apiUrl } from './api-base';
 import type { Messages } from '@/i18n/messages';
 import { getTranslator } from '@/i18n/translator';
-import { dateStringInTimeZone } from './dates';
 import { activeTenantId, readLanguageCache } from './language-cache';
 import {
   cachedQuery,
@@ -1431,12 +1430,7 @@ export function createJournalEntry(
     id?: string;
   },
 ): Promise<Response> {
-  // The learner's calendar day, not UTC: an evening entry in Melbourne is still today.
-  const entryDate = dateStringInTimeZone(
-    new Date(),
-    Intl.DateTimeFormat().resolvedOptions().timeZone,
-  );
-
+  // Leave entryDate out: the server dates the entry in the learner's timezone.
   return journalFetch(
     '/api/journal',
     {
@@ -1446,7 +1440,6 @@ export function createJournalEntry(
         ...(options?.id ? { id: options.id } : {}),
         body,
         title,
-        entryDate,
         language: getActiveLanguage(),
       }),
     },

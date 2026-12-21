@@ -1,5 +1,5 @@
 import '../test-guard';
-import { describe, test, expect, beforeEach, afterEach, mock } from 'bun:test';
+import { describe, test, expect, beforeEach, afterEach, mock, setSystemTime } from 'bun:test';
 import { db, type JournalEntryRow } from '../db';
 import { getTodayDate } from '../lib/dates';
 import { LOCAL_USER_ID } from '../lib/user';
@@ -81,6 +81,41 @@ describe('journal route', () => {
     const res = await app.request('/?language=af&date=2026-03-15');
     const data = (await res.json()) as { id: string }[];
     expect(data.map((e) => e.id)).toEqual(['b', 'a']);
+  });
+
+  // 08:00 on 19 Dec in Sydney (UTC+11) is still 18 Dec in UTC.
+  const SYDNEY_MORNING = new Date('2026-12-18T21:00:00Z');
+
+  async function postWithoutEntryDate(headers: Record<string, string> = {}) {
+    const res = await app.request('/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify({ body: 'Goeie môre.', language: 'af' }),
+    });
+    return (await res.json()) as { entryDate: string };
+  }
+
+  test('POST / without entryDate dates the entry in the timezone setting', async () => {
+    setSystemTime(SYDNEY_MORNING);
+    db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('timezone', ?)").run(
+      JSON.stringify('Australia/Sydney'),
+    );
+    try {
+      expect((await postWithoutEntryDate()).entryDate).toBe('2026-12-19');
+    } finally {
+      setSystemTime();
+      db.prepare("DELETE FROM settings WHERE key = 'timezone'").run();
+    }
+  });
+
+  test('POST / without entryDate falls back to the request zone when no setting is saved', async () => {
+    setSystemTime(SYDNEY_MORNING);
+    try {
+      const entry = await postWithoutEntryDate({ 'X-Lector-Time-Zone': 'Australia/Sydney' });
+      expect(entry.entryDate).toBe('2026-12-19');
+    } finally {
+      setSystemTime();
+    }
   });
 
   test('POST / creates a draft with a computed wordCount', async () => {
