@@ -285,6 +285,32 @@ test.describe('Anki transport in selfhost mode (#241)', () => {
     await expect(page.getByText('Anki sync (write)')).toBeVisible();
   });
 
+  test('offers Lector Sync when the browser cannot reach AnkiConnect', async ({ page }) => {
+    await page.route('http://localhost:8765/**', (route) => route.abort());
+    let savedTransport: unknown;
+    await page.route(apiUrl('/api/settings/ankiTransport'), (route) => {
+      if (route.request().method() !== 'PUT') return route.fallback();
+      savedTransport = route.request().postDataJSON();
+      return route.fulfill({ json: { ok: true } });
+    });
+    const failedProbe = page.waitForEvent('requestfailed', (request) =>
+      request.url().startsWith('http://localhost:8765/'),
+    );
+
+    await page.goto('/settings');
+    await failedProbe;
+    await expect(page.getByText('Not connected', { exact: true })).toBeVisible();
+    await expect(page.getByText(/your browser may block access to AnkiConnect/i)).toBeVisible();
+    await expect(page.getByText(/for the add-on in API Tokens/i)).toBeVisible();
+    await expect(page.getByTestId('anki-addon-panel')).not.toBeVisible();
+    expect(savedTransport).toBeUndefined();
+
+    await page.getByRole('button', { name: 'Use the Lector Sync add-on' }).click();
+    await expect.poll(() => savedTransport).toEqual({ value: 'addon' });
+    await expect(page.getByTestId('anki-addon-panel')).toBeVisible();
+    await expect(page.getByTestId('anki-addon-api-url')).toBeVisible();
+  });
+
   test('a self-hoster can switch to the addon transport, and back', async ({ page }) => {
     await page.goto('/settings');
     await expect(page.getByText('AnkiConnect URL')).toBeVisible();

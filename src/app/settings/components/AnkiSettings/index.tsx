@@ -81,7 +81,7 @@ export default function AnkiSettings() {
   const [ankiClozeDeckName, setAnkiClozeDeckName] = useState('');
   const [ankiDeckName, setAnkiDeckName] = useState('');
   const [defaultCardType, setDefaultCardType] = useState('');
-  const [ankiConnected, setAnkiConnected] = useState(false);
+  const [ankiConnected, setAnkiConnected] = useState<boolean | null>(null);
   const [ankiDecks, setAnkiDecks] = useState<string[]>([]);
   const [ankiLoading, setAnkiLoading] = useState(false);
   const [ankiError, setAnkiError] = useState<string | null>(null);
@@ -117,8 +117,8 @@ export default function AnkiSettings() {
         setAnkiDecks(decks);
       }
     } catch {
-      setAnkiError(t('connectFailed'));
-      setAnkiConnected(false);
+      setAnkiDecks([]);
+      setAnkiError(t('deckLoadFailed'));
     } finally {
       setAnkiLoading(false);
     }
@@ -200,6 +200,16 @@ export default function AnkiSettings() {
           {ankiError && (
             <div className="rounded-md bg-[color-mix(in_srgb,var(--destructive)_12%,var(--card))] p-3 text-sm text-destructive">
               {ankiError}
+            </div>
+          )}
+
+          {transport === 'ankiconnect' && ankiConnected === false && !ankiLoading && (
+            <div className="space-y-2 rounded-md bg-muted p-3 text-sm text-foreground">
+              <p>{t('connectFailed')}</p>
+              <p>{t('connectHelp')}</p>
+              <Button variant="secondary" onClick={() => chooseTransport('addon')}>
+                {t('switchToAddon')}
+              </Button>
             </div>
           )}
 
