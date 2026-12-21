@@ -380,6 +380,12 @@
     summary: "PUT /api/stats/today from the client. Dictionary and translate routes stamp sessionStartedAt.",
     steps: ["fn:incrementDailyStat", "route:stats-today", "fn:recordStudySessionPing", "table:dailyStats"],
   });
+  N("flow:vocab-growth-range", "flow", "Vocabulary growth range", {
+    domain: "stats",
+    md: "stats.md#vocabulary-growth-range",
+    summary: "The stats page restores and saves the chart range in the same browser.",
+    steps: ["file:stats-page", "file:vocab-growth-range"],
+  });
   N("flow:fluency-radar", "flow", "Fluency radar", {
     domain: "stats",
     md: "stats.md#fluency-radar",
@@ -560,6 +566,7 @@
   N("file:time-zone-sync", "file", "TimeZoneSync", { path: "src/components/TimeZoneSync/index.tsx", domain: "stats" });
   N("file:onboarding-client", "file", "onboarding.ts", { path: "src/lib/onboarding.ts", domain: "onboarding" });
   N("file:stats-page", "file", "Stats page", { path: "src/app/stats/page.tsx", domain: "stats" });
+  N("file:vocab-growth-range", "file", "Vocabulary growth range storage", { path: "src/app/stats/vocab-growth-range.ts", domain: "stats" });
   N("file:web-import", "file", "WebImportModal", { path: "src/components/WebImportModal/index.tsx", domain: "library" });
   N("file:youtube-import", "file", "YouTubeImportModal", { path: "src/components/YouTubeImportModal/index.tsx", domain: "library" });
   N("file:paste-import", "file", "PasteImportModal", { path: "src/components/PasteImportModal/index.tsx", domain: "library" });
@@ -940,7 +947,7 @@
   domainFlows("listen", ["flow:speak-word", "flow:listen-along", "flow:youtube-captions"]);
   domainFlows("anki", ["flow:anki-push", "flow:anki-sync"]);
   domainFlows("onboarding", ["flow:language-setup", "flow:add-language"]);
-  domainFlows("stats", ["flow:daily-stats", "flow:fluency-radar"]);
+  domainFlows("stats", ["flow:daily-stats", "flow:vocab-growth-range", "flow:fluency-radar"]);
   domainFlows("auth", ["flow:sign-in", "flow:sign-up", "flow:lifecycle-email", "flow:session-gate"]);
   domainFlows("settings", ["flow:save-settings", "flow:configure-llm", "flow:gloss-language", "flow:api-tokens", "flow:mcp-assistant", "flow:whats-new", "flow:delete-account"]);
   domainFlows("data", ["flow:export-data", "flow:restore-data"]);
@@ -1361,6 +1368,8 @@
   edge("flow:fluency-radar", "file:classify-worker", "starts");
   edge("file:classify-worker", "file:word-classifier", "uses");
   edge("file:classify-worker", "table:knownWords", "writes");
+  edge("flow:vocab-growth-range", "file:stats-page", "starts");
+  edge("file:stats-page", "file:vocab-growth-range", "uses");
   edge("file:stats-page", "route:stats-fluency", "http");
   edge("file:vocab-page", "route:stats-fluency", "http");
   edge("route:stats-fluency", "table:knownWords", "reads");
