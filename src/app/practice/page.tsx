@@ -122,7 +122,6 @@ export default function PracticePage() {
     isRetryPhase,
     setPhase: setState,
     setPoints,
-    setRoundSize,
     beginRound,
     startRound: startRoundQueue,
     commitReview,
@@ -134,6 +133,7 @@ export default function PracticePage() {
   // Question-local state stays with the page and is reset explicitly whenever
   // the round controller presents a new current sentence.
   const [userAnswer, setUserAnswer] = useState('');
+  const [newRoundSize, setNewRoundSize] = useState<RoundSize>(20);
   const [originalRoundSize, setOriginalRoundSize] = useState<number>(20);
   const [seeded, setSeeded] = useState(false);
 
@@ -199,7 +199,7 @@ export default function PracticePage() {
   const onboardingStartRef = useRef(false);
   const onboardingRoundStartedRef = useRef(false);
   const onboardingCompletionRef = useRef(false);
-  const onboardingDistractorWordsRef = useRef<string[]>([]);
+  const distractorWordsRef = useRef<string[]>([]);
   // Pending MC feedback timer — must be cancelled on navigation/unmount so a
   // stale closure can't record a review for a screen the user already left.
   const mcTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -356,7 +356,7 @@ export default function PracticePage() {
       const { options, correctIndex } = buildMultipleChoiceOptions(
         sentence.clozeWord,
         sentenceQueue,
-        onboardingDistractorWordsRef.current,
+        distractorWordsRef.current,
       );
       setMcOptions(options);
       setMcCorrectIdx(correctIndex);
@@ -452,7 +452,7 @@ export default function PracticePage() {
         const guidedQueue = sentences.slice(0, 3);
         if (isValidLanguageCode(snapshot.progress.language)) {
           const pack = getLanguageConfig(snapshot.progress.language);
-          onboardingDistractorWordsRef.current = guidedQueue.flatMap((sentence) =>
+          distractorWordsRef.current = guidedQueue.flatMap((sentence) =>
             tokenizeWords(sentence.sentence, pack).map((token) => token.text),
           );
         }
@@ -477,14 +477,28 @@ export default function PracticePage() {
       beginRound(size);
       setSelectedCollection(collection);
       setRoundType(type);
-      setOriginalRoundSize(size as RoundSize);
+      setOriginalRoundSize(size);
 
       try {
         let sentences: ClozeSentence[];
 
         if (type === 'review') {
           sentences = await getClozeSentencesByCollection(collection, size, []);
+          const words = sentences.map((sentence) => sentence.clozeWord);
+          const distinct = () => new Set(words.map((word) => normalize(word))).size;
+          if (sentences.length > 0 && distinct() < 4) {
+            const extra = await getNewSentencesByCollection(collection, 4, words).catch(() => []);
+            words.push(...extra.map((sentence) => sentence.clozeWord));
+            if (distinct() < 4) {
+              const pack = getActivePack();
+              for (const sentence of sentences) {
+                words.push(...tokenizeWords(sentence.sentence, pack).map((token) => token.text));
+              }
+            }
+          }
+          distractorWordsRef.current = words;
         } else {
+          distractorWordsRef.current = [];
           sentences = await getNewSentencesByCollection(collection, size, []);
         }
 
@@ -849,7 +863,7 @@ export default function PracticePage() {
     setCollectionCounts(counts);
   };
 
-  const handleNewRoundPressed = () => startRoundWith(selectedCollection, 'new', roundSize);
+  const handleNewRoundPressed = () => startRoundWith(selectedCollection, 'new', newRoundSize);
 
   const handleSentenceBlacklisted = useCallback(async () => {
     const nextRound = blacklistCurrent();
@@ -937,12 +951,7 @@ export default function PracticePage() {
                         return (
                           <button
                             key={coll}
-                            onClick={() => {
-                              setSelectedCollection(coll);
-                              setRoundType('review');
-                              setRoundSize(Math.min(due, 20) as RoundSize);
-                              startRoundWith(coll, 'review', Math.min(due, 20));
-                            }}
+                            onClick={() => startRoundWith(coll, 'review', Math.min(due, 20))}
                             className="flex w-full items-center justify-between rounded-xl border border-border bg-card px-4 py-3 transition-all hover:border-[var(--gold-strong)] active:scale-[0.98]"
                           >
                             <span className="font-medium text-foreground">
@@ -1003,11 +1012,8 @@ export default function PracticePage() {
                       <Button
                         key={size}
                         size="sm"
-                        variant={roundSize === size ? 'default' : 'secondary'}
-                        onClick={() => {
-                          setOriginalRoundSize(size);
-                          setRoundSize(size);
-                        }}
+                        variant={newRoundSize === size ? 'default' : 'secondary'}
+                        onClick={() => setNewRoundSize(size)}
                       >
                         {size}
                       </Button>
@@ -1041,7 +1047,7 @@ export default function PracticePage() {
 
               {/* Start button */}
               <Button
-                onClick={() => startRoundWith(selectedCollection, 'new', roundSize)}
+                onClick={() => startRoundWith(selectedCollection, 'new', newRoundSize)}
                 disabled={!seeded}
                 className="w-full"
               >
