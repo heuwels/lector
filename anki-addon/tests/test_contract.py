@@ -13,9 +13,11 @@ pre-registering a synthetic package module).
 
 from __future__ import annotations
 
+import sqlite3
 import sys
 import types
 import unittest
+from datetime import datetime
 from pathlib import Path
 
 ADDON_DIR = Path(__file__).resolve().parent.parent
@@ -28,6 +30,7 @@ sys.modules.setdefault("lector", package)
 
 from lector.sync import (  # noqa: E402
     ACK_CHUNK,
+    REVIEW_DAY_NOTE_CHUNK,
     REVIEWS_CHUNK,
     chunked,
     collect_sync_state,
@@ -37,6 +40,7 @@ from lector.sync import (  # noqa: E402
     post_acks,
     post_reviews,
     review_state_for_card,
+    reviews_by_day,
     strip_cloze,
 )
 
@@ -71,14 +75,48 @@ class FakeCard:
         self.id = card_id
 
 
+class SqliteDB:
+    """Anki's col.db, backed by a real SQLite database."""
+
+    def __init__(self):
+        self.conn = sqlite3.connect(":memory:")
+        self.conn.executescript(
+            "create table cards (id integer primary key, nid integer);"
+            "create table revlog (id integer primary key, cid integer);"
+        )
+
+    def all(self, query, *args):
+        return [tuple(row) for row in self.conn.execute(query, args).fetchall()]
+
+    def __del__(self):
+        self.conn.close()
+
+
 class FakeCollection:
     """Enough of Anki's Collection for the owned-note walk: model lookup, a
-    note search per model name, and the creation timestamp."""
+    note search per model name, the creation timestamp, and a real SQLite
+    database holding the cards and revlog rows."""
 
     def __init__(self, notes, crt=1400000000):
         self.crt = crt
         self._notes = {note.id: note for note in notes}
         self.models = types.SimpleNamespace(by_name=self._by_name)
+        self.db = SqliteDB()
+        self._review_seq = 0
+        for note in notes:
+            for card in note.cards():
+                self.db.conn.execute("insert into cards values (?, ?)", (card.id, note.id))
+
+    def add_review(self, card_id, day):
+        """Record a review at local noon on `day` (a (y, m, d) tuple)."""
+        self._review_seq += 1
+        noon_ms = int(datetime(*day, 12).timestamp() * 1000)
+        self.db.conn.execute(
+            "insert into revlog values (?, ?)", (noon_ms + self._review_seq, card_id)
+        )
+
+    def get_config(self, key, default):
+        return 4
 
     def _by_name(self, name):
         present = {note.note_type()["name"] for note in self._notes.values()}
@@ -143,6 +181,38 @@ class ChunkContract(unittest.TestCase):
         post_reviews(api, [], [["2026-07-10", 3]])
         self.assertEqual(len(api.review_calls), 1)
         self.assertEqual(api.review_calls[0][0], [])
+
+
+class ReviewDaysContract(unittest.TestCase):
+    def test_reviews_by_day_counts_only_lector_owned_notes(self):
+        exported = FakeNote("Lector", {"LectorId": "uuid-1", "Word": "huis"}, note_id=11)
+        hand_made_tagged = FakeNote("Lector", {"LectorId": "", "Word": ""}, tags=["lector"], note_id=12)
+        same_name_foreign = FakeNote("Lector", {"LectorId": "", "Word": "unrelated"}, note_id=13)
+        other_model = FakeNote("Basic", {"LectorId": "uuid-2", "Word": "x"}, tags=["lector"], note_id=14)
+        col = FakeCollection([exported, hand_made_tagged, same_name_foreign, other_model])
+        col.add_review(11, (2026, 7, 10))
+        col.add_review(11, (2026, 7, 10))
+        col.add_review(12, (2026, 7, 11))
+        col.add_review(13, (2026, 7, 10))
+        col.add_review(13, (2026, 7, 10))
+        col.add_review(14, (2026, 7, 10))
+
+        self.assertEqual(reviews_by_day(col), [["2026-07-11", 1], ["2026-07-10", 2]])
+
+    def test_reviews_by_day_is_empty_without_owned_notes(self):
+        col = FakeCollection([FakeNote("Lector", {"LectorId": ""}, note_id=21)])
+        col.add_review(21, (2026, 7, 10))
+        self.assertEqual(reviews_by_day(col), [])
+
+    def test_reviews_by_day_sums_across_note_chunks(self):
+        notes = [
+            FakeNote("Lector", {"LectorId": f"uuid-{i}"}, note_id=1000 + i)
+            for i in range(REVIEW_DAY_NOTE_CHUNK * 2 + 1)
+        ]
+        col = FakeCollection(notes)
+        for note in notes:
+            col.add_review(note.id, (2026, 7, 10))
+        self.assertEqual(reviews_by_day(col), [["2026-07-10", len(notes)]])
 
 
 class InventoryContract(unittest.TestCase):
