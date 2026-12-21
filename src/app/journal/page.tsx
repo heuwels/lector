@@ -523,7 +523,20 @@ export default function JournalPage() {
     };
     resize();
     window.addEventListener('resize', resize);
-    return () => window.removeEventListener('resize', resize);
+    // The sidebar can change the width of the editor without a window resize.
+    // Watch the width only: a change of minHeight changes the height, so a
+    // height check would start the observer again.
+    let width = el.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      resize();
+    });
+    observer.observe(el);
+    return () => {
+      window.removeEventListener('resize', resize);
+      observer.disconnect();
+    };
   }, [bodyText, showEditor, currentFace]);
 
   return (
