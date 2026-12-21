@@ -140,7 +140,15 @@ export function makeExtractUrlRoutes({
       const { document } = parseHTML(html);
       // Before Readability, so neither the content nor the excerpt keeps a reading.
       dropRubyAnnotations(document);
-      const reader = new Readability(document as unknown as Document);
+      const reader = new Readability(document as unknown as Document, {
+        serializer(node) {
+          const article = node as Element;
+          for (const link of article.querySelectorAll('a')) {
+            link.replaceWith(...link.childNodes);
+          }
+          return article.innerHTML;
+        },
+      });
       const article = reader.parse();
 
       if (!article || !article.content) {

@@ -618,7 +618,7 @@
   N("file:route-lessons", "file", "lessons.ts", { path: "api/src/routes/lessons.ts", domain: "library" });
   N("file:route-import", "file", "import.ts", { path: "api/src/routes/import.ts", domain: "library" });
   N("file:route-youtube", "file", "youtube-import.ts", { path: "api/src/routes/youtube-import.ts", domain: "library" });
-  N("file:route-extract", "file", "extract-url.ts", { path: "api/src/routes/extract-url.ts", domain: "library" });
+  N("file:route-extract", "file", "extract-url.ts", { path: "api/src/routes/extract-url.ts", domain: "library", summary: "URL import keeps article text and images without their enclosing links." });
   N("file:route-dictionary", "file", "dictionary.ts", { path: "api/src/routes/dictionary.ts", domain: "translation" });
   N("file:route-translate", "file", "translate.ts", { path: "api/src/routes/translate.ts", domain: "translation" });
   N("file:route-vocab", "file", "vocab.ts", { path: "api/src/routes/vocab.ts", domain: "vocabulary" });
