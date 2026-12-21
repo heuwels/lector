@@ -174,5 +174,11 @@
       "customPlaceholder": "Escribe tu propio significado",
       "customHeading": "Tu propio significado"
     }
+  },
+  "completeLesson": {
+    "action": "Completar la lección",
+    "hint": "Lector también marca {count, plural, one {{count} palabra nueva como conocida} other {{count} palabras nuevas como conocidas}}.",
+    "completing": "Completando la lección",
+    "failed": "Lector no puede completar la lección. Comprueba tu conexión e inténtalo de nuevo."
   }
 }

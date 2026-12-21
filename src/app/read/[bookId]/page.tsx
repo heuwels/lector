@@ -29,6 +29,7 @@ import {
   updateLesson,
   incrementDailyStat,
   markVocabPushedToAnki,
+  completeLesson,
 } from '@/lib/data-layer';
 import { phraseSelectionLimitPayload, showPlanLimitToast } from '@/lib/plan-limits';
 import { addWordCard, addClozeCard, buildSourceLinkHtml } from '@/lib/anki';
@@ -1531,6 +1532,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
             prevLesson={prevLesson}
             nextLesson={nextLesson}
             onMarkRemainingKnown={markRemainingKnown}
+            onCompleteLesson={() => completeLesson(lesson.id)}
             headerAction={
               segments.length > 0 ? (
                 <button

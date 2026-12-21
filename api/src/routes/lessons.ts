@@ -25,6 +25,9 @@ import {
 
 const app = new Hono();
 
+/** Reading progress at which a lesson counts as complete. The UI uses the same value. */
+const COMPLETE_PERCENT = 95;
+
 // GET /api/lessons/:id
 // By-id routes scope to the active language (defense-in-depth): a stale
 // cross-language id 404s rather than reading/mutating another language's lesson.
@@ -346,10 +349,21 @@ app.put('/:id/progress', async (c) => {
     UPDATE lessons SET
       progress_scrollPosition = ?,
       progress_percentComplete = ?,
+      completedAt = CASE WHEN ? >= ? THEN COALESCE(completedAt, ?) ELSE completedAt END,
       lastReadAt = ?
     WHERE id = ? AND userId = ? AND language = ?
   `,
-  ).run(body.scrollPosition ?? 0, body.percentComplete ?? 0, now, id, userId, lang);
+  ).run(
+    body.scrollPosition ?? 0,
+    body.percentComplete ?? 0,
+    body.percentComplete ?? 0,
+    COMPLETE_PERCENT,
+    now,
+    now,
+    id,
+    userId,
+    lang,
+  );
 
   if (existing.collectionId) {
     db.prepare('UPDATE collections SET lastReadAt = ? WHERE id = ? AND userId = ?').run(
@@ -360,6 +374,35 @@ app.put('/:id/progress', async (c) => {
   }
 
   return c.json({ success: true });
+});
+
+// PUT /api/lessons/:id/complete
+app.put('/:id/complete', (c) => {
+  const userId = getCurrentUserId(c);
+  const id = c.req.param('id');
+  const lang = resolveLanguage(c.req.query('language'), userId);
+  const now = new Date().toISOString();
+
+  const row = db
+    .prepare(
+      `UPDATE lessons SET
+        progress_percentComplete = 100,
+        completedAt = COALESCE(completedAt, ?),
+        lastReadAt = ?
+      WHERE id = ? AND userId = ? AND language = ?
+      RETURNING collectionId, completedAt`,
+    )
+    .get(now, now, id, userId, lang) as { collectionId: string | null; completedAt: string } | null;
+  if (!row) return c.json({ error: 'Lesson not found' }, 404);
+
+  if (row.collectionId) {
+    db.prepare('UPDATE collections SET lastReadAt = ? WHERE id = ? AND userId = ?').run(
+      now,
+      row.collectionId,
+      userId,
+    );
+  }
+  return c.json({ completedAt: row.completedAt });
 });
 
 export default app;

@@ -103,7 +103,7 @@
     md: "listen.md",
   });
   N("domain:anki", "domain", "Anki", {
-    summary: "Card push and review sync. AnkiConnect or the Lector Sync add-on.",
+    summary: "Card push and review sync. If the AnkiConnect probe fails, self-host settings offer a switch to the Lector Sync add-on.",
     md: "anki.md",
   });
   N("domain:onboarding", "domain", "Onboarding", {
@@ -168,8 +168,14 @@
   N("flow:lesson-progress", "flow", "Lesson progress", {
     domain: "library",
     md: "library.md#lesson-progress",
-    summary: "Scroll writes progress. progressWriter waits 1 second between writes.",
+    summary: "Scroll writes progress. progressWriter waits 1 second between writes. At 95 percent the lesson gets completedAt, and it stays complete.",
     steps: ["file:markdown-reader", "fn:updateLessonProgress", "route:lessons-progress", "table:lessons"],
+  });
+  N("flow:complete-lesson", "flow", "Complete lesson", {
+    domain: "library",
+    md: "library.md#complete-lesson",
+    summary: "The Complete lesson button marks the remaining new words known, sets completedAt, and opens the next lesson.",
+    steps: ["file:markdown-reader", "fn:completeLesson", "route:lessons-complete", "table:lessons"],
   });
   N("flow:collection-groups", "flow", "Collection groups", {
     domain: "library",
@@ -232,7 +238,7 @@
   N("flow:vocab-list", "flow", "Vocab list", {
     domain: "vocabulary",
     md: "vocabulary.md#vocab-list",
-    summary: "Filter, search, and page in memory. GET /api/vocab has no limit. Learning, Known and Ignored tiles count knownWords.",
+    summary: "Filter, search, and page in memory. Long collection titles fit the filter row. GET /api/vocab has no limit. Learning, Known and Ignored tiles count knownWords.",
     steps: ["file:vocab-page", "route:vocab-get", "table:vocab", "route:stats-fluency", "table:knownWords"],
   });
   N("flow:known-word-import", "flow", "Known-word import", {
@@ -693,6 +699,7 @@
   });
   N("fn:sendQueuedOp", "fn", "sendQueuedOp", { path: "src/lib/data-layer.ts" });
   N("fn:updateLessonProgress", "fn", "updateLessonProgress", { path: "src/lib/data-layer.ts" });
+  N("fn:completeLesson", "fn", "completeLesson", { path: "src/lib/data-layer.ts" });
   N("fn:importEpub", "fn", "importEpub", { path: "src/lib/data-layer.ts" });
   N("fn:createStandaloneLesson", "fn", "createStandaloneLesson", { path: "src/lib/data-layer.ts" });
   N("fn:parseEpub", "fn", "parseEpub", { path: "api/src/lib/epub-parser.ts" });
@@ -763,6 +770,7 @@
   N("route:collection-lessons", "route", "GET /api/collections/:id/lessons", { path: "api/src/routes/collections.ts" });
   N("route:lessons-get", "route", "GET /api/lessons/:id", { path: "api/src/routes/lessons.ts" });
   N("route:lessons-progress", "route", "PUT /api/lessons/:id/progress", { path: "api/src/routes/lessons.ts" });
+  N("route:lessons-complete", "route", "PUT /api/lessons/:id/complete", { path: "api/src/routes/lessons.ts" });
   N("route:lessons-segments", "route", "GET /api/lessons/:id/segments", { path: "api/src/routes/lessons.ts" });
   N("route:lessons-audio", "route", "GET /api/lessons/:id/audio", { path: "api/src/routes/lessons.ts" });
   N("route:mcp-post", "route", "POST /api/mcp", { path: "api/src/routes/mcp.ts" });
@@ -998,6 +1006,11 @@
   edge("fn:resolveLanguage", "file:active-language", "in");
 
   edge("flow:lesson-progress", "fn:updateLessonProgress", "starts");
+  edge("flow:complete-lesson", "fn:completeLesson", "starts");
+  edge("fn:completeLesson", "file:data-layer", "in");
+  edge("fn:completeLesson", "route:lessons-complete", "http");
+  edge("file:markdown-reader", "fn:completeLesson", "calls");
+  edge("flow:complete-lesson", "flow:mark-remaining-known", "uses");
   edge("fn:updateLessonProgress", "file:data-layer", "in");
   edge("fn:updateLessonProgress", "route:lessons-progress", "http");
   edge("route:lessons-progress", "table:lessons", "writes");
