@@ -4,11 +4,13 @@ import { X } from 'lucide-react';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { useTranslations } from '@/i18n';
 import { useActiveLanguage } from '@/utils/hooks';
 import { countTypedWords } from '@/lib/languages';
 import type { PasteImportModalProps } from './types';
 
 export default function PasteImportModal({ isOpen, onClose, onSave }: PasteImportModalProps) {
+  const t = useTranslations('library');
   const activeLang = useActiveLanguage();
   const titleRef = useRef<HTMLInputElement>(null);
   const [title, setTitle] = useState('');
@@ -52,10 +54,10 @@ export default function PasteImportModal({ isOpen, onClose, onSave }: PasteImpor
       >
         {/* Header */}
         <div className="flex items-center justify-between border-b border-border px-6 py-4">
-          <DialogTitle>Paste Text</DialogTitle>
+          <DialogTitle>{t('pasteImport.heading')}</DialogTitle>
           <DialogClose
             className={buttonVariants({ variant: 'ghost', size: 'icon' })}
-            aria-label="Close"
+            aria-label={t('actions.close')}
           >
             <X className="h-5 w-5" />
           </DialogClose>
@@ -69,7 +71,7 @@ export default function PasteImportModal({ isOpen, onClose, onSave }: PasteImpor
                 htmlFor="paste-title"
                 className="mb-2 block text-sm font-medium text-foreground"
               >
-                Title
+                {t('fields.title')}
               </label>
               <input
                 ref={titleRef}
@@ -78,7 +80,7 @@ export default function PasteImportModal({ isOpen, onClose, onSave }: PasteImpor
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 disabled={isSaving}
-                placeholder="Article or text title"
+                placeholder={t('pasteImport.titlePlaceholder')}
                 className="w-full rounded-lg border border-input bg-background px-4 py-2.5 text-foreground placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none disabled:opacity-50"
               />
             </div>
@@ -87,7 +89,7 @@ export default function PasteImportModal({ isOpen, onClose, onSave }: PasteImpor
                 htmlFor="paste-author"
                 className="mb-2 block text-sm font-medium text-foreground"
               >
-                Author / Source
+                {t('fields.authorSource')}
               </label>
               <input
                 id="paste-author"
@@ -95,7 +97,7 @@ export default function PasteImportModal({ isOpen, onClose, onSave }: PasteImpor
                 value={author}
                 onChange={(e) => setAuthor(e.target.value)}
                 disabled={isSaving}
-                placeholder="Optional"
+                placeholder={t('pasteImport.authorPlaceholder')}
                 className="w-full rounded-lg border border-input bg-background px-4 py-2.5 text-foreground placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none disabled:opacity-50"
               />
             </div>
@@ -104,11 +106,11 @@ export default function PasteImportModal({ isOpen, onClose, onSave }: PasteImpor
           <div>
             <div className="mb-2 flex items-center justify-between">
               <label htmlFor="paste-content" className="block text-sm font-medium text-foreground">
-                Text
+                {t('fields.text')}
               </label>
               {wordCount > 0 && (
                 <span className="text-xs text-muted-foreground">
-                  {wordCount.toLocaleString()} words
+                  {t('fields.wordCount', { count: wordCount })}
                 </span>
               )}
             </div>
@@ -117,7 +119,7 @@ export default function PasteImportModal({ isOpen, onClose, onSave }: PasteImpor
               value={content}
               onChange={(e) => setContent(e.target.value)}
               disabled={isSaving}
-              placeholder={`Paste your ${activeLang.native} text here...`}
+              placeholder={t('pasteImport.textPlaceholder', { language: activeLang.native })}
               rows={12}
               className="w-full resize-none rounded-lg border border-input bg-background px-4 py-3 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none disabled:opacity-50"
             />
@@ -127,16 +129,16 @@ export default function PasteImportModal({ isOpen, onClose, onSave }: PasteImpor
         {/* Footer */}
         <div className="flex items-center justify-end gap-3 border-t border-border bg-muted px-6 py-4">
           <DialogClose className={buttonVariants({ variant: 'ghost' })} disabled={isSaving}>
-            Cancel
+            {t('actions.cancel')}
           </DialogClose>
           <Button onClick={handleSave} disabled={isSaving || !title.trim() || !content.trim()}>
             {isSaving ? (
               <div className="flex items-center gap-2">
                 <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground" />
-                Saving...
+                {t('actions.saving')}
               </div>
             ) : (
-              'Save to Library'
+              t('actions.saveToLibrary')
             )}
           </Button>
         </div>

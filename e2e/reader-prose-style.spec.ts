@@ -173,6 +173,63 @@ test.describe('Reader prose style', () => {
   });
 });
 
+test.describe('Reader font', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+  });
+
+  test.afterEach(async ({ page }) => {
+    await restoreDefaults(page);
+  });
+
+  /** The family the article resolves to, and whether the browser loaded it for the text. */
+  async function readerFont(page: Page, family: string) {
+    const article = page.locator('article');
+    await expect(article).toBeVisible();
+    await expect
+      .poll(() =>
+        article.evaluate(
+          (el, name) => document.fonts.check(`20px "${name}"`, el.textContent ?? ''),
+          family,
+        ),
+      )
+      .toBe(true);
+    return article.evaluate((el) => getComputedStyle(el).fontFamily);
+  }
+
+  test('draws a lesson in the chosen font', async ({ page }) => {
+    await useLanguage(page, 'de');
+    const lesson = await seedLesson(page, 'de', DE_TEXT);
+    await setStored(page, { global: { fontFamily: 'lora' }, byLanguage: {} });
+
+    await page.goto(`/read/${lesson}`);
+    expect(await readerFont(page, 'Lora')).toMatch(/^Lora, "Lora Fallback"/);
+  });
+
+  test('keeps the default font where the global font has no letters for the script', async ({
+    page,
+  }) => {
+    await useLanguage(page, 'ja');
+    const ja = await seedLesson(page, 'ja', JA_TEXT);
+    await setStored(page, {
+      global: { fontFamily: 'lexend' },
+      byLanguage: { ru: { fontFamily: 'inter' } },
+    });
+
+    await page.goto(`/read/${ja}`);
+    expect(await readerFont(page, 'Literata')).toMatch(/^Literata/);
+  });
+
+  test('lets a language choose a font for its script', async ({ page }) => {
+    await useLanguage(page, 'ja');
+    const ja = await seedLesson(page, 'ja', JA_TEXT);
+    await setStored(page, { global: {}, byLanguage: { ja: { fontFamily: 'noto-serif-jp' } } });
+
+    await page.goto(`/read/${ja}`);
+    expect(await readerFont(page, 'Noto Serif JP')).toMatch(/^"Noto Serif JP"/);
+  });
+});
+
 test.describe('Prose style settings', () => {
   test.beforeEach(async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -280,5 +337,24 @@ test.describe('Prose style settings', () => {
       SETTINGS_KEYS.PROSE_STYLE,
     );
     expect(stored === null || JSON.parse(stored).byLanguage.ja === undefined).toBe(true);
+  });
+
+  test('lists only the fonts that draw the script of a language', async ({ page }) => {
+    await page.getByTestId('prose-scope-ja').click();
+    const options = page.getByTestId('prose-fontFamily').locator('option');
+    await expect(options).toHaveText(["Your device's font", 'Noto Serif JP', 'Noto Sans JP']);
+  });
+
+  test('saves a global font and says when it does not reach the active language', async ({
+    page,
+  }) => {
+    await page.getByTestId('prose-fontFamily').selectOption('lora');
+    await expect(page.getByTestId('prose-font-not-for-language')).toBeVisible();
+    await page.getByTestId('prose-save').click();
+    const stored = await page.evaluate(
+      (key) => localStorage.getItem(key),
+      SETTINGS_KEYS.PROSE_STYLE,
+    );
+    expect(JSON.parse(stored!)).toEqual({ global: { fontFamily: 'lora' }, byLanguage: {} });
   });
 });

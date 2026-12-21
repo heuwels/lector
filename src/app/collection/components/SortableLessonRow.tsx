@@ -12,7 +12,8 @@ import {
 } from 'lucide-react';
 import { LessonSummary } from '@/types';
 import Link from 'next/link';
-import { useMemo } from 'react';
+import { useTranslations } from '@/i18n';
+import { isLessonComplete } from '@/lib/lesson-progress';
 
 export default function SortableLessonRow({
   lesson,
@@ -27,6 +28,7 @@ export default function SortableLessonRow({
   onDelete: (id: string, title: string) => void;
   onRetryTranscription?: (id: string) => void;
 }) {
+  const t = useTranslations('library');
   const {
     attributes,
     listeners,
@@ -42,22 +44,16 @@ export default function SortableLessonRow({
     zIndex: isDragging ? 10 : undefined,
   };
   const progress = Math.round(lesson.progress_percentComplete);
-  const isComplete = progress >= 95;
+  const isComplete = isLessonComplete(lesson);
   const transcribing =
     lesson.transcriptionStatus === 'pending' || lesson.transcriptionStatus === 'processing';
   const transcriptionFailed = lesson.transcriptionStatus === 'error';
 
-  const CTALabel = useMemo(() => {
-    if (progress === 0) {
-      return 'Read';
-    }
-
-    if (isComplete) {
-      return 'Re-read';
-    }
-
-    return 'Continue';
-  }, [progress, isComplete]);
+  const CTALabel = isComplete
+    ? t('lessonRow.reread')
+    : progress === 0
+      ? t('lessonRow.read')
+      : t('lessonRow.continue');
 
   return (
     <div
@@ -69,7 +65,7 @@ export default function SortableLessonRow({
         ref={setActivatorNodeRef}
         {...attributes}
         {...listeners}
-        aria-label={`Drag to reorder ${lesson.title}`}
+        aria-label={t('actions.dragToReorder', { title: lesson.title })}
         data-testid={`drag-lesson-${lesson.id}`}
         className="flex-shrink-0 cursor-grab touch-none rounded-md p-1 text-muted-foreground hover:text-foreground active:cursor-grabbing"
       >
@@ -79,7 +75,7 @@ export default function SortableLessonRow({
       <Link
         href={`/read/${lesson.id}`}
         title={lesson.title}
-        className="group flex min-w-0 flex-1 items-center gap-2 pr-2 md:gap-4 md:pr-0"
+        className="group flex min-w-0 flex-1 items-center gap-2 pr-2 md:gap-4"
       >
         {/* Lesson number */}
         <div
@@ -100,7 +96,7 @@ export default function SortableLessonRow({
                 data-testid={`transcribing-${lesson.id}`}
               >
                 <LoaderCircle className="h-3 w-3 animate-spin" />
-                Transcribing…
+                {t('lessonRow.transcribing')}
               </p>
             ) : transcriptionFailed ? (
               <p
@@ -109,12 +105,13 @@ export default function SortableLessonRow({
                 data-testid={`transcription-error-${lesson.id}`}
               >
                 <TriangleAlert className="h-3 w-3" />
-                Transcription failed
+                {t('lessonRow.transcriptionFailed')}
               </p>
             ) : (
               <p className="text-xs text-muted-foreground">
-                {lesson.wordCount.toLocaleString()} words
-                {progress > 0 && !isComplete && ` · ${progress}%`}
+                {progress > 0 && !isComplete
+                  ? t('lessonRow.wordsWithProgress', { count: lesson.wordCount, progress })
+                  : t('fields.wordCount', { count: lesson.wordCount })}
               </p>
             )}
           </div>
@@ -138,7 +135,7 @@ export default function SortableLessonRow({
         <button
           onClick={() => onRetryTranscription(lesson.id)}
           className="flex-shrink-0 cursor-pointer rounded-lg p-2 text-muted-foreground hover:bg-accent hover:text-foreground"
-          title="Retry transcription"
+          title={t('lessonRow.retryTranscription')}
           data-testid={`retry-transcription-${lesson.id}`}
         >
           <RotateCcw className="h-4 w-4" />
@@ -149,7 +146,7 @@ export default function SortableLessonRow({
       <button
         onClick={() => onEdit(lesson.id)}
         className="flex-shrink-0 cursor-pointer rounded-lg p-2 text-muted-foreground transition-all hover:bg-accent hover:text-foreground"
-        title="Edit lesson"
+        title={t('lessonRow.edit')}
         data-testid={`edit-lesson-${lesson.id}`}
       >
         <SquarePen className="h-4 w-4" />
@@ -159,7 +156,7 @@ export default function SortableLessonRow({
       <button
         onClick={() => onDelete(lesson.id, lesson.title)}
         className="flex-shrink-0 cursor-pointer rounded-lg p-2 text-muted-foreground transition-all hover:bg-accent hover:text-destructive"
-        title="Delete lesson"
+        title={t('lessonRow.delete')}
       >
         <Trash2 className="h-4 w-4" />
       </button>

@@ -8,7 +8,6 @@ import OnboardingCoach from '@/components/OnboardingCoach';
 import TranslationDrawer, { TranslationDrawerSlot } from '@/components/TranslationDrawer';
 import { Button } from '@/components/ui/button';
 import ListenAlong from '@/components/ListenAlong';
-import { newWordLabel } from '@/components/MarkRemainingKnown';
 import {
   type Lesson,
   type LessonSummary,
@@ -30,12 +29,22 @@ import {
   updateLesson,
   incrementDailyStat,
   markVocabPushedToAnki,
+  completeLesson,
 } from '@/lib/data-layer';
 import { phraseSelectionLimitPayload, showPlanLimitToast } from '@/lib/plan-limits';
 import { addWordCard, addClozeCard, buildSourceLinkHtml } from '@/lib/anki';
 import { queueForAnki } from '@/lib/anki-queue';
 import { useAnkiTransport } from '@/lib/anki-transport';
 import { translateWord, translatePhrase, streamWordGloss, enrichWord } from '@/lib/claude';
+import {
+  acceptedMeaning,
+  activeMeaningChoice,
+  aiMeaning,
+  customMeaningText,
+  dictionaryMeaning,
+  hasDictionaryMeaning,
+  type MeaningChoice,
+} from '../meaning';
 import {
   lookupWordRemote,
   cacheAcceptedTranslation,
@@ -49,6 +58,7 @@ import { Headphones, LoaderCircle } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { WordPanelState } from '../types';
 import { useActiveLanguage } from '@/utils/hooks';
+import { useTranslations } from '@/i18n';
 import { patchWordState } from '@/components/MarkdownReader/optimistic-word-state';
 import type { WordAnchor, WordSource } from '@/components/MarkdownReader/types';
 import {
@@ -66,6 +76,9 @@ const MARK_REMAINING_UNDO_MS = 8000;
 
 export default function ReadPage({ params }: { params: Promise<{ bookId: string }> }) {
   const { bookId: lessonId } = use(params);
+  const t = useTranslations('reader.page');
+  const tTranscription = useTranslations('reader.transcription');
+  const tMark = useTranslations('reader.markRemaining');
   const router = useRouter();
   const activeLang = useActiveLanguage();
   const ankiTransport = useAnkiTransport();
@@ -80,7 +93,10 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       : activeLang;
   const [siblings, setSiblings] = useState<LessonSummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // A catalogue key, or the text of an error that the data layer gives.
+  const [error, setError] = useState<{ key: 'notFound' | 'loadFailed' } | { text: string } | null>(
+    null,
+  );
   // Listen-along (#185): the audio lesson's transcript segments + mode toggle.
   const [segments, setSegments] = useState<AudioTranscriptSegment[]>([]);
   const [listenMode, setListenMode] = useState(false);
@@ -115,6 +131,10 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     isDictionaryResult: false,
     error: null,
     existingEntry: null,
+    aiTranslated: false,
+    aiMeaningCached: false,
+    meaningChoice: null,
+    customMeaning: null,
   });
 
   const [onboarding, setOnboarding] = useState<OnboardingSnapshot | null>(null);
@@ -155,7 +175,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         ]);
 
         if (!loadedLesson) {
-          setError('Lesson not found');
+          setError({ key: 'notFound' });
           return;
         }
 
@@ -170,7 +190,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         }
       } catch (err) {
         console.error('Error loading lesson:', err);
-        setError(err instanceof Error ? err.message : 'Failed to load lesson');
+        setError(err instanceof Error ? { text: err.message } : { key: 'loadFailed' });
       } finally {
         setIsLoading(false);
       }
@@ -210,7 +230,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       const updated = await getLesson(lessonId);
       if (updated) setLesson(updated);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not retry transcription');
+      toast.error(err instanceof Error ? err.message : tTranscription('retryFailed'));
     }
   }
 
@@ -274,7 +294,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         repaintWords(words, 'known', (word) => previous.get(word));
         // apiFetch already shows the plan-limit upsell for a 429.
         if ((err as { status?: unknown }).status !== 429) {
-          toast.error('Lector cannot save the known words. Check your connection and try again.');
+          toast.error(tMark('saveFailed'));
         }
         return;
       }
@@ -318,18 +338,18 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
           settled = false;
           commit();
           if ((err as { status?: unknown }).status !== 429) {
-            toast.error('Lector cannot undo the change. Check your connection and try again.');
+            toast.error(tMark('undoFailed'));
           }
         }
       };
 
-      const toastId = toast.success(`Lector marked ${newWordLabel(written.length)} as known.`, {
+      const toastId = toast.success(tMark('marked', { count: written.length }), {
         duration: MARK_REMAINING_UNDO_MS,
-        action: { label: 'Undo', onClick: () => void undo() },
+        action: { label: tMark('undo'), onClick: () => void undo() },
         onDismiss: commit,
       });
     },
-    [activeLang.code, repaintWords, setReaderMap],
+    [activeLang.code, repaintWords, setReaderMap, tMark],
   );
 
   // Explicitly record a real reader open (not the background GET /lessons)
@@ -472,6 +492,10 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         isDictionaryResult: false,
         error: null,
         existingEntry: null,
+        aiTranslated: false,
+        aiMeaningCached: false,
+        meaningChoice: null,
+        customMeaning: null,
       });
 
       incrementDailyStat('dictionaryLookups');
@@ -513,7 +537,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
             setWordPanel((prev) => ({
               ...prev,
               isLoading: false,
-              error: 'Failed to translate phrase. Check AI provider in settings.',
+              error: t('phraseTranslationFailed'),
             }));
           }
         }
@@ -534,11 +558,17 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
 
         if (dictEntry && dictEntry.senses.length > 0) {
           const translation = dictEntry.senses.map((s) => s.gloss).join('; ');
+          // A dictionary word can have a meaning that the user accepted before (#621). It
+          // goes in the AI slot, next to the dictionary entry, with no AI call.
+          const learned = dictEntry.learned?.senses.length ? dictEntry.learned : null;
           setWordPanel((prev) => ({
             ...prev,
             translation,
             partOfSpeech: dictEntry!.senses[0]?.partOfSpeech || null,
             dictEntry,
+            aiContextTranslation: learned ? learned.senses.map((s) => s.gloss).join('; ') : null,
+            aiContextPartOfSpeech: learned?.senses[0]?.partOfSpeech || null,
+            aiMeaningCached: !!learned,
             isLoading: false,
             isDictionaryResult: true,
           }));
@@ -555,6 +585,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
                 partOfSpeech: null,
                 dictEntry: null,
                 aiStructured: null,
+                aiTranslated: true,
                 isLoading: false,
                 isStreamingGloss: true,
                 isDictionaryResult: false,
@@ -564,6 +595,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
             setWordPanel((prev) => ({
               ...prev,
               translation: gloss,
+              aiTranslated: true,
               isLoading: false,
               isStreamingGloss: false,
             }));
@@ -574,7 +606,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
               ...prev,
               isLoading: false,
               isStreamingGloss: false,
-              error: 'Failed to translate word. Check AI provider in settings.',
+              error: t('wordTranslationFailed'),
             }));
           }
         } else {
@@ -584,7 +616,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         }
       }
     },
-    [activeLang, trackOnboardingLookup],
+    [activeLang, trackOnboardingLookup, t],
   );
 
   const closeWordPanel = useCallback(() => {
@@ -612,9 +644,11 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
   );
 
   const requestContextTranslation = useCallback(async () => {
+    const requestId = translationRequestId.current;
     setWordPanel((prev) => ({ ...prev, isContextLoading: true }));
     try {
       const result = await translateWord(wordPanel.word, wordPanel.sentence);
+      if (requestId !== translationRequestId.current) return;
       const structured =
         result.senses && result.senses.length > 0
           ? {
@@ -630,11 +664,15 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         // (dict's joined senses) alone — that's what save handlers persist.
         // When the dict has no entry: the AI gloss IS the most authoritative
         // translation we have, so overwrite canonical too.
+        // A new AI translation becomes the selected meaning (#621). The dictionary entry
+        // stays as the other option.
         if (prev.dictEntry) {
           return {
             ...prev,
             aiContextTranslation: result.translation,
             aiContextPartOfSpeech: result.partOfSpeech || null,
+            aiMeaningCached: false,
+            meaningChoice: 'ai',
             isContextLoading: false,
           };
         }
@@ -643,19 +681,22 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
           translation: result.translation,
           partOfSpeech: result.partOfSpeech || prev.partOfSpeech,
           aiStructured: structured ?? prev.aiStructured,
+          aiTranslated: true,
+          meaningChoice: 'ai',
           isContextLoading: false,
           isDictionaryResult: false,
         };
       });
     } catch (err) {
+      if (requestId !== translationRequestId.current) return;
       console.error('Context translation error:', err);
       setWordPanel((prev) => ({
         ...prev,
         isContextLoading: false,
-        error: 'Failed to get contextual translation.',
+        error: t('contextTranslationFailed'),
       }));
     }
-  }, [wordPanel.word, wordPanel.sentence]);
+  }, [wordPanel.word, wordPanel.sentence, t]);
 
   // Enrich — upgrade the fast streamed gloss to the full dictionary entry
   // (senses / IPA / etymology / related forms). Off the critical path: the user
@@ -682,6 +723,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         partOfSpeech: result.partOfSpeech || prev.partOfSpeech,
         aiStructured: structured ?? prev.aiStructured,
         isEnriching: false,
+        aiTranslated: true,
       }));
     } catch (err) {
       if (requestId !== translationRequestId.current) return;
@@ -702,42 +744,66 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     return undefined;
   }, [wordPanel.existingEntry]);
 
-  // Persist the current AI translation into the on-device dictionary cache.
-  // Called from accept actions (Save / Known / level). No-op for phrases,
-  // dictionary hits (already canonical), and when the AI didn't return
-  // structured senses. Fire-and-forget — never blocks the UI action.
-  const persistAcceptedTranslation = useCallback(() => {
-    if (wordPanel.word.includes(' ')) return;
-    if (wordPanel.dictEntry) return;
-    // Prefer the rich enriched entry; otherwise persist the streamed gloss as a
-    // single minimal sense so an accepted fast-path word still becomes a
-    // "learned" dictionary entry (Enrich beforehand upgrades it to the full one).
-    const senses =
-      wordPanel.aiStructured?.senses ??
-      (wordPanel.translation
-        ? [{ partOfSpeech: wordPanel.partOfSpeech || '', gloss: wordPanel.translation }]
-        : null);
-    if (!senses) return;
-    void cacheAcceptedTranslation({
-      word: wordPanel.word,
-      senses,
-      ipa: wordPanel.aiStructured?.ipa,
-      etymology: wordPanel.aiStructured?.etymology,
-      relatedForms: wordPanel.aiStructured?.relatedForms,
-      sourceSentence: wordPanel.sentence,
-    });
-  }, [
-    wordPanel.word,
-    wordPanel.sentence,
-    wordPanel.dictEntry,
-    wordPanel.aiStructured,
-    wordPanel.translation,
-    wordPanel.partOfSpeech,
-  ]);
+  // Persist the AI translation into the accepted cache when the user accepts it
+  // (Save / Known / level, or a change of the selected meaning on a saved word).
+  // No-op for phrases, and when the selected meaning is the dictionary or the
+  // free text. Fire-and-forget: never blocks the UI action.
+  const persistAcceptedTranslation = useCallback(
+    (panel: WordPanelState = wordPanel) => {
+      if (panel.word.includes(' ')) return;
+      if (activeMeaningChoice(panel) !== 'ai') return;
+      const text = aiMeaning(panel);
+      if (!text) return;
+      // The cache already holds this meaning.
+      if (panel.aiMeaningCached) return;
+      if (panel.dictEntry?.source === 'cache' && !panel.aiTranslated) return;
+      // A dictionary word keeps its rich entry in the dictionary, so the cache holds the
+      // accepted text as one sense (#621). The next lookup then shows the same text.
+      // For other words, prefer the rich enriched entry. Otherwise the streamed gloss is a
+      // single minimal sense (Enrich beforehand upgrades it to the full one).
+      const senses = hasDictionaryMeaning(panel)
+        ? [{ partOfSpeech: panel.aiContextPartOfSpeech || '', gloss: text }]
+        : (panel.aiStructured?.senses ?? [{ partOfSpeech: panel.partOfSpeech || '', gloss: text }]);
+      const rich = hasDictionaryMeaning(panel) ? null : panel.aiStructured;
+      void cacheAcceptedTranslation({
+        word: panel.word,
+        senses,
+        ipa: rich?.ipa,
+        etymology: rich?.etymology,
+        relatedForms: rich?.relatedForms,
+        sourceSentence: panel.sentence,
+      });
+    },
+    [wordPanel],
+  );
+
+  // An accept action on a saved word sets the state. It also saves the selected meaning
+  // when that differs from the saved one (#621). Returns the entry, or null on a failure.
+  const acceptExistingEntry = useCallback(
+    async (existing: VocabEntry, state: VocabEntry['state']): Promise<VocabEntry | null> => {
+      const meaning = existing.type === 'word' ? acceptedMeaning(wordPanel) : '';
+      if (meaning && meaning !== existing.translation) {
+        const entry: VocabEntry = {
+          ...existing,
+          translation: meaning,
+          state,
+          stateUpdatedAt: new Date(),
+        };
+        return (await saveVocab(entry, { queueOffline: true })) ? entry : null;
+      }
+      const saved = await updateVocabState(existing.id, state, {
+        queueOffline: true,
+        text: foldWord(existing.text, activeLang),
+      });
+      return saved ? { ...existing, state } : null;
+    },
+    [wordPanel, activeLang],
+  );
 
   const saveWordToVocab = useCallback(async () => {
     const requestId = translationRequestId.current;
-    if (!wordPanel.translation) return;
+    const meaning = acceptedMeaning(wordPanel);
+    if (!meaning) return;
 
     const existing = await resolveExistingEntry();
     const isPhrase = wordPanel.word.includes(' ');
@@ -746,7 +812,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       text: foldWord(wordPanel.word, activeLang),
       type: isPhrase ? 'phrase' : 'word',
       sentence: wordPanel.sentence,
-      translation: wordPanel.translation,
+      translation: meaning,
       state: existing?.state || 'level1',
       stateUpdatedAt: new Date(),
       reviewCount: existing?.reviewCount || 0,
@@ -760,7 +826,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     // A failed save must not paint the word as saved (#232).
     if (!(await saveVocab(entry, { queueOffline: true }))) {
       rollbackReaderState();
-      toast.error('Could not save the word — check your connection and try again.');
+      toast.error(t('wordSaveFailed'));
       return;
     }
     await incrementDailyStat('newWordsSaved');
@@ -774,6 +840,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       existingEntry: entry,
     }));
   }, [
+    t,
     wordPanel,
     lessonId,
     activeLang,
@@ -791,7 +858,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       existing = await resolveExistingEntry();
     } catch {
       rollbackReaderState();
-      toast.error('Could not mark the word as known — check your connection.');
+      toast.error(t('markKnownFailed'));
       return;
     }
     let trackedEntry: VocabEntry;
@@ -802,7 +869,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         text: foldWord(wordPanel.word, activeLang),
         type: 'word',
         sentence: wordPanel.sentence,
-        translation: wordPanel.translation || '',
+        translation: acceptedMeaning(wordPanel),
         state: 'known',
         stateUpdatedAt: new Date(),
         reviewCount: 0,
@@ -812,22 +879,18 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       };
       if (!(await saveVocab(entry, { queueOffline: true }))) {
         rollbackReaderState();
-        toast.error('Could not mark the word as known — check your connection.');
+        toast.error(t('markKnownFailed'));
         return;
       }
       trackedEntry = entry;
     } else {
-      if (
-        !(await updateVocabState(existing.id, 'known', {
-          queueOffline: true,
-          text: foldWord(existing.text, activeLang),
-        }))
-      ) {
+      const updated = await acceptExistingEntry(existing, 'known');
+      if (!updated) {
         rollbackReaderState();
-        toast.error('Could not mark the word as known — check your connection.');
+        toast.error(t('markKnownFailed'));
         return;
       }
-      trackedEntry = { ...existing, state: 'known' };
+      trackedEntry = updated;
     }
 
     await incrementDailyStat('wordsMarkedKnown');
@@ -835,12 +898,14 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     void trackOnboardingVocab(trackedEntry, 'known');
     closeLookup(requestId);
   }, [
+    t,
     wordPanel,
     lessonId,
     activeLang,
     applyReaderWordState,
     closeLookup,
     resolveExistingEntry,
+    acceptExistingEntry,
     persistAcceptedTranslation,
     trackOnboardingVocab,
   ]);
@@ -853,7 +918,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       existing = await resolveExistingEntry();
     } catch {
       rollbackReaderState();
-      toast.error('Could not ignore the word — check your connection.');
+      toast.error(t('ignoreFailed'));
       return;
     }
     let trackedEntry: VocabEntry;
@@ -874,7 +939,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       };
       if (!(await saveVocab(entry, { queueOffline: true }))) {
         rollbackReaderState();
-        toast.error('Could not ignore the word — check your connection.');
+        toast.error(t('ignoreFailed'));
         return;
       }
       trackedEntry = entry;
@@ -886,7 +951,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         }))
       ) {
         rollbackReaderState();
-        toast.error('Could not ignore the word — check your connection.');
+        toast.error(t('ignoreFailed'));
         return;
       }
       trackedEntry = { ...existing, state: 'ignored' };
@@ -895,6 +960,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     void trackOnboardingVocab(trackedEntry, 'ignored');
     closeLookup(requestId);
   }, [
+    t,
     wordPanel,
     lessonId,
     activeLang,
@@ -907,7 +973,8 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
   const setWordLevel = useCallback(
     async (level: 1 | 2 | 3 | 4) => {
       const requestId = translationRequestId.current;
-      if (!wordPanel.translation) return;
+      const meaning = acceptedMeaning(wordPanel);
+      if (!meaning) return;
 
       const state = `level${level}` as 'level1' | 'level2' | 'level3' | 'level4';
       const rollbackReaderState = applyReaderWordState(wordPanel.word, state);
@@ -916,7 +983,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         existing = await resolveExistingEntry();
       } catch {
         rollbackReaderState();
-        toast.error('Could not set the word level — check your connection.');
+        toast.error(t('setLevelFailed'));
         return;
       }
       let trackedEntry: VocabEntry;
@@ -927,7 +994,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
           text: foldWord(wordPanel.word, activeLang),
           type: wordPanel.word.includes(' ') ? 'phrase' : 'word',
           sentence: wordPanel.sentence,
-          translation: wordPanel.translation,
+          translation: meaning,
           state,
           stateUpdatedAt: new Date(),
           reviewCount: 0,
@@ -937,7 +1004,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         };
         if (!(await saveVocab(entry, { queueOffline: true }))) {
           rollbackReaderState();
-          toast.error('Could not set the word level — check your connection.');
+          toast.error(t('setLevelFailed'));
           return;
         }
         await incrementDailyStat('newWordsSaved');
@@ -946,25 +1013,16 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         }
         trackedEntry = entry;
       } else {
-        if (
-          !(await updateVocabState(existing.id, state, {
-            queueOffline: true,
-            text: foldWord(existing.text, activeLang),
-          }))
-        ) {
+        const updated = await acceptExistingEntry(existing, state);
+        if (!updated) {
           rollbackReaderState();
-          toast.error('Could not set the word level — check your connection.');
+          toast.error(t('setLevelFailed'));
           return;
         }
         if (requestId === translationRequestId.current) {
-          setWordPanel((prev) => ({
-            ...prev,
-            existingEntry: prev.existingEntry
-              ? { ...prev.existingEntry, state }
-              : { ...existing, state },
-          }));
+          setWordPanel((prev) => ({ ...prev, existingEntry: updated }));
         }
-        trackedEntry = { ...existing, state };
+        trackedEntry = updated;
       }
 
       persistAcceptedTranslation();
@@ -975,7 +1033,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         const savedAfter = savedOnboardingWords(nextOnboarding).length;
         if (savedAfter > savedBefore) {
           toast.success(
-            `“${wordPanel.word}” added — ${Math.min(savedAfter, 3)} of 3 review words ready`,
+            t('onboardingWordAdded', { word: wordPanel.word, ready: Math.min(savedAfter, 3) }),
             { id: `onboarding-saved-${trackedEntry.id}`, duration: 3500 },
           );
           closeLookup(requestId);
@@ -983,6 +1041,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       }
     },
     [
+      t,
       wordPanel,
       lessonId,
       activeLang,
@@ -991,6 +1050,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       onboardingActive,
       closeLookup,
       resolveExistingEntry,
+      acceptExistingEntry,
       persistAcceptedTranslation,
       trackOnboardingVocab,
     ],
@@ -1001,9 +1061,9 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       await updateOnboardingProgress({ currentStep: 'practice' });
       router.push('/practice?onboarding=1');
     } catch {
-      toast.error('Could not start the mini-review. Please try again.');
+      toast.error(t('miniReviewFailed'));
     }
-  }, [router]);
+  }, [router, t]);
 
   const handleClose = useCallback(() => {
     if (lesson?.collectionId) {
@@ -1032,7 +1092,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       text: foldWord(wordPanel.word, activeLang),
       type: isPhrase ? 'phrase' : 'word',
       sentence: wordPanel.sentence,
-      translation: wordPanel.translation || '',
+      translation: acceptedMeaning(wordPanel),
       state: 'level1',
       stateUpdatedAt: new Date(),
       reviewCount: 0,
@@ -1178,6 +1238,43 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     [wordPanel, getAnkiDecks, ensureVocabEntry, ankiTransport, lessonPack],
   );
 
+  // A saved word has an accepted meaning already. A change of the selected meaning is then
+  // an accept, so Lector saves it at once (#621). A word that is not saved waits for Known,
+  // a level, or Save.
+  const saveSelectedMeaning = useCallback(
+    async (panel: WordPanelState) => {
+      const existing = panel.existingEntry;
+      if (!existing || existing.type !== 'word') return;
+      if (activeMeaningChoice(panel) === 'custom' && !customMeaningText(panel).trim()) return;
+      const meaning = acceptedMeaning(panel);
+      if (!meaning || meaning === existing.translation) return;
+      const entry: VocabEntry = { ...existing, translation: meaning };
+      if (!(await saveVocab(entry, { queueOffline: true }))) {
+        toast.error(t('wordSaveFailed'));
+        return;
+      }
+      persistAcceptedTranslation(panel);
+      setWordPanel((prev) => (prev.word === panel.word ? { ...prev, existingEntry: entry } : prev));
+    },
+    [t, persistAcceptedTranslation],
+  );
+
+  const chooseMeaning = useCallback(
+    (choice: MeaningChoice) => {
+      setWordPanel((prev) => ({ ...prev, meaningChoice: choice }));
+      void saveSelectedMeaning({ ...wordPanel, meaningChoice: choice });
+    },
+    [wordPanel, saveSelectedMeaning],
+  );
+
+  const changeCustomMeaning = useCallback((text: string) => {
+    setWordPanel((prev) => ({ ...prev, customMeaning: text, meaningChoice: 'custom' }));
+  }, []);
+
+  const commitCustomMeaning = useCallback(() => {
+    void saveSelectedMeaning(wordPanel);
+  }, [wordPanel, saveSelectedMeaning]);
+
   const retranslateWithAi = useCallback(async () => {
     setWordPanel((prev) => ({ ...prev, isLoading: true, error: null }));
     const isPhrase = wordPanel.word.includes(' ');
@@ -1209,21 +1306,41 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
                 relatedForms: result.relatedForms,
               }
             : null;
-        setWordPanel((prev) => ({
-          ...prev,
-          translation: result.translation,
-          partOfSpeech: result.partOfSpeech || null,
-          dictEntry: null,
-          aiStructured: structured,
-          phraseDetails: null,
-          isLoading: false,
-          isDictionaryResult: false,
-        }));
+        setWordPanel((prev) => {
+          // The dictionary entry stays next to the new AI translation (#621), and the AI
+          // translation becomes the selected meaning.
+          if (hasDictionaryMeaning(prev)) {
+            return {
+              ...prev,
+              aiContextTranslation: result.translation,
+              aiContextPartOfSpeech: result.partOfSpeech || null,
+              aiMeaningCached: false,
+              meaningChoice: 'ai',
+              phraseDetails: null,
+              isLoading: false,
+            };
+          }
+          return {
+            ...prev,
+            translation: result.translation,
+            partOfSpeech: result.partOfSpeech || null,
+            dictEntry: null,
+            aiContextTranslation: null,
+            aiContextPartOfSpeech: null,
+            aiStructured: structured,
+            aiTranslated: true,
+            aiMeaningCached: false,
+            meaningChoice: 'ai',
+            phraseDetails: null,
+            isLoading: false,
+            isDictionaryResult: false,
+          };
+        });
       }
     } catch {
-      setWordPanel((prev) => ({ ...prev, isLoading: false, error: 'Re-translate failed' }));
+      setWordPanel((prev) => ({ ...prev, isLoading: false, error: t('retranslateFailed') }));
     }
-  }, [wordPanel.word, wordPanel.sentence]);
+  }, [wordPanel.word, wordPanel.sentence, t]);
 
   const handleSaveText = useCallback(
     async (newContent: string) => {
@@ -1264,13 +1381,17 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         if (!wordPanel.word) return;
         e.preventDefault();
         void navigator.clipboard?.writeText(wordPanel.word).then(
-          () => toast.success('Copied', { duration: 1200 }),
+          () => toast.success(t('copied'), { duration: 1200 }),
           () => {},
         );
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const key = e.key.toLowerCase();
+      // The drawer has a text entry for the meaning (#621). A letter or a digit that the
+      // user types there is text, not a shortcut. Escape still closes the drawer.
+      const typing = e.target instanceof HTMLElement && !!e.target.closest('input, textarea');
+      if (typing && key !== 'escape') return;
       if (key === 'escape') {
         e.preventDefault();
         e.stopPropagation();
@@ -1283,11 +1404,11 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         e.preventDefault();
         e.stopPropagation();
         ignoreWord();
-      } else if (key === 's' && !wordPanel.existingEntry && wordPanel.translation) {
+      } else if (key === 's' && !wordPanel.existingEntry && acceptedMeaning(wordPanel)) {
         e.preventDefault();
         e.stopPropagation();
         saveWordToVocab();
-      } else if (['1', '2', '3', '4'].includes(e.key) && wordPanel.translation) {
+      } else if (['1', '2', '3', '4'].includes(e.key) && acceptedMeaning(wordPanel)) {
         e.preventDefault();
         e.stopPropagation();
         setWordLevel(parseInt(e.key) as 1 | 2 | 3 | 4);
@@ -1300,10 +1421,8 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
   }, [
-    wordPanel.isOpen,
-    wordPanel.word,
-    wordPanel.existingEntry,
-    wordPanel.translation,
+    t,
+    wordPanel,
     closeWordPanel,
     closeLookup,
     markAsKnown,
@@ -1317,7 +1436,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       <div className="flex min-h-screen items-center justify-center bg-card">
         <div className="flex flex-col items-center gap-4">
           <PageTurn />
-          <p className="text-muted-foreground">Loading lesson...</p>
+          <p className="text-muted-foreground">{t('loading')}</p>
         </div>
       </div>
     );
@@ -1326,9 +1445,11 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
   if (error || !lesson) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-card p-8">
-        <div className="mb-4 text-xl text-destructive">{error || 'Lesson not found'}</div>
+        <div className="mb-4 text-xl text-destructive">
+          {error ? ('key' in error ? t(error.key) : error.text) : t('notFound')}
+        </div>
         <Button variant="secondary" onClick={() => router.push('/')}>
-          Go to Library
+          {t('goToLibrary')}
         </Button>
       </div>
     );
@@ -1343,13 +1464,12 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         data-testid="transcription-pending"
       >
         <LoaderCircle className="h-8 w-8 animate-spin text-muted-foreground" />
-        <div className="text-xl text-foreground">Transcribing audio…</div>
+        <div className="text-xl text-foreground">{tTranscription('pendingHeading')}</div>
         <p className="max-w-sm text-center text-sm text-muted-foreground">
-          &ldquo;{lesson.title}&rdquo; is being transcribed in the background. This usually takes a
-          few minutes; the lesson opens automatically when it&rsquo;s ready.
+          {tTranscription('pendingBody', { title: lesson.title })}
         </p>
         <Button variant="secondary" onClick={() => router.push('/')}>
-          Back to Library
+          {t('backToLibrary')}
         </Button>
       </div>
     );
@@ -1360,7 +1480,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         className="flex min-h-screen flex-col items-center justify-center gap-4 bg-card p-8"
         data-testid="transcription-error"
       >
-        <div className="text-xl text-destructive">Transcription failed</div>
+        <div className="text-xl text-destructive">{tTranscription('failedHeading')}</div>
         {lesson.transcriptionError && (
           <p className="max-w-md text-center text-sm text-muted-foreground">
             {lesson.transcriptionError}
@@ -1368,10 +1488,10 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         )}
         <div className="flex gap-2">
           <Button onClick={handleRetryTranscription} data-testid="retry-transcription">
-            Retry
+            {tTranscription('retry')}
           </Button>
           <Button variant="secondary" onClick={() => router.push('/')}>
-            Back to Library
+            {t('backToLibrary')}
           </Button>
         </div>
       </div>
@@ -1445,12 +1565,13 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
             prevLesson={prevLesson}
             nextLesson={nextLesson}
             onMarkRemainingKnown={markRemainingKnown}
+            onCompleteLesson={() => completeLesson(lesson.id)}
             headerAction={
               segments.length > 0 ? (
                 <button
                   onClick={() => setListenMode(true)}
-                  title="Listen along"
-                  aria-label="Listen along"
+                  title={t('listenAlong')}
+                  aria-label={t('listenAlong')}
                   data-testid="listen-along-toggle"
                   className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent"
                 >
@@ -1483,6 +1604,19 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
           isEnriching={wordPanel.isEnriching}
           error={wordPanel.error}
           existingEntry={wordPanel.existingEntry}
+          meaning={
+            wordPanel.word.includes(' ')
+              ? undefined
+              : {
+                  dictionary: dictionaryMeaning(wordPanel),
+                  ai: aiMeaning(wordPanel),
+                  custom: customMeaningText(wordPanel),
+                  choice: activeMeaningChoice(wordPanel),
+                  onChoose: chooseMeaning,
+                  onCustomChange: changeCustomMeaning,
+                  onCustomCommit: commitCustomMeaning,
+                }
+          }
           wordState={readerWordStates.get(foldWord(wordPanel.word, activeLang))}
           onboardingSaveProgress={
             onboardingActive && !wordPanel.word.includes(' ')

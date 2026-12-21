@@ -44,6 +44,8 @@ can reach. The scope map in `api/src/lib/auth.ts` decides that set.
 
 Maps of every app domain are in `docs/flows/`. Open `docs/flows/index.html` to walk the graph. The Lector node has a First walk. When you change a listed path, update `docs/flows/graph-data.js` and the matching `.md` notes. Then run `node docs/flows/validate-graph.mjs`.
 
+A change to styles, copy, or layout does not change a flow. Do not edit the maps for it.
+
 ## Key Patterns
 
 - Pages use `NavHeader` component for sidebar/bottom nav
@@ -60,7 +62,8 @@ Maps of every app domain are in `docs/flows/`. Open `docs/flows/index.html` to w
 
 ## Dates, Streaks & Time Zone
 
-- Day rollover (daily stats, streaks, review days) uses the `timezone` setting (Settings → Time Zone), falling back to the server's zone — never raw UTC. Server helper: `api/src/lib/dates.ts` (`getTodayDate()`); pure client-side math in `src/lib/dates.ts`.
+- Day rollover (daily stats, streaks, review days) uses the `timezone` setting (Settings → Time Zone). Server helper: `api/src/lib/dates.ts` (`getTodayDate()`). Client-side date math is in `src/lib/dates.ts`.
+- When the setting is empty, `TimeZoneSync` saves the zone of the device. Until the save completes, `apiFetch` sends the `X-Lector-Time-Zone` header. A route that dates a write must pass `requestTimeZone(c)` to `getTodayDate()`. Without a setting or a header, the server uses its own zone, which is UTC in a container.
 - One streak definition app-wide: a day is active if it has any dictionary lookups, cloze practice, or reading minutes. Computed by `computeStreaks` (`src/lib/streak.ts`, mirrored in `api/src/lib/streak.ts`), served by `/api/stats/streak` (current + longest). Pages must not compute their own streaks.
 - Pure helpers used on both sides (e.g. `dates`, `streak`, `stats-derive`) are mirrored between the client `src/lib/` copy and the Hono `api/src/lib/` copy — keep them in sync when editing. The Hono API owns the DB; the client copies are for rendering only.
 
@@ -100,6 +103,17 @@ Write no comment by default. To test one, delete it. Then ask whether a competen
 ## GitHub text
 
 - Always use an input file for multiline PR bodies and comments: `gh pr create/edit --body-file …` and `gh pr comment --body-file …`. Never embed escaped `\n` sequences in `--body`.
+
+### PR descriptions
+
+Make the description as short as the change. A one-line fix needs a few sentences, not a report.
+
+- Start with `Fixes #N` or `Closes #N`.
+- In one short paragraph, say what was wrong and what the change does. Do not repeat the issue.
+- Under `### Tests`, name each test that you added and the fault that it catches.
+- Do not list the checks that CI runs, or the checks that you did not run.
+- Do not describe your local setup. The reviewer does not need your ports, fonts, mocks, bundler, or database.
+- When a maintainer must make a decision, write more. Put each decision in a list.
 
 ## Public README
 

@@ -19,6 +19,7 @@
  */
 
 import { interceptPlanLimit } from './plan-limits';
+import { getTranslator } from '@/i18n/translator';
 import { authHref, sanitizeAuthReturnPath } from './auth-return';
 import {
   NETWORK_FAILURE_HEADER,
@@ -53,8 +54,6 @@ declare global {
       OIDC_PROVIDER_NAME?: string;
       /** '1' when cloud analytics is configured. The forwarding URL stays on the server. */
       ANALYTICS?: string;
-      /** `LECTOR_PREVIEW_GLOSS_LANGUAGES`: comma-separated gloss languages beside English. */
-      PREVIEW_GLOSS_LANGUAGES?: string;
       /** `LECTOR_PREVIEW_LANGUAGES`: comma-separated hidden language packs
        *  that the pickers offer (#585), e.g. "en". Read by languages/availability.ts. */
       PREVIEW_LANGUAGES?: string;
@@ -173,8 +172,43 @@ export function apiUrl(path: string): string {
  * cross-origin selfhost deployment. A 401 in cloud means no/expired session:
  * bounce to /login (hard navigation, so all in-flight state resets).
  */
-export async function apiFetch(path: string, init?: RequestInit): Promise<Response> {
+export interface ApiFetchOptions {
+  /**
+   * False: a 401 or 402 flows back to the caller with no hard redirect. The
+   * journal autosave uses this, so the redirect never runs before the editor
+   * keeps its text (#616). Default true.
+   */
+  authRedirect?: boolean;
+}
+
+/** Mirrors TIME_ZONE_HEADER in api/src/lib/dates.ts. */
+export const TIME_ZONE_HEADER = 'X-Lector-Time-Zone';
+
+let timeZoneSaved = false;
+
+/**
+ * Stops the time zone header once the `timezone` setting holds a zone. The
+ * header makes a cross-origin GET send a CORS preflight, so it is temporary.
+ */
+export function markTimeZoneSaved(): void {
+  timeZoneSaved = true;
+}
+
+function withTimeZoneHeader(init: RequestInit | undefined): RequestInit | undefined {
+  if (timeZoneSaved || typeof window === 'undefined') return init;
+  const headers = new Headers(init?.headers);
+  headers.set(TIME_ZONE_HEADER, Intl.DateTimeFormat().resolvedOptions().timeZone);
+  return { ...init, headers };
+}
+
+export async function apiFetch(
+  path: string,
+  init?: RequestInit,
+  options: ApiFetchOptions = {},
+): Promise<Response> {
   const cloud = lectorMode() === 'cloud';
+  const redirect = options.authRedirect !== false;
+  init = withTimeZoneHeader(init);
   try {
     // Cloud sessions are cookies (#218/#220). Same-origin (the prod path-split
     // deploy) sends them regardless; cross-origin (dev: UI :3456 → API :3467)
@@ -184,12 +218,12 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
     const credentials = init?.credentials ?? (cloud ? 'include' : undefined);
     const res = await fetch(apiUrl(path), { ...init, credentials });
     reportNetworkSuccess();
-    if (cloud && res.status === 401) {
+    if (redirect && cloud && res.status === 401) {
       bounceToLogin();
     }
     // 402 = authenticated but not subscribed (#224) — the billing gate's
     // signal. Same hard-navigation reasoning as the 401 bounce.
-    if (cloud && res.status === 402) {
+    if (redirect && cloud && res.status === 402) {
       bounceToSubscribe();
     }
     // 429 plan_limit (#222) = subscribed but over a plan allowance — a soft
@@ -202,12 +236,9 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
     return res;
   } catch {
     if (!init?.signal?.aborted) reportNetworkFailure();
-    return new Response(
-      JSON.stringify({ error: 'The API is currently unavailable. Please try again in a moment.' }),
-      {
-        status: 502,
-        headers: { 'Content-Type': 'application/json', [NETWORK_FAILURE_HEADER]: '1' },
-      },
-    );
+    return new Response(JSON.stringify({ error: getTranslator('shared.api')('unavailable') }), {
+      status: 502,
+      headers: { 'Content-Type': 'application/json', [NETWORK_FAILURE_HEADER]: '1' },
+    });
   }
 }

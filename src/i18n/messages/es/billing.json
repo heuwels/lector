@@ -1,0 +1,334 @@
+{
+  "plans": {
+    "free": "Free",
+    "cloud": "Cloud",
+    "plus": "Cloud Plus",
+    "unlimited": "Sin límite"
+  },
+  "guard": {
+    "loading": "Cargando la suscripción"
+  },
+  "cloudPlan": {
+    "heading": "Plan de Lector",
+    "active": "{plan} está activo en esta cuenta.",
+    "activeWithCycle": "{plan} (facturación {cycle, select, year {anual} other {mensual}}) está activo en esta cuenta.",
+    "loading": "Cargando tu plan…",
+    "ownKey": "Clave de IA propia",
+    "unlimited": "sin límite",
+    "lapsed": "Tu suscripción de pago terminó, así que la cuenta pasó a Free. Tus textos, el vocabulario guardado, los enlaces con Anki, el historial y las exportaciones siguen aquí.",
+    "freeSummary": "Free conserva todo el ciclo de aprendizaje: textos iniciales e importados, consultas que reconocen frases, vocabulario guardado, práctica, sincronización con Anki y datos que puedes llevarte.",
+    "libraryAllowance": "Cupo de la biblioteca: {collections} colecciones, {lessons} lecciones y {journalWords} palabras del diario al mes. Los datos existentes nunca se eliminan cuando termina un plan de pago.",
+    "fairUse": "Hay límites generosos de uso razonable para textos individuales de tamaño poco habitual y para el crecimiento masivo de datos guardados. No eliminan datos existentes ni bloquean las exportaciones.",
+    "byokActive": "Tu clave de IA propia está activa, así que las traducciones y las acciones de IA avanzadas usan tu proveedor y no el cupo gestionado de Lector. Los límites de Free para la biblioteca y el diario siguen vigentes, y el audio sigue con la voz de tu navegador.",
+    "managedAllowance": "Cupo gestionado: {glosses} significados al mes para palabras que no están en el diccionario, y {phrases} frases sencillas y {context} traducciones en contexto al día. Las consultas al diccionario del dispositivo y las voces del navegador siguen siendo gratis.",
+    "comparePlans": "Comparar los planes de pago",
+    "bringKey": "O usa tu propia clave de IA",
+    "openingPaddle": "Abriendo Paddle…",
+    "billingHistory": "Historial de facturación",
+    "manageBilling": "Gestionar la facturación",
+    "paidSummary": "Tu plan incluye cupos gestionados de IA más amplios y voces gestionadas. Las voces del navegador y la exportación de datos siguen disponibles como alternativa.",
+    "changePending": "Paddle aceptó tu cambio a {plan} — {cycle, select, year {anual} other {mensual}}. Esta página se actualiza en cuanto llegue el webhook firmado.",
+    "paddleNote": "Paddle gestiona de forma segura los métodos de pago, las facturas y la cancelación.",
+    "trial": "Tu primer mes cuesta 1 $. El plan se renueva a su precio habitual el {date}. Para detener la renovación, cancela en la gestión de la facturación antes de esa fecha. Puedes cambiar de plan después del primer mes.",
+    "trialEnding": "Tu plan no se renueva. Tu acceso termina el {date}. Para conservar el plan, usa la gestión de la facturación antes de esa fecha.",
+    "changeUnavailable": "No se puede cambiar de plan mientras Paddle procesa esta suscripción. Usa la gestión de la facturación para actualizar tu método de pago o revisar su estado.",
+    "updated": "Tu suscripción de Paddle se actualizó",
+    "accepted": "Paddle aceptó el cambio. Actualizando tu plan…",
+    "change": {
+      "heading": "Cambiar de plan",
+      "intro": "Tienes {plan} con facturación {cycle, select, year {anual} other {mensual}}. Selecciona otro plan abajo. Revisa el cálculo de impuestos y de prorrateo de Paddle antes de confirmar.",
+      "select": "Elige un plan nuevo",
+      "placeholder": "Elige un plan nuevo…",
+      "option": "{plan} — {cycle, select, year {anual} other {mensual}}",
+      "calculating": "Calculando…",
+      "review": "Revisar el cambio",
+      "previewHeading": "Cambiar a {plan} — {cycle, select, year {anual} other {mensual}}",
+      "proratedNow": "El plan cambia de inmediato y Paddle aplica ahora el cargo o el abono prorrateado.",
+      "proratedNextInvoice": "El plan cambia de inmediato y Paddle aplica el ajuste prorrateado a tu próxima factura.",
+      "dueNow": "A pagar ahora",
+      "noImmediateCharge": "Sin cargo inmediato",
+      "nextInvoice": "Próxima factura",
+      "atRenewal": "Se calcula en la renovación",
+      "regularRenewal": "Renovación habitual",
+      "unavailable": "No disponible",
+      "applying": "Aplicando…",
+      "confirm": "Confirmar con Paddle",
+      "cancel": "Cancelar"
+    },
+    "errors": {
+      "pastDue": "Actualiza tu método de pago en Paddle antes de cambiar de plan.",
+      "ambiguous": "Paddle encontró más de una suscripción activa. Abre la gestión de la facturación para resolverlo.",
+      "alreadyCurrent": "Ese ya es tu plan actual.",
+      "generic": "Paddle no pudo completar esa acción de facturación. Inténtalo de nuevo."
+    }
+  },
+  "byok": {
+    "heading": "Usa tu propia clave de IA",
+    "active": "Activa",
+    "intro": "{plan, select, free {Free incluye un pequeño cupo gestionado de Gemini. Añade tu propia clave de OpenRouter o de Anthropic para seguir traduciendo después de ese cupo y desbloquear acciones de IA más avanzadas sin suscribirte.} other {Usa tu propia cuenta de OpenRouter o de Anthropic para las traducciones, las explicaciones, las correcciones del diario y el chat, en lugar del cupo gestionado de IA.}} Tu clave se guarda cifrada y nunca se muestra de nuevo. BYOK no activa las voces gestionadas: siguen siendo una ventaja de Cloud.",
+    "comparePlans": "¿Prefieres que Lector se ocupe de la IA y de un audio de más calidad? <link>Compara los planes Cloud</link>. Las voces del navegador son gratis en los dos casos.",
+    "notConfigured": "BYOK todavía no está configurado en esta instalación.",
+    "provider": "Proveedor",
+    "evalNote": "Los modelos evaluados se ordenan por su puntuación COMET en afrikáans en la <link>evaluación de traducción reproducible</link> de Lector. Las diferencias de menos de 1,5 puntos son empates estadísticos. Flash Lite es la opción económica por defecto y no está evaluada.",
+    "model": "Modelo",
+    "replace": "Cambiar la clave o el modelo",
+    "useManaged": "Usar el cupo gestionado",
+    "keyLabel": "Clave de API de {provider} {keep, select, yes {<hint>(déjala en blanco para conservarla)</hint>} other {}}",
+    "saving": "Guardando…",
+    "saveChanges": "Guardar los cambios",
+    "enable": "Validar y activar",
+    "cancel": "Cancelar",
+    "validationNote": "Lector valida la clave con {provider} antes de guardarla. Los errores del proveedor nunca incluyen tu clave.",
+    "loading": "Cargando…",
+    "loadFailed": "No se pudieron cargar los ajustes de BYOK",
+    "enableFailed": "No se pudo activar BYOK",
+    "disableFailed": "No se pudo desactivar BYOK",
+    "keyActive": "Tu clave de {provider} está activa",
+    "reverted": "Volviste al cupo gestionado de IA de Lector",
+    "protection": {
+      "summary": "Cómo se protege tu clave de API",
+      "encryption": "Las claves se cifran antes de llegar a la base de datos con AES-256-GCM y un nonce aleatorio nuevo. Los datos de autenticación vinculan cada texto cifrado a tu cuenta y al proveedor elegido, así que una fila cifrada no se puede mover a otra cuenta.",
+      "storage": "La clave de cifrado de la instalación se guarda aparte, en AWS Parameter Store. Tu clave de API es de solo escritura: Lector nunca la devuelve al navegador, no la incluye en las exportaciones y no registra detalles de las credenciales del proveedor.",
+      "openSource": "Lector es de código abierto, así que puedes comprobar cómo se cifran, se guardan y se seleccionan las credenciales en cada petición. <link>Revisa la implementación</link>."
+    }
+  },
+  "subscribe": {
+    "heading": {
+      "suspended": "Tu cuenta está suspendida",
+      "lapsedFree": "Ahora estás en Lector Free",
+      "lapsed": "Tu suscripción terminó",
+      "free": "Elige cómo quieres aprender",
+      "trial": "Prueba Lector Cloud por 1 $",
+      "paid": "Suscríbete a Lector Cloud"
+    },
+    "intro": {
+      "suspended": "El acceso a la aplicación está en pausa. Abajo todavía puedes exportar tus datos de aprendizaje o cerrar sesión.",
+      "lapsedFree": "Tus textos, tu vocabulario, los enlaces con Anki y tu historial de aprendizaje están intactos. Sigue con el plan Free, que tiene límites, o renueva para tener cupos gestionados y voces más amplios.",
+      "lapsed": "Todo lo que construiste está a salvo y tal como lo dejaste. Renueva para seguir donde estabas.",
+      "free": "Free es un ciclo de lectura completo y con límites. Mejora el plan cuando quieras más IA gestionada, traducciones más ricas y voces gestionadas.",
+      "trial": "Tu primer mes cuesta 1 $. Después, tu plan se renueva a su precio habitual y puedes cancelar en cualquier momento. Lector también es de código abierto, así que puedes alojarlo tú sin coste.",
+      "paid": "Lector Cloud es un servicio de pago. ¿Lo prefieres gratis? Lector es de código abierto y puedes alojarlo tú."
+    },
+    "loading": "Cargando los planes de suscripción",
+    "unavailable": "El pago no está disponible en este momento. Inténtalo de nuevo dentro de un rato. Tu cuenta y tus datos no se ven afectados.",
+    "suspended": "Si crees que es un error, contacta con soporte. No se eliminó ningún dato de aprendizaje.",
+    "promoReady": "El código <strong>{promo}</strong> está listo. Lo aplicamos cuando continúes, y el total con descuento aparece en el pago.",
+    "promoUnknown": "El código <strong>{promo}</strong> no es válido o caducó. Todos los planes de abajo siguen disponibles a su precio habitual.",
+    "trialUnavailable": "El primer mes por 1 $ no está disponible para esta cuenta. Todos los planes de abajo siguen disponibles a su precio habitual.",
+    "activating": "Pago recibido. Activando tu cuenta…",
+    "activationSlow": "Pago recibido. La activación tarda más de lo habitual. Esta página sigue comprobando, o vuelve en unos minutos.",
+    "checkoutFailed": "No se pudo iniciar el pago. Inténtalo de nuevo en un momento.",
+    "cycle": {
+      "label": "Ciclo de facturación",
+      "month": "Mensual",
+      "year": "Anual (2 meses gratis)",
+      "trialNote": "La prueba de 1 $ solo está disponible con facturación mensual."
+    },
+    "price": {
+      "free": "<amount>0 $</amount><rest> para siempre</rest>",
+      "trial": "<amount>1 $</amount><rest> el primer mes, <nowrap>después {price}/mes</nowrap></rest>",
+      "annual": "<amount>{price}</amount><rest>/año — dos meses gratis</rest>",
+      "monthly": "<amount>{price}</amount><rest>/mes</rest>"
+    },
+    "action": {
+      "trial": "Empezar la prueba de 1 $ — se renueva a {price}/mes",
+      "annual": "Suscribirse — {price}/año",
+      "monthly": "Suscribirse — {price}/mes",
+      "opening": "Abriendo el pago",
+      "openingProgress": "Abriendo el pago…"
+    },
+    "selected": "Seleccionado",
+    "free": {
+      "currentPlan": "Plan actual",
+      "tagline": "Lee, consulta palabras, guarda lo que aprendes y llévate tus datos.",
+      "continue": "Continuar con Free",
+      "features": {
+        "read": "Lee las lecciones iniciales y los textos que importes",
+        "vocabulary": "Guarda vocabulario, practícalo y sincronízalo con Anki",
+        "library": "Hasta 10 colecciones, 200 lecciones y 1000 palabras del diario al mes",
+        "dictionary": "Consultas sin límite al diccionario del dispositivo",
+        "glosses": "1000 significados gestionados al mes para palabras que no están en el diccionario",
+        "phrases": "10 traducciones de frases sencillas (hasta 6 palabras) al día",
+        "context": "10 traducciones breves en contexto al día",
+        "voices": "Voces del navegador gratis para la lectura y el dictado",
+        "ownKey": "Usa tu propia clave de IA cuando quieras más",
+        "export": "Exporta tus datos de aprendizaje en cualquier momento"
+      }
+    },
+    "tiers": {
+      "cloud": {
+        "badge": "Beta",
+        "tagline": "Lo alojamos por ti: sin Docker y sin configuración. Para cuando solo quieres leer.",
+        "features": {
+          "managed": "Totalmente gestionado: nada que instalar ni mantener",
+          "allowance": "Un cupo gestionado de traducción más amplio y entradas de IA avanzadas",
+          "voices": "Voces gestionadas de alta calidad, con la voz del navegador como alternativa",
+          "room": "Más espacio para textos, vocabulario y escritura en el diario",
+          "backups": "Copias de seguridad y actualizaciones automáticas",
+          "support": "Soporte por correo electrónico"
+        }
+      },
+      "plus": {
+        "tagline": "Para quienes leen mucho y quieren todo resuelto.",
+        "features": {
+          "everything": "Todo lo de Cloud",
+          "allowance": "Un cupo gestionado de IA y de voz mucho más amplio",
+          "support": "Soporte prioritario",
+          "earlyAccess": "Acceso anticipado a los paquetes de idiomas nuevos"
+        }
+      }
+    },
+    "selfHost": {
+      "name": "Alojamiento propio",
+      "badge": "Código abierto",
+      "tagline": "Ejecuta Lector en tu ordenador o en tu servidor. No necesitas una cuenta.",
+      "installGuide": "Lee la guía de instalación",
+      "features": {
+        "everything": "Todas las funciones, sin límites",
+        "data": "Tus datos se quedan en tu equipo",
+        "keys": "Usa tus propias claves de IA o un modelo local"
+      }
+    },
+    "exportCard": {
+      "title": "Descarga tus datos",
+      "body": "Puedes descargar una copia de tus datos de aprendizaje en cualquier momento. No necesitas un plan para hacerlo."
+    },
+    "export": "Exportar mis datos",
+    "signOut": "Cerrar sesión"
+  },
+  "planLimit": {
+    "action": {
+      "cloud": "Mejorar a Cloud",
+      "byok": "Añadir una clave de API"
+    },
+    "upgrade": {
+      "cloudOrKey": "Cloud quita este límite, o puedes añadir tu propia clave de IA en Ajustes.",
+      "cloud": "Cloud quita este límite.",
+      "plus": "Plus quita este límite.",
+      "byok": "Añadir tu propia clave de API quita este límite."
+    },
+    "size": {
+      "mebibytes": "{value, number} MiB",
+      "kibibytes": "{value, number} KiB",
+      "bytes": "{value, number} bytes"
+    },
+    "fallback": {
+      "title": "Límite del plan alcanzado",
+      "body": "Esta acción supera el cupo de tu plan."
+    },
+    "metrics": {
+      "phraseSelectionWords": {
+        "title": "Frase demasiado larga para tu plan",
+        "body": "En tu plan, las consultas de frases tienen un límite de {limit} palabras."
+      },
+      "journalWordsPerMonth": {
+        "title": "Límite mensual del diario alcanzado",
+        "body": "Este mes escribiste {used, number} de {limit, number} palabras del diario."
+      },
+      "llmRequestsPerMonth": {
+        "title": "Cupo mensual de IA agotado",
+        "body": "{limit, plural, =0 {Las explicaciones avanzadas de IA usan Cloud o tu propia clave de API.} one {Usaste la consulta de IA de este mes.} other {Usaste las # consultas de IA de este mes.}}"
+      },
+      "wordGlossesPerMonth": {
+        "title": "Cupo mensual de significados gestionados agotado",
+        "body": "Usaste los {limit, number} significados gestionados de este mes para palabras que no están en el diccionario. Las consultas al diccionario del dispositivo siguen funcionando."
+      },
+      "phraseTranslationsPerDay": {
+        "title": "Cupo diario de frases agotado",
+        "body": "Usaste las {limit, number} traducciones gestionadas de frases de hoy. El cupo se renueva a medianoche UTC."
+      },
+      "contextTranslationsPerDay": {
+        "title": "Cupo diario de contexto agotado",
+        "body": "Usaste las {limit, number} traducciones en contexto de hoy. El cupo se renueva a medianoche UTC."
+      },
+      "ttsCharsPerMonth": {
+        "title": "Cupo mensual de audio agotado",
+        "body": "La síntesis de voz usa la voz de tu navegador durante el resto del mes."
+      },
+      "maxCollections": {
+        "title": "Límite de la biblioteca alcanzado",
+        "body": "Tu plan admite hasta {limit, number} colecciones."
+      },
+      "maxLessons": {
+        "title": "Límite de la biblioteca alcanzado",
+        "body": "Tu plan admite hasta {limit, number} lecciones."
+      },
+      "maxCollectionGroups": {
+        "title": "Límite de organización de la biblioteca alcanzado",
+        "body": "Free incluye un tope de uso razonable de {limit, number} grupos."
+      },
+      "maxVocabEntries": {
+        "title": "Límite de uso razonable del vocabulario guardado alcanzado",
+        "body": "Free admite hasta {limit, number} entradas de vocabulario."
+      },
+      "maxKnownWords": {
+        "title": "Límite de uso razonable de estados de palabras alcanzado",
+        "body": "Free admite hasta {limit, number} estados de palabras."
+      },
+      "maxClozeSentences": {
+        "title": "Límite de uso razonable de datos de práctica alcanzado",
+        "body": "Free admite hasta {limit, number} frases de práctica."
+      },
+      "maxAcceptedDictionaryEntries": {
+        "title": "Límite de uso razonable de significados guardados alcanzado",
+        "body": "Free admite hasta {limit, number} entradas de diccionario aceptadas."
+      },
+      "maxLessonTextBytes": {
+        "title": "Esta lección es más grande de lo habitual",
+        "body": "Una lección de Free puede contener hasta {size} de texto."
+      },
+      "maxVocabEntryBytes": {
+        "title": "Esta entrada de vocabulario es más grande de lo habitual",
+        "body": "Una entrada de vocabulario de Free puede contener hasta {size} de texto."
+      },
+      "maxKnownWordBytes": {
+        "title": "Esta clave de palabra es más grande de lo habitual",
+        "body": "Una clave de palabra de Free puede contener hasta {size}."
+      },
+      "maxClozeEntryBytes": {
+        "title": "Esta frase de práctica es más grande de lo habitual",
+        "body": "Una fila de práctica de Free puede contener hasta {size} de texto."
+      },
+      "maxGroupNameBytes": {
+        "title": "Este nombre de grupo es más grande de lo habitual",
+        "body": "Un nombre de grupo de Free puede contener hasta {size}."
+      },
+      "maxCollectionMetadataBytes": {
+        "title": "Los metadatos de esta colección son más grandes de lo habitual",
+        "body": "Los metadatos de una colección de Free pueden contener hasta {size}."
+      },
+      "maxJournalEntryBytes": {
+        "title": "Esta entrada del diario es más grande de lo habitual",
+        "body": "Una entrada del diario de Free puede contener hasta {size}."
+      },
+      "maxWriteBatchBytes": {
+        "title": "Este guardado masivo es más grande de lo habitual",
+        "body": "Un guardado masivo de Free puede añadir hasta {size} de una vez."
+      },
+      "maxLessonTextBytesTotal": {
+        "title": "Límite de uso razonable del texto de lecciones alcanzado",
+        "body": "Free almacena hasta {size} de texto de lecciones."
+      },
+      "maxVocabTextBytesTotal": {
+        "title": "Límite de uso razonable del vocabulario alcanzado",
+        "body": "Free almacena hasta {size} de texto de vocabulario."
+      },
+      "maxKnownWordsTextBytesTotal": {
+        "title": "Límite de uso razonable de estados de palabras alcanzado",
+        "body": "Free almacena hasta {size} de claves de palabras."
+      },
+      "maxClozeTextBytesTotal": {
+        "title": "Límite de uso razonable de datos de práctica alcanzado",
+        "body": "Free almacena hasta {size} de texto de práctica."
+      },
+      "maxAcceptedDictionaryBytesTotal": {
+        "title": "Límite de uso razonable de significados guardados alcanzado",
+        "body": "Free almacena hasta {size} de datos de diccionario aceptados."
+      },
+      "maxJournalTextBytesTotal": {
+        "title": "Límite de uso razonable del diario alcanzado",
+        "body": "Free almacena hasta {size} de texto del diario."
+      }
+    }
+  }
+}

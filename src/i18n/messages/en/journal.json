@@ -1,0 +1,101 @@
+{
+  "page": {
+    "heading": "Journal",
+    "newEntry": "New Entry",
+    "newPageTitle": "New page",
+    "untitled": "Journal page",
+    "restoredNotice": "Lector found text on this device that the server did not have. The text is back in the editor, and Lector saves it now.",
+    "restoredNewNotice": "Lector found text on this device for a page that is finished or deleted. The text is on a new page now.",
+    "closeNotice": "Close",
+    "bodyPlaceholder": "Write today's journal entry in {language}...",
+    "wordCount": "{count, plural, one {{count} word} other {{count} words}}",
+    "finish": "Finish page",
+    "finishing": "Finishing...",
+    "finishAndCorrect": "Finish & get correction",
+    "correcting": "Correcting...",
+    "finishedHint": "Finished. Correction is optional.",
+    "getCorrection": "Get AI correction",
+    "correctedDraftNote": "This draft has a correction. The text stays as it is, so the correction still fits.",
+    "saveFailed": "Failed to save",
+    "correctionFailed": "Correction failed",
+    "revisionSaved": "Revision saved",
+    "deleteConfirm": "Delete this journal entry?",
+    "deleteFailed": "Could not delete journal entry"
+  },
+  "sidebar": {
+    "heading": "Past entries",
+    "emptyPage": "Empty page",
+    "wordCount": "{count, plural, one {{count} word} other {{count} words}}",
+    "deleteEntry": "Delete entry",
+    "today": "Today",
+    "newPage": "New page",
+    "empty": "No entries yet."
+  },
+  "status": {
+    "draft": "Draft",
+    "finished": "Finished",
+    "perfect": "Perfect",
+    "corrections": "{count, plural, one {{count} correction} other {{count} corrections}}"
+  },
+  "correctionTypes": {
+    "grammar": "Grammar",
+    "spelling": "Spelling",
+    "wordChoice": "Word choice",
+    "wordOrder": "Word order",
+    "missingWord": "Missing word",
+    "extraWord": "Extra word"
+  },
+  "corrections": {
+    "yourText": "Your text",
+    "hint": "Tap a marked word to see the fix.",
+    "corrected": "Corrected",
+    "count": "{count, plural, one {{count} correction:} other {{count} corrections:}}",
+    "perfect": "Perfect. No corrections."
+  },
+  "critique": {
+    "none": "This page has no critique. A new correction writes one.",
+    "strengths": "Strengths",
+    "weaknesses": "Weak points"
+  },
+  "notebook": {
+    "titleLabel": "Entry title",
+    "older": "Older",
+    "olderLabel": "Older entry",
+    "newer": "Newer",
+    "newerLabel": "Newer entry",
+    "faces": {
+      "writing": "Your writing",
+      "corrections": "Corrections",
+      "critique": "Critique",
+      "revision": "Revision"
+    }
+  },
+  "revision": {
+    "yourText": "Your text",
+    "corrected": "Corrected",
+    "heading": "Your revision",
+    "placeholder": "Write the page again. Use the corrections.",
+    "noModelNote": "This save does not call the model.",
+    "saving": "Saving...",
+    "save": "Save revision"
+  },
+  "saveState": {
+    "saving": "Saving…",
+    "saved": "Draft saved",
+    "dirty": "Unsaved changes",
+    "loadTheirs": "Load the newer version",
+    "keepMine": "Keep my text",
+    "signIn": "Sign in",
+    "openBilling": "Open billing",
+    "retry": "Try again"
+  },
+  "saveFailure": {
+    "offline": "Not saved. There is no connection. {kept, select, yes {The text stays on this device.} other {This device cannot keep a copy. Do not close the tab.}}",
+    "signedOut": "Not saved. Your session ended. {kept, select, yes {The text stays on this device.} other {This device cannot keep a copy. Do not close the tab.}}",
+    "subscription": "Not saved. Your subscription is not active. {kept, select, yes {The text stays on this device.} other {This device cannot keep a copy. Do not close the tab.}}",
+    "planLimit": "Not saved. You reached a plan limit. {kept, select, yes {The text stays on this device.} other {This device cannot keep a copy. Do not close the tab.}}",
+    "conflict": "This page changed in another tab or on another device.",
+    "refused": "Not saved. The server refused the text ({reason}). {kept, select, yes {The text stays on this device.} other {This device cannot keep a copy. Do not close the tab.}}",
+    "noId": "No id"
+  }
+}

@@ -1,0 +1,186 @@
+{
+  "page": {
+    "loading": "Cargando la lección...",
+    "notFound": "No se encontró la lección",
+    "loadFailed": "No se pudo cargar la lección",
+    "goToLibrary": "Ir a la biblioteca",
+    "backToLibrary": "Volver a la biblioteca",
+    "listenAlong": "Escuchar mientras lees",
+    "copied": "Copiado",
+    "wordSaveFailed": "No se pudo guardar la palabra. Comprueba tu conexión e inténtalo de nuevo.",
+    "markKnownFailed": "No se pudo marcar la palabra como conocida. Comprueba tu conexión.",
+    "ignoreFailed": "No se pudo ignorar la palabra. Comprueba tu conexión.",
+    "setLevelFailed": "No se pudo asignar el nivel de la palabra. Comprueba tu conexión.",
+    "onboardingWordAdded": "«{word}» añadida: {ready} de 3 palabras de repaso listas",
+    "miniReviewFailed": "No se pudo empezar el minirrepaso. Inténtalo de nuevo.",
+    "phraseTranslationFailed": "No se pudo traducir la frase. Revisa el proveedor de IA en los ajustes.",
+    "wordTranslationFailed": "No se pudo traducir la palabra. Revisa el proveedor de IA en los ajustes.",
+    "contextTranslationFailed": "No se pudo obtener la traducción en contexto.",
+    "retranslateFailed": "No se pudo traducir de nuevo"
+  },
+  "transcription": {
+    "pendingHeading": "Transcribiendo el audio…",
+    "pendingBody": "«{title}» se está transcribiendo en segundo plano. Suele tardar unos minutos. La lección se abre sola cuando está lista.",
+    "failedHeading": "La transcripción falló",
+    "retry": "Reintentar",
+    "retryFailed": "No se pudo reintentar la transcripción"
+  },
+  "markRemaining": {
+    "action": "Marcar las restantes como conocidas",
+    "saving": "Guardando las palabras conocidas",
+    "noneRemain": "No quedan palabras nuevas",
+    "description": "Lector marca como {count, plural, one {conocida} other {conocidas}} <words>{count, plural, one {{count} palabra nueva} other {{count} palabras nuevas}}</words> de esta lección. Las palabras con nivel, las conocidas y las ignoradas no cambian.",
+    "cancel": "Cancelar",
+    "confirm": "Marcar como conocidas",
+    "marked": "{count, plural, one {Lector marcó {count} palabra nueva como conocida} other {Lector marcó {count} palabras nuevas como conocidas}}.",
+    "undo": "Deshacer",
+    "saveFailed": "Lector no puede guardar las palabras conocidas. Comprueba tu conexión e inténtalo de nuevo.",
+    "undoFailed": "Lector no puede deshacer el cambio. Comprueba tu conexión e inténtalo de nuevo.",
+    "wrongLanguage": "Esta lección está en {language}. Activa {language} como idioma para usar este control."
+  },
+  "markdown": {
+    "back": "Atrás",
+    "cancel": "Cancelar",
+    "saving": "Guardando…",
+    "save": "Guardar los cambios",
+    "saveFailed": "No se pudo guardar",
+    "editText": "Editar el texto",
+    "editHint": "Se admite Markdown. El estado del vocabulario va ligado a cada palabra, así que editar no reinicia tu progreso.",
+    "pronunciation": "Pronunciación: {mode}",
+    "annotationMode": {
+      "off": "Desactivada",
+      "learning": "Palabras en aprendizaje",
+      "all": "Todas las palabras"
+    },
+    "captionSource": "{kind, select, asr {Subtítulos automáticos} other {Subtítulos del creador}} · Abrir en YouTube",
+    "captionSourceWithChannel": "{kind, select, asr {Subtítulos automáticos} other {Subtítulos del creador}} · {channel} · Abrir en YouTube"
+  },
+  "transcript": {
+    "playFromHere": "Reproducir desde aquí",
+    "playFrom": "Reproducir desde {time}"
+  },
+  "youtube": {
+    "playerTitle": "Reproductor de vídeo de YouTube"
+  },
+  "word": {
+    "lookUp": "Consultar {word}"
+  },
+  "listen": {
+    "back": "Atrás",
+    "readAsText": "Leer como texto",
+    "mode": {
+      "continuous": "continuo",
+      "shadow": "shadowing"
+    },
+    "sentenceProgress": "Frase {current} de {total}",
+    "seek": "Buscar posición",
+    "speed": "Velocidad de reproducción",
+    "previousSentence": "Frase anterior",
+    "nextSentence": "Frase siguiente",
+    "repeatSentence": "Repetir la frase",
+    "skipBack": "Retroceder {seconds} segundos",
+    "skipForward": "Avanzar {seconds} segundos",
+    "play": "Reproducir",
+    "pause": "Pausar"
+  },
+  "stateIndicator": {
+    "new": "Nueva: todavía sin estudiar",
+    "level1": "Nivel 1: recién empezada",
+    "level2": "Nivel 2: en aprendizaje",
+    "level3": "Nivel 3: familiar",
+    "level4": "Nivel 4: casi conocida",
+    "known": "Conocida: aprendida del todo",
+    "knownLabel": "Conocida",
+    "ignored": "Ignorada: oculta del estudio"
+  },
+  "drawer": {
+    "label": "Definición de {word}",
+    "idleLabel": "Definición de la palabra",
+    "empty": "Haz clic en una palabra para consultarla.",
+    "wordState": {
+      "new": "Nueva",
+      "level1": "Nivel 1",
+      "level2": "Nivel 2",
+      "level3": "Nivel 3",
+      "level4": "Nivel 4",
+      "known": "Conocida",
+      "ignored": "Ignorada"
+    },
+    "source": {
+      "aiInContext": "IA · en contexto",
+      "learned": "aprendida",
+      "onDevice": "en el dispositivo",
+      "ai": "IA"
+    },
+    "announcement": {
+      "lookingUp": "Consultando {word}.",
+      "failed": "La consulta de {word} falló. {error}",
+      "loaded": "Definición de {word} cargada.",
+      "notFound": "No se encontró definición para {word}."
+    },
+    "hearPronunciation": "Escuchar la pronunciación",
+    "hearSentence": "Escuchar la frase",
+    "close": "Cerrar",
+    "closeTitle": "Cerrar (Esc)",
+    "lookingUp": "Consultando…",
+    "showDictionary": "Mostrar el diccionario ({count})",
+    "noDefinition": "No se encontró definición.",
+    "inContext": "En contexto",
+    "inContextTitle": "Traducir con IA usando el contexto de la frase",
+    "askingAi": "Preguntando a la IA…",
+    "enrich": "Ampliar",
+    "enrichTitle": "Añadir AFI, etimología, todas las acepciones y formas relacionadas",
+    "enriching": "Ampliando…",
+    "idiomaticMeaning": "Significado idiomático",
+    "literally": "Literalmente",
+    "usage": "Uso",
+    "etymology": "Etimología",
+    "relatedForms": "Formas relacionadas",
+    "showFewer": "Mostrar menos",
+    "showAll": "Mostrar todas ({count})",
+    "onboarding": {
+      "saved": "Añadida a tu primer repaso",
+      "chooseLevel": "Elige un nivel del 1 al 4 para añadir esta palabra",
+      "ready": "{saved}/{target} listas"
+    },
+    "saveAtLevel": "Guardar en el nivel de aprendizaje {level}",
+    "levelTitle": "Nivel {level}",
+    "markKnown": "✓ Conocida",
+    "markKnownTitle": "Marcar como conocida (K)",
+    "ignore": "✕ Ignorar",
+    "ignoreTitle": "Ignorar (X)",
+    "retranslate": "Traducir de nuevo con IA",
+    "retranslateTitle": "Forzar una consulta nueva a la IA (no usa el diccionario)",
+    "anki": {
+      "add": "Añadir a Anki",
+      "adding": "Añadiendo…",
+      "added": "✓ Añadida a Anki",
+      "error": "Error de Anki: reintentar"
+    },
+    "cloze": {
+      "add": "Añadir a Anki como cloze",
+      "pickWord": "Elige la palabra que se oculta:",
+      "send": "Enviar a Anki",
+      "sending": "Enviando…",
+      "sent": "✓ Enviada a Anki",
+      "error": "Error: reintentar",
+      "cancel": "Cancelar"
+    },
+    "meaning": {
+      "heading": "Significado que se guarda",
+      "dictionary": "Diccionario",
+      "ai": "IA",
+      "custom": "El tuyo",
+      "customPlaceholder": "Escribe tu propio significado",
+      "customHeading": "Tu propio significado"
+    },
+    "allDetails": "Todos los detalles",
+    "allDetailsTitle": "Mostrar todos los detalles en el panel"
+  },
+  "completeLesson": {
+    "action": "Completar la lección",
+    "hint": "Lector también marca {count, plural, one {{count} palabra nueva como conocida} other {{count} palabras nuevas como conocidas}}.",
+    "completing": "Completando la lección",
+    "failed": "Lector no puede completar la lección. Comprueba tu conexión e inténtalo de nuevo."
+  }
+}

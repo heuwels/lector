@@ -20,6 +20,8 @@ export interface ExpandedDictionaryEntry {
   lemmaInfo?: { stem: string; label: string };
   /** `dict` = built-in kaikki dict, `cache` = user-learned AI translation. */
   source?: 'dict' | 'cache';
+  /** The meaning that the user accepted, for a word that the dictionary also holds (#621). */
+  learned?: ExpandedDictionaryEntry;
 }
 
 /**
@@ -45,6 +47,7 @@ export async function lookupWordRemote(word: string): Promise<ExpandedDictionary
   }
   const data = await res.json();
   const entry: ExpandedDictionaryEntry | null = data.entry ?? null;
+  if (entry && data.learned) entry.learned = data.learned;
   sessionCache.set(key, entry);
   return entry;
 }
@@ -81,7 +84,9 @@ export interface CacheAcceptedTranslationInput {
  * The session lookup cache is invalidated for the word so the next click
  * re-fetches and picks up the freshly-cached entry (now with `source: 'cache'`).
  */
-export async function cacheAcceptedTranslation(input: CacheAcceptedTranslationInput): Promise<void> {
+export async function cacheAcceptedTranslation(
+  input: CacheAcceptedTranslationInput,
+): Promise<void> {
   if (!input.word || !input.senses?.length) return;
   invalidateLookupCache(input.word);
   try {

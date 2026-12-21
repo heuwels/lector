@@ -40,4 +40,6 @@ export interface MarkdownReaderProps {
   headerAction?: ReactNode;
   /** Receives the folded keys of the words that still render as new. */
   onMarkRemainingKnown?: (words: string[]) => Promise<void>;
+  /** Marks the lesson complete. Throws when the save fails. */
+  onCompleteLesson?: () => Promise<void>;
 }

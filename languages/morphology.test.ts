@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 
 import { stemCandidates, vocabKeys } from './morphology';
 import { LANGUAGES } from './registry';
@@ -188,6 +190,57 @@ describe('Arabic stemCandidates (#253)', () => {
   });
 });
 
+describe('Scottish Gaelic mutations', () => {
+  const gdMorph = LANGUAGES.gd.morphology as MorphologyConfig;
+
+  it('undoes lenition at the front of the word', () => {
+    expect(keys('bhean', gdMorph)).toContain('bean');
+    expect(keys('chù', gdMorph)).toContain('cù');
+    expect(keys('fhear', gdMorph)).toContain('fear');
+    expect(keys('mhàthair', gdMorph)).toContain('màthair');
+  });
+
+  it('peels h- and t- prothesis', () => {
+    expect(keys('h-obair', gdMorph)).toContain('obair');
+    expect(keys('t-ainm', gdMorph)).toContain('ainm');
+    expect(keys('t-sùil', gdMorph)).toContain('sùil');
+  });
+
+  it('peels n- and the elided particles, then undoes lenition', () => {
+    expect(keys('n-athair', gdMorph)).toContain('athair');
+    expect(keys("m'athair", gdMorph)).toContain('athair');
+    expect(keys("dh'òl", gdMorph)).toContain('òl');
+    expect(keys("b'fheàrr", gdMorph)).toEqual(['fheàrr', 'feàrr']);
+    const hit = stemCandidates("d'fhàg", gdMorph).find((c) => c.key === 'fàg');
+    expect(hit?.peeled).toEqual(["d'", 'lenited']);
+  });
+
+  it('names the mutation with the label of the rule', () => {
+    const hit = stemCandidates('bhean', gdMorph).find((c) => c.key === 'bean');
+    expect(hit?.peeled).toEqual(['lenited']);
+  });
+
+  it('records the surface start for a rule that has no label', () => {
+    const bare: MorphologyConfig = {
+      clitics: [],
+      maxClitics: 0,
+      minStem: 2,
+      mutations: [{ from: 'bh', to: 'b' }],
+    };
+    expect(stemCandidates('bhean', bare)).toEqual([{ key: 'bean', peeled: ['bh'] }]);
+  });
+
+  it('does not propose a mutation when the surface is already the lemma', () => {
+    expect(keys('bean', gdMorph)).toEqual([]);
+  });
+
+  it('still proposes a mutation for a word that is also a headword', () => {
+    // tha is the copula. The lookup tries the exact key first, so this
+    // proposal must not run until that miss. The function only proposes.
+    expect(keys('tha', gdMorph)).toContain('ta');
+  });
+});
+
 const hebrewMorph = LANGUAGES.hbo.morphology as MorphologyConfig;
 
 describe('Biblical Hebrew stemCandidates (#255)', () => {
@@ -262,5 +315,118 @@ describe('vocabKeys', () => {
 
   it('does not treat an Indonesian prefix peel as the same spelling', () => {
     expect(vocabKeys('membeli', LANGUAGES.id)).toEqual(['membeli']);
+  });
+});
+
+describe('English suffix rules and irregular forms (#587)', () => {
+  const en = LANGUAGES.en.morphology as MorphologyConfig;
+
+  // A small dictionary, and the irregular rows that the builder merges into the
+  // inflections table. `hop`, `us`, `ly` and `bigg` are traps: a wrong rule order
+  // would answer them.
+  const HEADWORDS = new Set([
+    'walk',
+    'big',
+    'happy',
+    'go',
+    'be',
+    'hope',
+    'hop',
+    'stop',
+    'use',
+    'us',
+    'lie',
+    'ly',
+    'city',
+    'box',
+    'make',
+    'visit',
+    'simple',
+    'nice',
+    'do',
+    'bigger',
+    'news',
+    'during',
+  ]);
+  const IRREGULAR = new Map(
+    readFileSync(path.join(__dirname, '../scripts/languages/en/irregular-forms-en.tsv'), 'utf8')
+      .split('\n')
+      .filter((line) => line && !line.startsWith('#'))
+      .map((line) => line.split('\t') as [string, string]),
+  );
+
+  /** The runtime order: an exact key, then the inflections table, then the rules. */
+  function resolve(word: string): string | null {
+    if (HEADWORDS.has(word)) return word;
+    const irregular = IRREGULAR.get(word);
+    if (irregular && HEADWORDS.has(irregular)) return irregular;
+    for (const { key } of stemCandidates(word, en)) {
+      if (HEADWORDS.has(key)) return key;
+      const viaTable = IRREGULAR.get(key);
+      if (viaTable && HEADWORDS.has(viaTable)) return viaTable;
+    }
+    return null;
+  }
+
+  it('resolves the regular forms', () => {
+    expect(resolve('walked')).toBe('walk');
+    expect(resolve('walking')).toBe('walk');
+    expect(resolve('walks')).toBe('walk');
+    expect(resolve('bigger')).toBe('bigger');
+    expect(resolve('biggest')).toBe('big');
+    expect(resolve('happily')).toBe('happy');
+    expect(resolve('happier')).toBe('happy');
+    expect(resolve('cities')).toBe('city');
+    expect(resolve('boxes')).toBe('box');
+    expect(resolve('simply')).toBe('simple');
+    expect(resolve('nicer')).toBe('nice');
+  });
+
+  it('follows the English spelling rules', () => {
+    // A silent e comes back before the bare stem.
+    expect(resolve('hoping')).toBe('hope');
+    expect(resolve('hoped')).toBe('hope');
+    expect(resolve('making')).toBe('make');
+    // A doubled consonant loses one copy.
+    expect(resolve('hopping')).toBe('hop');
+    expect(resolve('stopped')).toBe('stop');
+    // A stem that is not a key keeps the bare form.
+    expect(resolve('visiting')).toBe('visit');
+    // The shortest suffix goes first.
+    expect(resolve('uses')).toBe('use');
+    expect(resolve('lies')).toBe('lie');
+  });
+
+  it('resolves the irregular forms through the table', () => {
+    expect(resolve('went')).toBe('go');
+    expect(resolve('been')).toBe('be');
+    expect(resolve('was')).toBe('be');
+    expect(resolve('did')).toBe('do');
+  });
+
+  it('splits the contractions', () => {
+    expect(resolve("don't")).toBe('do');
+    expect(resolve("can't")).toBe(null); // `can` is not in this small dictionary
+    expect(IRREGULAR.get("can't")).toBe('can');
+    expect(IRREGULAR.get("won't")).toBe('will');
+  });
+
+  it('never lets a generated form displace a real headword', () => {
+    // `bigger` is its own headword here, so the rule must not answer `big`.
+    for (const word of HEADWORDS) expect(resolve(word)).toBe(word);
+    expect(resolve('news')).toBe('news');
+    expect(resolve('during')).toBe('during');
+  });
+
+  it('keeps each irregular row to one form', () => {
+    const forms = readFileSync(
+      path.join(__dirname, '../scripts/languages/en/irregular-forms-en.tsv'),
+      'utf8',
+    )
+      .split('\n')
+      .filter((line) => line && !line.startsWith('#'))
+      .map((line) => line.split('\t')[0]);
+    expect(forms.length).toBe(new Set(forms).size);
+    expect(forms.length).toBeGreaterThan(200);
   });
 });

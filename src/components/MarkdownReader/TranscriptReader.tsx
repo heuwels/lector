@@ -12,6 +12,7 @@ import { wordReading, type AnnotationMode } from './annotation';
 import { readerWrapClass } from './wrap';
 import { proseStyleVars, type ProseStyle } from '@/lib/prose-style';
 import WordCell from '@/components/WordCell';
+import { useTranslations } from '@/i18n';
 
 /** mm:ss / h:mm:ss label for a second offset (mirrors the server helper). */
 function formatTimestamp(totalSeconds: number): string {
@@ -76,6 +77,7 @@ function TranscriptReader({
   // Whether the reading sits out of flow above the word, or in the line box
   // where ruby layout widens the word to fit it. See `annotationOverhang`.
   const overhangs = pack.pronunciation.annotationOverhang;
+  const t = useTranslations('reader.transcript');
   return (
     <div
       // See the note on the reader article: the glyph shapes follow the
@@ -86,6 +88,7 @@ function TranscriptReader({
       // Same typography seam as the markdown article (#570): publish the custom
       // properties here and every cue below inherits them.
       style={{
+        fontFamily: 'var(--reader-font-family)',
         fontSize: 'var(--reader-font-size)',
         letterSpacing: 'var(--reader-letter-spacing)',
         ...proseStyleVars(prose, pack),
@@ -122,8 +125,8 @@ function TranscriptReader({
               // own Range walk, which ignores user-select. See readableText.
               data-reader-skip=""
               onClick={() => onSeek(segment.start, segmentIndex)}
-              title="Play from here"
-              aria-label={`Play from ${formatTimestamp(segment.start)}`}
+              title={t('playFromHere')}
+              aria-label={t('playFrom', { time: formatTimestamp(segment.start) })}
               className="mt-1 flex h-fit shrink-0 items-center gap-1 rounded-md px-2 py-1 font-mono text-xs text-muted-foreground tabular-nums transition-colors select-none hover:bg-accent hover:text-foreground"
             >
               <Play className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100" />

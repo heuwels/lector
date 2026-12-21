@@ -6,6 +6,7 @@
 // browser→AnkiConnect path in src/lib/anki.ts.
 
 import { apiFetch } from './api-base';
+import { getTranslator } from '@/i18n/translator';
 
 export type AnkiQueueCardType = 'basic' | 'word' | 'cloze';
 
@@ -53,7 +54,7 @@ export async function queueForAnki(items: AnkiQueueItem[]): Promise<AnkiQueueRes
     });
     if (!res.ok) {
       const data = (await res.json().catch(() => ({}))) as { error?: string };
-      throw new Error(data.error || 'Failed to queue cards for Anki');
+      throw new Error(data.error || getTranslator('shared.anki')('queueFailed'));
     }
     const result = (await res.json()) as AnkiQueueResult;
     total.queued += result.queued;

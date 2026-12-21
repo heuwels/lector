@@ -1,3 +1,5 @@
+import { getTranslator } from '@/i18n/translator';
+
 export function lookupAnnouncement({
   isOpen,
   word,
@@ -12,8 +14,9 @@ export function lookupAnnouncement({
   hasResult: boolean;
 }): string {
   if (!isOpen || !word) return '';
-  if (isLoading) return `Looking up ${word}.`;
-  if (error) return `Lookup failed for ${word}. ${error}`;
-  if (hasResult) return `Definition loaded for ${word}.`;
-  return `No definition found for ${word}.`;
+  const t = getTranslator('reader.drawer.announcement');
+  if (isLoading) return t('lookingUp', { word });
+  if (error) return t('failed', { word, error });
+  if (hasResult) return t('loaded', { word });
+  return t('notFound', { word });
 }

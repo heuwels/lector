@@ -10,6 +10,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { useTranslations } from '@/i18n';
 
 export interface MarkRemainingKnownProps {
   /** Folded keys of the lesson words that still render as new. */
@@ -20,15 +21,12 @@ export interface MarkRemainingKnownProps {
   blockedReason?: string | null;
 }
 
-export function newWordLabel(count: number): string {
-  return count === 1 ? '1 new word' : `${count} new words`;
-}
-
 export default function MarkRemainingKnown({
   words,
   onConfirm,
   blockedReason,
 }: MarkRemainingKnownProps) {
+  const t = useTranslations('reader.markRemaining');
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   // The dialog keeps the list it opened with, so the count and the write agree.
@@ -36,8 +34,8 @@ export default function MarkRemainingKnown({
   const count = words.length;
   const disabled = saving || count === 0 || !!blockedReason;
   const title = saving
-    ? 'Saving the known words'
-    : blockedReason || (count === 0 ? 'No new words remain' : 'Mark remaining as known');
+    ? t('saving')
+    : blockedReason || (count === 0 ? t('noneRemain') : t('action'));
 
   const confirm = async () => {
     setOpen(false);
@@ -60,7 +58,7 @@ export default function MarkRemainingKnown({
         disabled={disabled}
         aria-busy={saving || undefined}
         title={title}
-        aria-label="Mark remaining as known"
+        aria-label={t('action')}
         data-testid="mark-remaining-known"
         className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent"
       >
@@ -72,14 +70,19 @@ export default function MarkRemainingKnown({
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-md p-6" data-testid="mark-remaining-known-dialog">
-          <DialogTitle>Mark remaining as known</DialogTitle>
+          <DialogTitle>{t('action')}</DialogTitle>
           <DialogDescription className="mt-2">
-            Lector marks{' '}
-            <span className="font-medium text-foreground" data-testid="mark-remaining-known-count">
-              {newWordLabel(pending.length)}
-            </span>{' '}
-            in this lesson as known. Words with a level, known words, and ignored words do not
-            change.
+            {t.rich('description', {
+              count: pending.length,
+              words: (chunks) => (
+                <span
+                  className="font-medium text-foreground"
+                  data-testid="mark-remaining-known-count"
+                >
+                  {chunks}
+                </span>
+              ),
+            })}
           </DialogDescription>
           <div className="mt-6 flex justify-end gap-3">
             <DialogClose
@@ -87,10 +90,10 @@ export default function MarkRemainingKnown({
               className={buttonVariants({ variant: 'ghost' })}
               data-testid="mark-remaining-known-cancel"
             >
-              Cancel
+              {t('cancel')}
             </DialogClose>
             <Button onClick={() => void confirm()} data-testid="mark-remaining-known-confirm">
-              Mark as known
+              {t('confirm')}
             </Button>
           </div>
         </DialogContent>

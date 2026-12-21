@@ -30,6 +30,26 @@ DICT_SHA256_AF=aa
     expect(pins.pins.zz).toBeUndefined();
   });
 
+  test('reads a pair pin from DICT_PAIRS, apart from the languages (#586)', () => {
+    const pins = parseDictEnv(`
+DICT_LANGS="en"
+DICT_PAIRS="en-es en-fr not_a_pair"
+DICT_VERSION_EN=dict-en-1
+DICT_SHA256_EN=aa
+DICT_VERSION_EN_ES=dict-en-es-1
+DICT_SHA256_EN_ES=BB
+`);
+    // A pair key must stay out of the language list: the Dockerfile and the CI
+    // scripts build a shell name from each code in DICT_LANGS.
+    expect(pins.published).toEqual(['en']);
+    // en-fr has no pin, and not_a_pair is not a pair key.
+    expect(pins.publishedPairs).toEqual(['en-es']);
+    expect(pins.pins['en-es']).toEqual({ version: 'dict-en-es-1', sha256: 'bb' });
+    expect(dictAssetUrl('en-es', pins.pins['en-es']!)).toBe(
+      'https://github.com/heuwels/lector/releases/download/dict-en-es-1/dictionary-en-es.db',
+    );
+  });
+
   test('ignores lines that are not assignments', () => {
     const pins = parseDictEnv(`
 export FOO

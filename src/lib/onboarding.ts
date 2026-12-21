@@ -1,4 +1,6 @@
 import { apiFetch } from './api-base';
+import type { Messages } from '@/i18n/messages';
+import { getTranslator } from '@/i18n/translator';
 
 export const APPROXIMATE_LEVELS = [
   'new',
@@ -85,15 +87,17 @@ export interface StartOnboardingInput {
   recommendedLessonTitle?: string;
 }
 
-async function jsonOrThrow<T>(response: Response, fallback: string): Promise<T> {
+type OnboardingMessage = keyof Messages['shared']['onboarding'];
+
+async function jsonOrThrow<T>(response: Response, fallback: OnboardingMessage): Promise<T> {
   if (response.ok) return response.json() as Promise<T>;
   const body = (await response.json().catch(() => null)) as { error?: string } | null;
-  throw new Error(body?.error || fallback);
+  throw new Error(body?.error || getTranslator('shared.onboarding')(fallback));
 }
 
 export async function getOnboardingSnapshot(): Promise<OnboardingSnapshot> {
   const response = await apiFetch('/api/onboarding');
-  return jsonOrThrow<OnboardingSnapshot>(response, 'Could not load onboarding progress');
+  return jsonOrThrow<OnboardingSnapshot>(response, 'loadFailed');
 }
 
 export async function startOnboarding(input: StartOnboardingInput): Promise<OnboardingSnapshot> {
@@ -102,7 +106,7 @@ export async function startOnboarding(input: StartOnboardingInput): Promise<Onbo
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
-  return jsonOrThrow<OnboardingSnapshot>(response, 'Could not start the guided session');
+  return jsonOrThrow<OnboardingSnapshot>(response, 'startFailed');
 }
 
 export async function skipOnboarding(
@@ -113,7 +117,7 @@ export async function skipOnboarding(
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
-  return jsonOrThrow<OnboardingSnapshot>(response, 'Could not skip the guided session');
+  return jsonOrThrow<OnboardingSnapshot>(response, 'skipFailed');
 }
 
 export async function updateOnboardingProgress(input: {
@@ -126,12 +130,12 @@ export async function updateOnboardingProgress(input: {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
-  return jsonOrThrow<OnboardingSnapshot>(response, 'Could not update onboarding progress');
+  return jsonOrThrow<OnboardingSnapshot>(response, 'updateFailed');
 }
 
 export async function completeOnboarding(): Promise<OnboardingSnapshot> {
   const response = await apiFetch('/api/onboarding/complete', { method: 'POST' });
-  return jsonOrThrow<OnboardingSnapshot>(response, 'Could not complete onboarding');
+  return jsonOrThrow<OnboardingSnapshot>(response, 'completeFailed');
 }
 
 export async function recordLearnerEvent(input: {
@@ -147,7 +151,7 @@ export async function recordLearnerEvent(input: {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
-  return jsonOrThrow(response, 'Could not record learning activity');
+  return jsonOrThrow(response, 'activityFailed');
 }
 
 export function onboardingEvents(snapshot: OnboardingSnapshot | null): LearnerEvent[] {

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Book, BookOpen, CheckCircle, Flame } from 'lucide-react';
+import { Book, BookOpen, CheckCircle, Flame, PenLine } from 'lucide-react';
 import Link from 'next/link';
 import {
   getAllDailyStats,
@@ -13,10 +13,12 @@ import {
   getReadingStats,
   getStreak,
   getSetting,
+  getJournalWordStats,
   syncAnkiReviews,
 } from '@/lib/data-layer';
 import { lectorMode } from '@/lib/api-base';
 import { dateStringInTimeZone, isValidTimeZone } from '@/lib/dates';
+import { useFormatter, useTranslations } from '@/i18n';
 import { compositeActivityCount, deriveVocabGrowth, sliceSeriesByDays } from '@/lib/stats-derive';
 import ActivityHeatmap from '@/components/ActivityHeatmap';
 import AnkiReviewsChart from '@/components/AnkiReviewsChart';
@@ -34,7 +36,20 @@ import {
 } from './components';
 import { StatsData } from './types';
 
+// Spanish writes the weekday in lower case. The date starts a line, so it takes a capital.
+function formatToday(format: ReturnType<typeof useFormatter>): string {
+  const text = format.dateTime(new Date(), {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+  return text.charAt(0).toLocaleUpperCase() + text.slice(1);
+}
+
 export default function StatsPage() {
+  const t = useTranslations('stats.page');
+  const format = useFormatter();
   const [stats, setStats] = useState<StatsData | null>(null);
   const [loading, setLoading] = useState(true);
   // Time window for the vocabulary-growth chart. Defaults to one year.
@@ -59,13 +74,15 @@ export default function StatsPage() {
           }
         }
 
-        const [collectionCounts, fluency, reading, streakData, tzSetting] = await Promise.all([
-          getCollectionCounts(),
-          getFluencyStats(),
-          getReadingStats(),
-          getStreak(),
-          getSetting<string>('timezone'),
-        ]);
+        const [collectionCounts, fluency, reading, streakData, tzSetting, journalWords] =
+          await Promise.all([
+            getCollectionCounts(),
+            getFluencyStats(),
+            getReadingStats(),
+            getStreak(),
+            getSetting<string>('timezone'),
+            getJournalWordStats(),
+          ]);
 
         // "Today" is a calendar date in the configured time zone (falling back
         // to this device's zone), not UTC — otherwise the window misses today's
@@ -167,6 +184,7 @@ export default function StatsPage() {
           collectionCounts,
           fluency,
           endDate,
+          journalWords,
         });
       } catch (error) {
         console.error('Failed to load stats:', error);
@@ -193,9 +211,9 @@ export default function StatsPage() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <div className="text-center">
-          <p className="mb-4 text-destructive">Failed to load statistics</p>
+          <p className="mb-4 text-destructive">{t('loadFailed')}</p>
           <Link href="/" className="text-primary hover:underline">
-            Return home
+            {t('returnHome')}
           </Link>
         </div>
       </div>
@@ -204,14 +222,9 @@ export default function StatsPage() {
 
   return (
     <main className="mx-auto max-w-7xl px-6 py-8">
-      <PageHeader title="Statistics">
-        <p className="text-sm text-muted-foreground">
-          {new Date().toLocaleDateString('en-US', {
-            weekday: 'long',
-            year: 'numeric',
-            month: 'long',
-            day: 'numeric',
-          })}
+      <PageHeader title={t('title')}>
+        <p className="text-sm text-muted-foreground" data-testid="stats-today">
+          {formatToday(format)}
         </p>
       </PageHeader>
       <FluencyBadge fluency={stats.fluency} />
@@ -224,31 +237,53 @@ export default function StatsPage() {
         className="mb-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
       >
         <StatCard
-          label="Words Known"
+          label={t('wordsKnown')}
           value={stats.totalKnown}
           color="green"
           icon={<CheckCircle size="24" />}
         />
         <StatCard
-          label="Learning (L1-L4)"
+          label={t('learning')}
           value={stats.totalLearning}
-          sublabel="Words in progress"
+          sublabel={t('learningHint')}
           color="yellow"
           icon={<Book size="24" />}
         />
         <StatCard
-          label="Words Read"
+          label={t('wordsRead')}
           value={stats.reading.wordsRead}
-          sublabel="Estimated from reading position"
+          sublabel={t('wordsReadHint')}
           color="blue"
           icon={<BookOpen size="24" />}
         />
         <StatCard
-          label="Current Streak"
-          value={`${stats.currentStreak} days`}
-          sublabel={`Longest: ${stats.longestStreak} days`}
+          label={t('currentStreak')}
+          value={t('streakDays', { count: stats.currentStreak })}
+          sublabel={t('longestStreak', { count: stats.longestStreak })}
           color="orange"
           icon={<Flame size="24" />}
+        />
+      </div>
+
+      <div className="mb-8 grid grid-cols-1 gap-6 sm:grid-cols-3" data-testid="journal-word-stats">
+        <StatCard
+          label={t('journalMonth')}
+          value={stats.journalWords.month}
+          color="green"
+          icon={<PenLine size="24" />}
+        />
+        <StatCard
+          label={t('journalYear')}
+          value={stats.journalWords.year}
+          color="blue"
+          icon={<PenLine size="24" />}
+        />
+        <StatCard
+          label={t('journalLifetime')}
+          value={stats.journalWords.lifetime}
+          sublabel={t('journalHint')}
+          color="purple"
+          icon={<PenLine size="24" />}
         />
       </div>
 

@@ -1,10 +1,10 @@
 // Client side of the gloss language (#583). The API resolves the gloss language of each request.
 // These helpers only read that answer. The Settings block owns the reads and writes.
 
+import { getTranslator } from '@/i18n/translator';
 import {
   DEFAULT_GLOSS_LANGUAGE,
   LANGUAGES,
-  parsePreviewGlossLanguages,
   type GlossLanguageCode,
   type LanguageCode,
 } from './languages';
@@ -38,13 +38,6 @@ export interface GlossLanguageState {
 
 export type GlossLanguageOverrides = Partial<Record<LanguageCode, GlossLanguageCode>>;
 
-/** The preview list from `/__env.js`. Empty means this deployment offers English only. */
-export function previewGlossLanguagesFromEnv(
-  env: { PREVIEW_GLOSS_LANGUAGES?: string } | undefined,
-): LanguageCode[] {
-  return parsePreviewGlossLanguages(env?.PREVIEW_GLOSS_LANGUAGES);
-}
-
 export function glossLanguageNative(code: GlossLanguageCode | null | undefined): string {
   if (!code || code === DEFAULT_GLOSS_LANGUAGE) return 'English';
   return LANGUAGES[code].native;
@@ -53,10 +46,9 @@ export function glossLanguageNative(code: GlossLanguageCode | null | undefined):
 /** The short notice for a study language that uses English instead of what the settings ask for. */
 export function glossFallbackNotice(gloss: StudyLanguageGloss): string | null {
   if (!gloss.fallbackReason) return null;
-  if (gloss.fallbackReason === 'same-as-study') {
-    return 'Meanings cannot be in the language that you study. Lector uses English for this language.';
-  }
-  return `Meanings in ${glossLanguageNative(gloss.requested)} are not ready for this language. Lector uses English until they are.`;
+  const t = getTranslator('settings.glossLanguage');
+  if (gloss.fallbackReason === 'same-as-study') return t('sameAsStudyNotice');
+  return t('notReadyNotice', { language: glossLanguageNative(gloss.requested) });
 }
 
 /** The overrides map with one study language set to `code`, or removed when `code` is null. */

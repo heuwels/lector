@@ -3,13 +3,14 @@ import { bodyLimit } from 'hono/body-limit';
 import { getCurrentUserId } from '../lib/user';
 import { db } from '../db';
 import { resolveLanguage } from '../lib/active-language';
-import { glossCachesUsable, resolveGlossLanguage } from '../lib/gloss-language';
-import { getTodayDate } from '../lib/dates';
+import { resolveGlossLanguage } from '../lib/gloss-language';
+import { getTodayDate, requestTimeZone } from '../lib/dates';
 import { recordStudySessionPing } from '../lib/study-session';
 import {
   acceptedCacheContentBytes,
   acceptedCacheIdentity,
   cacheAcceptedEntry,
+  lookupAcceptedMeaning,
   lookupWord,
   storedAcceptedCacheContentBytes,
   validateCacheAcceptedInput,
@@ -25,8 +26,8 @@ const MAX_CACHE_BODY_BYTES = 256 * 1024;
 // on the looked-up language's row) plus a dictionaryLookups bump, so daily lookup
 // stats stay accurate when the local DB serves a hit instead of the AI path. Both
 // writes target the looked-up language's (date, language) row.
-function recordDictionaryLookup(userId: string, language: string) {
-  const today = getTodayDate(userId);
+function recordDictionaryLookup(userId: string, language: string, requestZone: string | undefined) {
+  const today = getTodayDate(userId, requestZone);
   const verdict = recordStudySessionPing(userId, language, today);
   if (!verdict.allowed) return;
   db.prepare(
@@ -43,6 +44,7 @@ export function makeDictionaryRoutes(
   // GET /api/dictionary/lookup?word=<word>
   // Returns { entry } on a hit, { entry: null } on a miss (always 200 unless the
   // input is malformed). A miss signals the caller to fall back to AI translate.
+  // A dictionary hit also carries `learned` when the user accepted a meaning for the word.
   app.get('/lookup', (c) => {
     try {
       const word = c.req.query('word');
@@ -52,16 +54,20 @@ export function makeDictionaryRoutes(
 
       const userId = resolveUser(c);
       const lang = resolveLanguage(c.req.query('language'), userId);
-      // The accepted-translation cache holds English meanings. Another gloss language reads
-      // only the pair dictionary, dictionary-<lang>-<gloss>.db (#586). With no pair dictionary
-      // the lookup misses, and the client asks the AI model, which writes in the gloss language.
+      // The gloss language picks the curated dictionary (#586) and the rows of the
+      // accepted-translation cache (#584). On a miss the client asks the AI model.
       const gloss = resolveGlossLanguage(userId, lang);
-      const entry = glossCachesUsable(gloss)
-        ? lookupWord(userId, word.trim(), lang)
-        : lookupWord(userId, word.trim(), lang, gloss.code);
-      if (entry) recordDictionaryLookup(userId, lang);
+      const entry = lookupWord(userId, word.trim(), lang, gloss.code);
+      if (entry) recordDictionaryLookup(userId, lang, requestTimeZone(c));
 
-      return c.json({ entry: entry ?? null });
+      // A dictionary word can also have a meaning that the user accepted (#621). The reader
+      // shows the two together, so a later lookup needs no AI call.
+      const learned =
+        entry && entry.source !== 'cache'
+          ? lookupAcceptedMeaning(userId, word.trim(), lang, gloss.code)
+          : undefined;
+
+      return c.json({ entry: entry ?? null, ...(learned ? { learned } : {}) });
     } catch (error) {
       console.error('Dictionary lookup error:', error);
       return c.json({ error: error instanceof Error ? error.message : 'Lookup failed' }, 500);
@@ -92,18 +98,18 @@ export function makeDictionaryRoutes(
           return c.json({ error: 'Language must be a string' }, 400);
         }
         const language = resolveLanguage(record.language as string | undefined, userId);
-        const validated = validateCacheAcceptedInput({ ...record, language });
+        // The server sets the gloss language from the settings, the same way the lookup and
+        // the AI prompt do. A value from the client is not used.
+        const glossLanguage = resolveGlossLanguage(userId, language).code;
+        const validated = validateCacheAcceptedInput({ ...record, language, glossLanguage });
         if (!validated.ok) return c.json({ error: validated.error }, 400);
 
         const identity = acceptedCacheIdentity(validated.value);
-        // The cache key has no gloss language, so a meaning in another language must not enter it.
-        if (!glossCachesUsable(resolveGlossLanguage(userId, language))) {
-          return c.json({ word: identity.word, cached: false });
-        }
         const previousBytes = storedAcceptedCacheContentBytes(
           userId,
           identity.word,
           identity.language,
+          identity.glossLanguage,
         );
         const nextBytes = acceptedCacheContentBytes(validated.value);
         const checks: AtomicLimitCheck[] = [

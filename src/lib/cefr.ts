@@ -9,6 +9,8 @@
 // Mirror: api/src/lib/cefr.ts — keep both copies in sync (the Next.js and Hono
 // servers share the SQLite file but not source).
 
+import { getTranslator } from '@/i18n/translator';
+
 export interface CefrLevelInfo {
   code: string;
   label: string;
@@ -28,12 +30,12 @@ export interface CefrProgress {
 }
 
 const CEFR_LEVELS = [
-  { min: 0, max: 500, code: 'A1', label: 'Beginner' },
-  { min: 500, max: 1500, code: 'A2', label: 'Elementary' },
-  { min: 1500, max: 3000, code: 'B1', label: 'Intermediate' },
-  { min: 3000, max: 5000, code: 'B2', label: 'Upper Intermediate' },
-  { min: 5000, max: 8000, code: 'C1', label: 'Advanced' },
-  { min: 8000, max: Infinity, code: 'C2', label: 'Proficiency' },
+  { min: 0, max: 500, code: 'A1', labelKey: 'beginner' },
+  { min: 500, max: 1500, code: 'A2', labelKey: 'elementary' },
+  { min: 1500, max: 3000, code: 'B1', labelKey: 'intermediate' },
+  { min: 3000, max: 5000, code: 'B2', labelKey: 'upperIntermediate' },
+  { min: 5000, max: 8000, code: 'C1', labelKey: 'advanced' },
+  { min: 8000, max: Infinity, code: 'C2', labelKey: 'proficiency' },
 ] as const;
 
 export function deriveCefrProgress(totalKnownWords: number): CefrProgress {
@@ -42,6 +44,7 @@ export function deriveCefrProgress(totalKnownWords: number): CefrProgress {
   const current = CEFR_LEVELS[currentIndex];
   const next = CEFR_LEVELS[currentIndex + 1] ?? null;
   const isTopLevel = current.max === Infinity;
+  const t = getTranslator('shared.cefr');
 
   const progressToNextLevel = isTopLevel
     ? 100
@@ -52,11 +55,11 @@ export function deriveCefrProgress(totalKnownWords: number): CefrProgress {
   return {
     estimatedLevel: {
       code: current.code,
-      label: current.label,
+      label: t(current.labelKey),
       min: current.min,
       max: isTopLevel ? null : current.max,
     },
-    nextLevel: next ? { code: next.code, label: next.label } : null,
+    nextLevel: next ? { code: next.code, label: t(next.labelKey) } : null,
     progressToNextLevel,
     wordsToNextLevel,
   };

@@ -1,15 +1,17 @@
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { ClozeCollection, FluencyStats, WordState } from '@/lib/data-layer';
 import { Button } from '@/components/ui/button';
+import { useFormatter, useTranslations } from '@/i18n';
 import { cn } from '@/lib/utils';
 
-// Time-range options for the stats page. `days: null` means "all time".
-export const RANGE_OPTIONS: { label: string; days: number | null }[] = [
-  { label: '30d', days: 30 },
-  { label: '90d', days: 90 },
-  { label: '1y', days: 365 },
-  { label: 'All', days: null },
-];
+// Time-range options for the stats page. `days: null` means "all time". Each
+// `labelKey` is a message key below `stats.range`.
+export const RANGE_OPTIONS = [
+  { labelKey: 'days30', days: 30 },
+  { labelKey: 'days90', days: 90 },
+  { labelKey: 'year', days: 365 },
+  { labelKey: 'all', days: null },
+] as const;
 
 // Segmented time-range control. Built from the ui/Button primitive rather than
 // hand-rolled buttons, per the design-system guidance.
@@ -20,6 +22,7 @@ export function RangeSelector({
   value: number | null;
   onChange: (days: number | null) => void;
 }) {
+  const t = useTranslations('stats.range');
   return (
     <div
       data-testid="stats-range-selector"
@@ -29,14 +32,14 @@ export function RangeSelector({
         const active = value === opt.days;
         return (
           <Button
-            key={opt.label}
+            key={opt.labelKey}
             size="xs"
             variant={active ? 'secondary' : 'ghost'}
             aria-pressed={active}
             className={cn(!active && 'text-muted-foreground')}
             onClick={() => onChange(opt.days)}
           >
-            {opt.label}
+            {t(opt.labelKey)}
           </Button>
         );
       })}
@@ -66,6 +69,7 @@ export function StatCard({
     orange: 'text-clay',
     pink: 'text-clay',
   };
+  const format = useFormatter();
 
   return (
     <div className="panel p-6 transition-transform hover:scale-[1.02]">
@@ -73,7 +77,7 @@ export function StatCard({
         <div>
           <p className="text-sm font-medium text-muted-foreground">{label}</p>
           <p className={`mt-1 text-4xl font-bold ${textColors[color]}`}>
-            {typeof value === 'number' ? value.toLocaleString() : value}
+            {typeof value === 'number' ? format.number(value) : value}
           </p>
           {sublabel && <p className="mt-1 text-sm text-muted-foreground">{sublabel}</p>}
         </div>
@@ -85,61 +89,56 @@ export function StatCard({
 
 // Word state breakdown component
 export function WordStateBreakdown({ byState }: { byState: Record<WordState, number> }) {
-  const states: { key: WordState; label: string; color: string; bgColor: string }[] = [
+  const t = useTranslations('stats.wordStates');
+  const format = useFormatter();
+  const states: { key: Exclude<WordState, 'new'>; color: string; bgColor: string }[] = [
     {
       key: 'known',
-      label: 'Known',
       color: 'text-primary',
       bgColor: 'bg-primary',
     },
     {
       key: 'level4',
-      label: 'Level 4',
       color: 'text-primary',
       bgColor: 'bg-[color-mix(in_srgb,var(--primary)_70%,#fff)]',
     },
     {
       key: 'level3',
-      label: 'Level 3',
       color: 'text-[var(--gold-strong)]',
       bgColor: 'bg-[var(--gold)]',
     },
     {
       key: 'level2',
-      label: 'Level 2',
       color: 'text-[var(--gold-strong)]',
       bgColor: 'bg-[color-mix(in_srgb,var(--gold)_80%,var(--clay))]',
     },
     {
       key: 'level1',
-      label: 'Level 1',
       color: 'text-clay',
       bgColor: 'bg-clay',
     },
-    { key: 'new', label: 'New', color: 'text-[var(--w-new-fg)]', bgColor: 'bg-[var(--chart-5)]' },
     {
       key: 'ignored',
-      label: 'Ignored',
       color: 'text-muted-foreground',
       bgColor: 'bg-muted-foreground',
     },
   ];
 
-  const total = Object.values(byState).reduce((a, b) => a + b, 0);
+  const total = states.reduce((sum, { key }) => sum + (byState[key] || 0), 0);
 
   return (
     <div className="panel p-6">
-      <h3 className="mb-4 text-lg font-semibold text-foreground">Words by State</h3>
+      <h3 className="mb-4 text-lg font-semibold text-foreground">{t('heading')}</h3>
       <div className="space-y-3">
-        {states.map(({ key, label, color, bgColor }) => {
+        {states.map(({ key, color, bgColor }) => {
           const count = byState[key] || 0;
           const percentage = total > 0 ? (count / total) * 100 : 0;
           return (
             <div key={key}>
               <div className="mb-1 flex justify-between text-sm">
-                <span className={color}>{label}</span>
+                <span className={color}>{t(`states.${key}`)}</span>
                 <span className="text-muted-foreground">
-                  {count.toLocaleString()} ({percentage.toFixed(1)}%)
+                  {format.number(count)} ({percentage.toFixed(1)}%)
                 </span>
               </div>
               <div className="h-2 overflow-hidden rounded-full bg-muted">
@@ -166,31 +165,40 @@ export function ClozeStats({
   correct: number;
   points: number;
 }) {
+  const t = useTranslations('stats.cloze');
+  const format = useFormatter();
   const accuracy = attempts > 0 ? (correct / attempts) * 100 : 0;
 
   return (
     <div className="panel p-6">
-      <h3 className="mb-4 text-lg font-semibold text-foreground">Cloze Practice</h3>
+      <h3 className="mb-4 text-lg font-semibold text-foreground">{t('heading')}</h3>
       <div className="grid grid-cols-2 gap-4">
         <div className="rounded-lg bg-muted p-4 text-center">
-          <div className="text-3xl font-bold text-[var(--chart-3)]">
-            {attempts.toLocaleString()}
-          </div>
-          <div className="mt-1 text-sm text-muted-foreground">Sentences Practiced</div>
+          <div className="text-3xl font-bold text-[var(--chart-3)]">{format.number(attempts)}</div>
+          <div className="mt-1 text-sm text-muted-foreground">{t('practiced')}</div>
         </div>
         <div className="rounded-lg bg-muted p-4 text-center">
           <div className="text-3xl font-bold text-primary">{accuracy.toFixed(1)}%</div>
-          <div className="mt-1 text-sm text-muted-foreground">Accuracy</div>
+          <div className="mt-1 text-sm text-muted-foreground">{t('accuracy')}</div>
         </div>
         <div className="col-span-2 rounded-lg bg-muted p-4 text-center">
           <div className="text-3xl font-bold text-[var(--gold-strong)]">
-            {points.toLocaleString()}
+            {format.number(points)}
           </div>
-          <div className="mt-1 text-sm text-muted-foreground">Total Points</div>
+          <div className="mt-1 text-sm text-muted-foreground">{t('points')}</div>
         </div>
       </div>
     </div>
   );
+}
+
+// The collections that have a name in the catalogue, below
+// `stats.sentenceMastery.collections`. Any other collection shows its id.
+const NAMED_COLLECTIONS = ['top500', 'top1000', 'top2000', 'mined', 'random'] as const;
+type NamedCollection = (typeof NAMED_COLLECTIONS)[number];
+
+function isNamedCollection(collection: string): collection is NamedCollection {
+  return (NAMED_COLLECTIONS as readonly string[]).includes(collection);
 }
 
 // Sentence mastery component
@@ -199,13 +207,7 @@ export function SentenceMastery({
 }: {
   collectionCounts: Record<ClozeCollection, { total: number; due: number; mastered: number }>;
 }) {
-  const collectionLabels: Record<string, string> = {
-    top500: 'Top 500',
-    top1000: 'Top 1000',
-    top2000: 'Top 2000',
-    mined: 'Mined',
-    random: 'Random',
-  };
+  const t = useTranslations('stats.sentenceMastery');
 
   const collections = Object.entries(collectionCounts).filter(([, counts]) => counts.total > 0);
 
@@ -216,9 +218,9 @@ export function SentenceMastery({
   return (
     <div className="panel p-6">
       <div className="mb-4 flex items-center justify-between">
-        <h3 className="text-lg font-semibold text-foreground">Sentence Mastery</h3>
+        <h3 className="text-lg font-semibold text-foreground">{t('heading')}</h3>
         <span className="text-sm font-medium text-primary">
-          {overallPercentage.toFixed(1)}% overall
+          {t('overall', { percentage: overallPercentage.toFixed(1) })}
         </span>
       </div>
 
@@ -226,7 +228,7 @@ export function SentenceMastery({
       <div className="mb-6">
         <div className="mb-1 flex justify-between text-sm">
           <span className="text-muted-foreground">
-            {overallMastered.toLocaleString()} / {overallTotal.toLocaleString()} mastered
+            {t('mastered', { mastered: overallMastered, total: overallTotal })}
           </span>
         </div>
         <div className="h-3 overflow-hidden rounded-full bg-muted">
@@ -245,7 +247,7 @@ export function SentenceMastery({
             <div key={collection}>
               <div className="mb-1 flex justify-between text-sm">
                 <span className="font-medium text-foreground">
-                  {collectionLabels[collection] || collection}
+                  {isNamedCollection(collection) ? t(`collections.${collection}`) : collection}
                 </span>
                 <span className="text-muted-foreground">
                   {counts.mastered} / {counts.total} ({pct.toFixed(0)}%)
@@ -259,7 +261,7 @@ export function SentenceMastery({
               </div>
               {counts.due > 0 && (
                 <p className="mt-0.5 text-xs text-[var(--gold-strong)]">
-                  {counts.due} due for review
+                  {t('due', { count: counts.due })}
                 </p>
               )}
             </div>
@@ -282,6 +284,8 @@ export function FluencyBadge({ fluency }: { fluency: FluencyStats }) {
     weeklyGrowth,
   } = fluency;
   const growthDelta = weeklyGrowth.delta;
+  const t = useTranslations('stats.fluency');
+  const format = useFormatter();
 
   return (
     <div data-testid="fluency-section" className="panel mb-8 p-6">
@@ -295,9 +299,9 @@ export function FluencyBadge({ fluency }: { fluency: FluencyStats }) {
           </span>
           <div>
             <h3 className="text-lg font-semibold text-foreground">
-              {estimatedLevel.code} &mdash; {estimatedLevel.label}
+              {t('level', { code: estimatedLevel.code, label: estimatedLevel.label })}
             </h3>
-            <p className="text-sm text-muted-foreground">Estimated CEFR Level</p>
+            <p className="text-sm text-muted-foreground">{t('estimatedLevel')}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -313,12 +317,12 @@ export function FluencyBadge({ fluency }: { fluency: FluencyStats }) {
               ) : (
                 <ChevronDown className="h-4 w-4" />
               )}
-              {Math.abs(growthDelta)} vs last week
+              {t('weeklyChange', { count: Math.abs(growthDelta) })}
             </span>
           )}
           {growthDelta === 0 && weeklyGrowth.thisWeek > 0 && (
             <span className="text-sm text-muted-foreground">
-              {weeklyGrowth.thisWeek} this week (same as last)
+              {t('weeklySame', { count: weeklyGrowth.thisWeek })}
             </span>
           )}
         </div>
@@ -328,7 +332,7 @@ export function FluencyBadge({ fluency }: { fluency: FluencyStats }) {
       <div className="mb-4">
         <div className="mb-1 flex justify-between text-sm">
           <span className="text-muted-foreground">
-            {nextLevel ? `Progress to ${nextLevel.code}` : 'Top level reached'}
+            {nextLevel ? t('progressTo', { level: nextLevel.code }) : t('topLevel')}
           </span>
           <span className="text-muted-foreground">{progressToNextLevel}%</span>
         </div>
@@ -343,11 +347,11 @@ export function FluencyBadge({ fluency }: { fluency: FluencyStats }) {
         </div>
         {nextLevel && (
           <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
-            <span>{estimatedLevel.min.toLocaleString()}</span>
+            <span>{format.number(estimatedLevel.min)}</span>
             <span data-testid="fluency-words-to-next" className="font-medium text-foreground">
-              {wordsToNextLevel?.toLocaleString()} words to {nextLevel.code}
+              {t('wordsTo', { count: wordsToNextLevel ?? 0, level: nextLevel.code })}
             </span>
-            <span>{estimatedLevel.max?.toLocaleString()}</span>
+            <span>{estimatedLevel.max == null ? null : format.number(estimatedLevel.max)}</span>
           </div>
         )}
       </div>
@@ -356,18 +360,18 @@ export function FluencyBadge({ fluency }: { fluency: FluencyStats }) {
       <div className="grid grid-cols-2 gap-4">
         <div className="rounded-lg bg-muted p-3 text-center">
           <div data-testid="fluency-known-count" className="text-2xl font-bold text-primary">
-            {totalKnownWords.toLocaleString()}
+            {format.number(totalKnownWords)}
           </div>
-          <div className="text-sm text-muted-foreground">Known</div>
+          <div className="text-sm text-muted-foreground">{t('known')}</div>
         </div>
         <div className="rounded-lg bg-muted p-3 text-center">
           <div
             data-testid="fluency-learning-count"
             className="text-2xl font-bold text-[var(--gold-strong)]"
           >
-            {totalLearning.toLocaleString()}
+            {format.number(totalLearning)}
           </div>
-          <div className="text-sm text-muted-foreground">Learning</div>
+          <div className="text-sm text-muted-foreground">{t('learning')}</div>
         </div>
       </div>
     </div>

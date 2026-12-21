@@ -73,6 +73,10 @@ components/TranslationDrawer/
         Gloss/index.tsx
 ```
 
+### Interface text
+
+The interface text is in a message catalogue in `src/i18n/messages/`. Do not write interface text inline in a component. `npm run lint` fails on inline text in a converted file. Read [`docs/i18n.md`](docs/i18n.md) for the key names and the rules.
+
 ### Format
 
 Format only the files that you touch:

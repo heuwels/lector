@@ -83,6 +83,25 @@ export async function fetchBillingStatus(): Promise<BillingStatus | null> {
   }
 }
 
+/** What a new account gets on this deployment (GET /api/billing/offer). */
+export interface SignupOffer {
+  /** A new account must subscribe before it can use the app. */
+  paid: boolean;
+  /** The first month of a monthly plan costs $1. */
+  trial: boolean;
+}
+
+/** Null on any failure. The register page then shows no price notice. */
+export async function fetchSignupOffer(): Promise<SignupOffer | null> {
+  try {
+    const res = await apiFetch('/api/billing/offer');
+    if (!res.ok) return null;
+    return (await res.json()) as SignupOffer;
+  } catch {
+    return null;
+  }
+}
+
 /** What the API did with a campaign code word (#516). */
 export type DiscountOutcome = 'applied' | 'unknown' | 'none';
 

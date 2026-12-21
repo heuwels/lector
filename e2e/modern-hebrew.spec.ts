@@ -53,6 +53,13 @@ test.describe('Modern Hebrew language pack', () => {
     });
     await expect(drawer.getByText(/séfer/)).toBeVisible();
 
+    // The dictionary holds no השולחן. The lookup peels the article, and the
+    // drawer links the stem. The Italian spec made this assertion before.
+    await page.getByRole('button', { name: 'Look up השולחן', exact: true }).click();
+    const peeled = page.getByRole('dialog', { name: 'Definition of השולחן' });
+    await expect(peeled.getByTestId('lemma-stem-link')).toHaveText('שולחן', { timeout: 10000 });
+    await expect(peeled.getByText('on-device', { exact: false })).toBeVisible();
+
     await page.request.delete(apiUrl(`/api/collections/${collectionId}`));
   });
 

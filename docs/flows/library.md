@@ -113,6 +113,24 @@ Scroll in the reader writes progress. `progressWriter` waits 1 second between wr
 
 The route updates `lessons.progress_scrollPosition`, `progress_percentComplete`, and `lastReadAt`. It also bumps `collections.lastReadAt`. Continue Reading uses a lesson under 95 percent complete.
 
+At 95 percent or more, the route sets `lessons.completedAt` if it is empty. A later scroll back does not clear it, so the lesson stays complete. `isLessonComplete` in `src/lib/lesson-progress.ts` reads `completedAt` first, then the progress.
+
+## Complete lesson
+
+**App domain:** Library
+
+The end of the reader has a `Complete lesson` button. A short lesson that fits on one screen cannot reach 95 percent by scroll, so the button is the way to complete it.
+
+| Role | Path | Function |
+| --- | --- | --- |
+| Reader | `src/components/MarkdownReader/index.tsx` | `completeLesson` |
+| Client | `src/lib/data-layer.ts` | `completeLesson` |
+| API | `api/src/routes/lessons.ts` | `PUT /:id/complete` |
+
+1. The reader marks the remaining new words as known, through the same path as `Mark remaining as known`. The undo toast stays for the words.
+2. The route sets `progress_percentComplete` to 100. It sets `completedAt` if it is empty.
+3. The reader opens the next lesson. After the last lesson, it opens the collection.
+
 ## Import
 
 **App domain:** Library

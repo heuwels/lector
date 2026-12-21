@@ -141,6 +141,16 @@ test.describe('starter content absent (#315 edge)', () => {
     await expect(page).toHaveURL(/\/setup/, { timeout: 15000 });
     await mockSetupSkipPersistence(page);
     await page.getByTestId('setup-language-af').click();
+    // The guide needs a starter lesson, so the guided button is off here.
+    await expect(page.getByTestId('start-guided-onboarding')).toBeDisabled();
+    await expect(page.getByTestId('guided-onboarding-note')).toContainText(
+      'Afrikaans has no starter lesson yet',
+    );
+    // A language with a starter series turns the button on again.
+    await page.getByTestId('setup-language-es').click();
+    await expect(page.getByTestId('start-guided-onboarding')).toBeEnabled();
+    await page.getByTestId('setup-language-af').click();
+    await expect(page.getByTestId('start-guided-onboarding')).toBeDisabled();
     await page.getByTestId('skip-guided-onboarding').click();
     await expect(page).toHaveURL('/', { timeout: 15000 });
     await expect(page.getByText('Your Library').first()).toBeVisible({ timeout: 15000 });

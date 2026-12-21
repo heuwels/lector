@@ -1,5 +1,21 @@
 #!/bin/sh
 set -eu
+
+# Mounted folders (#606). Lector runs as the nextjs user (uid 1001). On Linux
+# a bind mount keeps the owner from the host, and Docker creates a missing
+# ./data as root, so the API could not write its database (EACCES). The image
+# starts as root only for this step: give nextjs each file that it does not
+# own, then run this script again as nextjs. A container that already starts
+# as a different user (for example `user: "1001:1001"`) skips this step.
+if [ "$(id -u)" = "0" ]; then
+  for dir in /app/data "${DICT_DIR:-/app/dict}"; do
+    mkdir -p "$dir"
+    if ! find "$dir" ! -user nextjs -exec chown nextjs:nodejs {} +; then
+      echo "WARNING: could not give the nextjs user (uid 1001) the folder $dir. Lector cannot write there. On the host, run: sudo chown -R 1001:1001 <the folder that you mount>" >&2
+    fi
+  done
+  exec su-exec nextjs sh "$0" "$@"
+fi
 # Deployment-mode guard (#242, re-purposed by #218). `selfhost` (default) is
 # the app as it has always been. `cloud` proper runs built-in accounts &
 # sessions (Better Auth) and must never sign them with the library's default
@@ -143,7 +159,7 @@ DATA_DIR=/app/data DICT_DIR=${DICT_DIR:-/app/dict} PORT=3457 bun run src/index.t
 # of the script context (SECURITY-06). Empty API_URL → the client falls back to
 # http://localhost:3457 (only correct when browsing from this host).
 cd /app
-node -e 'require("fs").writeFileSync("public/__env.js", "window.__ENV__ = " + JSON.stringify({ API_URL: process.env.API_URL || "", SENTRY_DSN: process.env.SENTRY_DSN || process.env.NEXT_PUBLIC_SENTRY_DSN || "", SENTRY_ENVIRONMENT: process.env.SENTRY_ENVIRONMENT || "", LECTOR_MODE: process.env.LECTOR_MODE || "selfhost", CHECKOUT_URL: process.env.CHECKOUT_URL || "", TURNSTILE_SITE_KEY: process.env.TURNSTILE_SITE_KEY || "", GITHUB_LOGIN: process.env.GITHUB_CLIENT_ID ? "1" : "", OIDC_LOGIN: process.env.OIDC_CLIENT_ID ? "1" : "", OIDC_PROVIDER_NAME: process.env.OIDC_PROVIDER_NAME || "", PREVIEW_GLOSS_LANGUAGES: process.env.LECTOR_PREVIEW_GLOSS_LANGUAGES || "", PREVIEW_LANGUAGES: process.env.LECTOR_PREVIEW_LANGUAGES || "", ANALYTICS: process.env.LECTOR_MODE === "cloud" && process.env.ANALYTICS_FORWARDING_URL && process.env.ANALYTICS_WEBSITE_ID ? "1" : "" }) + ";\n")'
+node -e 'require("fs").writeFileSync("public/__env.js", "window.__ENV__ = " + JSON.stringify({ API_URL: process.env.API_URL || "", SENTRY_DSN: process.env.SENTRY_DSN || process.env.NEXT_PUBLIC_SENTRY_DSN || "", SENTRY_ENVIRONMENT: process.env.SENTRY_ENVIRONMENT || "", LECTOR_MODE: process.env.LECTOR_MODE || "selfhost", CHECKOUT_URL: process.env.CHECKOUT_URL || "", TURNSTILE_SITE_KEY: process.env.TURNSTILE_SITE_KEY || "", GITHUB_LOGIN: process.env.GITHUB_CLIENT_ID ? "1" : "", OIDC_LOGIN: process.env.OIDC_CLIENT_ID ? "1" : "", OIDC_PROVIDER_NAME: process.env.OIDC_PROVIDER_NAME || "", PREVIEW_LANGUAGES: process.env.LECTOR_PREVIEW_LANGUAGES || "", ANALYTICS: process.env.LECTOR_MODE === "cloud" && process.env.ANALYTICS_FORWARDING_URL && process.env.ANALYTICS_WEBSITE_ID ? "1" : "" }) + ";\n")'
 
 # Start Next.js in foreground
 node server.js

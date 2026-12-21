@@ -1,0 +1,143 @@
+{
+  "setup": {
+    "titleCloze": "Práctica de cloze",
+    "titleDictation": "Práctica de dictado",
+    "formatCloze": "Cloze",
+    "formatClozeHint": "Rellena el hueco",
+    "formatDictation": "Dictado",
+    "formatDictationHint": "Escribe lo que oyes",
+    "reviewDue": "Repasar pendientes ({count})",
+    "dueCount": "{count, plural, one {# pendiente} other {# pendientes}}",
+    "learnNew": "Aprender nuevas",
+    "masteredCount": "{mastered}/{total} dominadas",
+    "sentences": "Frases",
+    "mode": "Modo",
+    "modeType": "Escribir",
+    "modeMultipleChoice": "Opciones",
+    "start": "Empezar",
+    "loading": "Cargando..."
+  },
+  "collections": {
+    "top500": "Top 500",
+    "top1000": "500-1000",
+    "top2000": "1000-2000"
+  },
+  "round": {
+    "back": "← Atrás",
+    "loading": "Cargando las frases...",
+    "mastery": "Dominio:"
+  },
+  "cloze": {
+    "promptChoose": "Elige la palabra correcta",
+    "promptFill": "Rellena el hueco",
+    "lookUpWord": "Consultar {word}",
+    "lookUpFailed": "Inténtalo de nuevo.",
+    "showTranslation": "Mostrar la traducción",
+    "shortcutChoose": "Elegir",
+    "shortcutListen": "Escuchar",
+    "shortcutTranslation": "Traducción",
+    "multipleChoice": "Opción múltiple",
+    "multipleChoiceTitle": "Cambiar a opción múltiple en esta pregunta",
+    "hint": "Pista ({count, plural, =0 {?} one {# letra} other {# letras}})",
+    "hintTitle": "Mostrar la letra siguiente",
+    "submit": "Enviar",
+    "check": "Comprobar"
+  },
+  "complete": {
+    "heading": "¡Ronda completada!",
+    "score": "{correct}/{answered} correctas",
+    "totalPoints": "{points, number} puntos en total",
+    "changeSettings": "Cambiar los ajustes",
+    "playAgain": "Jugar otra vez"
+  },
+  "empty": {
+    "reviewHeading": "Nada que repasar",
+    "reviewBody": "Ahora mismo no hay frases pendientes de repaso. Aprende frases nuevas o vuelve más tarde.",
+    "newHeading": "No hay frases nuevas",
+    "newBody": "Ya viste todas las frases de esta colección. Prueba otra colección o repasa las que ya conoces.",
+    "back": "Atrás",
+    "learnNew": "Aprender nuevas"
+  },
+  "onboarding": {
+    "eyebrow": "Primera lección guiada",
+    "heading": "Tu primer ciclo de aprendizaje",
+    "roundLabel": "Repaso de 3 palabras",
+    "collection": "Palabras de tu lección inicial",
+    "starterLesson": "Lección inicial",
+    "completeHeading": "Primer ciclo de aprendizaje completado",
+    "completeBody": "Convertiste palabras de una lectura real en práctica. Ese es el ciclo que Lector va a seguir construyendo contigo.",
+    "encountered": "Encontradas",
+    "saved": "Guardadas",
+    "score": "Puntuación",
+    "upNext": "A continuación",
+    "tomorrow": "Mañana",
+    "comeBack": "Vuelve para otra lectura corta y un repaso.",
+    "saving": "Guardando tu progreso…",
+    "saveFailed": "Tu ronda está a salvo, pero no pudimos marcar la introducción como completada.",
+    "saveRetry": "Guardar de nuevo",
+    "openLibrary": "Abrir la biblioteca",
+    "readNextLesson": "Leer la lección siguiente",
+    "recoveryHeading": "Tus palabras de práctica todavía no están listas",
+    "recoveryMissingWords": "Tu minirrepaso necesita tres palabras guardadas de la lección inicial. Vuelve a la lección, guarda las palabras que falten e inténtalo de nuevo.",
+    "recoveryLoadFailed": "No pudimos cargar tus palabras de práctica guardadas. Vuelve a la lección inicial y prueba el minirrepaso de nuevo.",
+    "backToLesson": "Volver a la lección inicial"
+  },
+  "blacklist": {
+    "title": "Saltar y ocultar esta frase",
+    "hidden": "Frase oculta",
+    "undo": "Deshacer",
+    "hideFailed": "No se pudo ocultar la frase",
+    "undoFailed": "No se pudo deshacer el cambio"
+  },
+  "dictation": {
+    "prompt": "Escribe la frase que oyes",
+    "replay": "Repetir el audio",
+    "speed": "Velocidad",
+    "speedOption": "{speed}x",
+    "listenAgain": "Escuchar de nuevo",
+    "listenAgainRemaining": "Escuchar de nuevo ({count, plural, one {queda #} other {quedan #}})",
+    "noReplaysLeft": "No quedan repeticiones",
+    "placeholder": "Escribe lo que oyes…",
+    "surrender": "Rendirse",
+    "surrenderTitle": "Mostrar la frase y continuar (cuenta como fallo)",
+    "check": "Comprobar",
+    "revealed": "Respuesta mostrada",
+    "perfect": "¡Perfecto!",
+    "accuracy": "{percent} % correcto ({correct}/{total} palabras)",
+    "accuracyWithPoints": "{percent} % correcto ({correct}/{total} palabras)<gold> · +{points} puntos</gold>",
+    "nothingTyped": "(no escribiste nada)",
+    "youTyped": "Escribiste",
+    "sentence": "Frase"
+  },
+  "feedback": {
+    "correct": "¡Correcto!",
+    "incorrect": "Incorrecto",
+    "points": "+{points} puntos",
+    "listenAgain": "Escuchar de nuevo",
+    "yourAnswer": "Tu respuesta:",
+    "correctAnswer": "Respuesta correcta:",
+    "translation": "Traducción",
+    "masteryLevel": "Nivel de dominio",
+    "addToAnki": "Añadir a Anki",
+    "addedToAnki": "Ya está en Anki",
+    "addingToAnki": "Añadiendo...",
+    "addToAnkiFailed": "No se pudo añadir a Anki",
+    "vocabSaveFailed": "No se pudo guardar la palabra en el vocabulario",
+    "explain": "Explicar",
+    "explaining": "Explicando...",
+    "explainFailed": "No se pudo obtener la explicación",
+    "nextSentence": "Frase siguiente",
+    "nextSentenceShortcut": "Frase siguiente"
+  },
+  "mastery": {
+    "new": "Nueva",
+    "learning": "En aprendizaje",
+    "familiar": "Familiar",
+    "almostThere": "Casi dominada",
+    "mastered": "Dominada"
+  },
+  "persist": {
+    "saveFailed": "No se pudo guardar tu respuesta. Comprueba tu conexión e inténtalo de nuevo.",
+    "statsFailed": "Tu respuesta se guardó, pero no se pudieron actualizar tus estadísticas."
+  }
+}

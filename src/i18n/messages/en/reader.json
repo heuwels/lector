@@ -1,0 +1,186 @@
+{
+  "page": {
+    "loading": "Loading lesson...",
+    "notFound": "Lesson not found",
+    "loadFailed": "Failed to load lesson",
+    "goToLibrary": "Go to Library",
+    "backToLibrary": "Back to Library",
+    "listenAlong": "Listen along",
+    "copied": "Copied",
+    "wordSaveFailed": "Could not save the word — check your connection and try again.",
+    "markKnownFailed": "Could not mark the word as known — check your connection.",
+    "ignoreFailed": "Could not ignore the word — check your connection.",
+    "setLevelFailed": "Could not set the word level — check your connection.",
+    "onboardingWordAdded": "“{word}” added — {ready} of 3 review words ready",
+    "miniReviewFailed": "Could not start the mini-review. Please try again.",
+    "phraseTranslationFailed": "Failed to translate phrase. Check AI provider in settings.",
+    "wordTranslationFailed": "Failed to translate word. Check AI provider in settings.",
+    "contextTranslationFailed": "Failed to get contextual translation.",
+    "retranslateFailed": "Re-translate failed"
+  },
+  "transcription": {
+    "pendingHeading": "Transcribing audio…",
+    "pendingBody": "“{title}” is being transcribed in the background. This usually takes a few minutes; the lesson opens automatically when it’s ready.",
+    "failedHeading": "Transcription failed",
+    "retry": "Retry",
+    "retryFailed": "Could not retry transcription"
+  },
+  "markRemaining": {
+    "action": "Mark remaining as known",
+    "saving": "Saving the known words",
+    "noneRemain": "No new words remain",
+    "description": "Lector marks <words>{count, plural, one {{count} new word} other {{count} new words}}</words> in this lesson as known. Words with a level, known words, and ignored words do not change.",
+    "cancel": "Cancel",
+    "confirm": "Mark as known",
+    "marked": "Lector marked {count, plural, one {{count} new word} other {{count} new words}} as known.",
+    "undo": "Undo",
+    "saveFailed": "Lector cannot save the known words. Check your connection and try again.",
+    "undoFailed": "Lector cannot undo the change. Check your connection and try again.",
+    "wrongLanguage": "This lesson is in {language}. Make {language} your active language to use this control."
+  },
+  "markdown": {
+    "back": "Back",
+    "cancel": "Cancel",
+    "saving": "Saving…",
+    "save": "Save changes",
+    "saveFailed": "Failed to save",
+    "editText": "Edit text",
+    "editHint": "Markdown is supported. Vocab state is keyed by word, so edits don't reset your progress.",
+    "pronunciation": "Pronunciation: {mode}",
+    "annotationMode": {
+      "off": "Off",
+      "learning": "Learning words",
+      "all": "All words"
+    },
+    "captionSource": "{kind, select, asr {Auto-generated captions} other {Creator captions}} · Open on YouTube",
+    "captionSourceWithChannel": "{kind, select, asr {Auto-generated captions} other {Creator captions}} · {channel} · Open on YouTube"
+  },
+  "transcript": {
+    "playFromHere": "Play from here",
+    "playFrom": "Play from {time}"
+  },
+  "youtube": {
+    "playerTitle": "YouTube video player"
+  },
+  "word": {
+    "lookUp": "Look up {word}"
+  },
+  "listen": {
+    "back": "Back",
+    "readAsText": "Read as text",
+    "mode": {
+      "continuous": "continuous",
+      "shadow": "shadow"
+    },
+    "sentenceProgress": "Sentence {current} of {total}",
+    "seek": "Seek",
+    "speed": "Playback speed",
+    "previousSentence": "Previous sentence",
+    "nextSentence": "Next sentence",
+    "repeatSentence": "Repeat sentence",
+    "skipBack": "Back {seconds} seconds",
+    "skipForward": "Forward {seconds} seconds",
+    "play": "Play",
+    "pause": "Pause"
+  },
+  "stateIndicator": {
+    "new": "New - Not yet studied",
+    "level1": "Level 1 - Just started learning",
+    "level2": "Level 2 - Learning",
+    "level3": "Level 3 - Familiar",
+    "level4": "Level 4 - Almost known",
+    "known": "Known - Fully learned",
+    "knownLabel": "Known",
+    "ignored": "Ignored - Hidden from study"
+  },
+  "drawer": {
+    "label": "Definition of {word}",
+    "idleLabel": "Word definition",
+    "empty": "Click a word to look it up.",
+    "wordState": {
+      "new": "New",
+      "level1": "Level 1",
+      "level2": "Level 2",
+      "level3": "Level 3",
+      "level4": "Level 4",
+      "known": "Known",
+      "ignored": "Ignored"
+    },
+    "source": {
+      "aiInContext": "AI · in context",
+      "learned": "learned",
+      "onDevice": "on-device",
+      "ai": "AI"
+    },
+    "announcement": {
+      "lookingUp": "Looking up {word}.",
+      "failed": "Lookup failed for {word}. {error}",
+      "loaded": "Definition loaded for {word}.",
+      "notFound": "No definition found for {word}."
+    },
+    "hearPronunciation": "Hear pronunciation",
+    "hearSentence": "Hear sentence",
+    "close": "Close",
+    "closeTitle": "Close (Esc)",
+    "lookingUp": "Looking up…",
+    "showDictionary": "Show dictionary ({count})",
+    "noDefinition": "No definition found.",
+    "inContext": "In context",
+    "inContextTitle": "Translate using AI with sentence context",
+    "askingAi": "Asking AI…",
+    "enrich": "Enrich",
+    "enrichTitle": "Add IPA, etymology, full senses & related forms",
+    "enriching": "Enriching…",
+    "idiomaticMeaning": "Idiomatic meaning",
+    "literally": "Literally",
+    "usage": "Usage",
+    "etymology": "Etymology",
+    "relatedForms": "Related forms",
+    "showFewer": "Show fewer",
+    "showAll": "Show all ({count})",
+    "onboarding": {
+      "saved": "Added to your first review",
+      "chooseLevel": "Choose level 1–4 to add this word",
+      "ready": "{saved}/{target} ready"
+    },
+    "saveAtLevel": "Save at learning level {level}",
+    "levelTitle": "Level {level}",
+    "markKnown": "✓ Known",
+    "markKnownTitle": "Mark as known (K)",
+    "ignore": "✕ Ignore",
+    "ignoreTitle": "Ignore (X)",
+    "retranslate": "Re-translate with AI",
+    "retranslateTitle": "Force fresh AI lookup (ignores dictionary)",
+    "anki": {
+      "add": "Add to Anki",
+      "adding": "Adding…",
+      "added": "✓ Added to Anki",
+      "error": "Anki error — retry"
+    },
+    "cloze": {
+      "add": "Add to Anki as Cloze",
+      "pickWord": "Pick a word to blank:",
+      "send": "Send to Anki",
+      "sending": "Sending…",
+      "sent": "✓ Sent to Anki",
+      "error": "Error — retry",
+      "cancel": "Cancel"
+    },
+    "meaning": {
+      "heading": "Meaning to save",
+      "dictionary": "Dictionary",
+      "ai": "AI",
+      "custom": "Your own",
+      "customPlaceholder": "Write your own meaning",
+      "customHeading": "Your own meaning"
+    },
+    "allDetails": "All details",
+    "allDetailsTitle": "Show all details in the drawer"
+  },
+  "completeLesson": {
+    "action": "Complete lesson",
+    "hint": "Lector also marks {count, plural, one {{count} new word} other {{count} new words}} as known.",
+    "completing": "Completing the lesson",
+    "failed": "Lector cannot complete the lesson. Check your connection and try again."
+  }
+}

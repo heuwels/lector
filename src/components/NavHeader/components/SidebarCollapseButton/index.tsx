@@ -1,4 +1,5 @@
 import { ChevronsLeft, ChevronsRight } from 'lucide-react';
+import { useTranslations } from '@/i18n';
 
 export default function SidebarCollapseButton({
   collapsed,
@@ -7,7 +8,8 @@ export default function SidebarCollapseButton({
   collapsed: boolean;
   onToggle: () => void;
 }) {
-  const label = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
+  const t = useTranslations('nav.sidebar');
+  const label = collapsed ? t('expand') : t('collapse');
   const Icon = collapsed ? ChevronsRight : ChevronsLeft;
 
   return (

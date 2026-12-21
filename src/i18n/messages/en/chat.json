@@ -1,0 +1,15 @@
+{
+  "widget": {
+    "open": "Open chat",
+    "close": "Close chat",
+    "heading": "{language} Tutor",
+    "subheading": "Ask anything about {language}",
+    "clearTitle": "Clear chat",
+    "clear": "Clear",
+    "loadingOlder": "Loading older messages...",
+    "empty": "Ask a question about {language}",
+    "provider": "via {provider}",
+    "placeholder": "Ask about {nativeName}...",
+    "sendFailed": "Sorry, I couldn't respond. Check that an LLM provider is configured in Settings."
+  }
+}

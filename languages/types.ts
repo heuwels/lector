@@ -272,6 +272,56 @@ export interface MorphologyConfig {
    * clitic peel to שא, and שולחנו is שולחן + ו and not ש + ו + לחנו.
    */
   prefixesFirst?: boolean;
+  /**
+   * Initial mutations: a substitution at the front of the word, not a peel.
+   * Welsh, Irish and Scottish Gaelic change the first letter for grammar.
+   * Scottish Gaelic turns `bean` into `bhean`. A prefix rule would strip `bh`
+   * and leave `ean`, which is not the lemma.
+   *
+   * Each rule maps a surface start onto a lemma start. The remainder stays.
+   * `bhean` plus `{ from: 'bh', to: 'b' }` gives `bean`.
+   *
+   * This runs after the exact key and after the forms table, in the same
+   * place as the Korean peel. An exact headword still wins: `tha` is its
+   * own word and must not become `ta`.
+   *
+   * Order does not matter. The stripper sorts by `from` length, so `t-s`
+   * wins over `t-` if a pack lists both.
+   *
+   * `label` names the mutation in the "… form of" line of the drawer. Without
+   * it the line shows `from`, and the reader sees "bh form of bean".
+   */
+  mutations?: Array<{ from: string; to: string; label?: string }>;
+  /**
+   * Suffix rewrites for regular inflection that changes the end of the stem
+   * (#587). English uses them: `cities` gives `city`, `stopped` gives `stop`,
+   * and `hoping` gives `hope`.
+   *
+   * Each rule removes `suffix` and appends `replace`, which defaults to
+   * nothing. Two options cover the English spelling rules:
+   *
+   * - `undouble` also tries the stem with one copy of a doubled final
+   *   consonant removed: `stopp` gives `stop`, `bigg` gives `big`.
+   * - `silentE` restores a silent e. When the stem ends in consonant, vowel,
+   *   consonant, the `e` form goes first: `hop` + `e` gives `hope` before
+   *   `hop`, because English doubles that consonant for `hop` (`hopping`).
+   *   `visit` + `e` is not a key, so `visiting` still finds `visit`.
+   *
+   * ORDER MATTERS. The rules run in the order listed, and the caller takes the
+   * first candidate that is a key. Put the shortest suffix first: `uses` must
+   * try `-s` (`use`) before `-es` (`us`), and `lies` must try `-s` (`lie`)
+   * before `-ies` (`ly`).
+   *
+   * An exact key always wins first, so a rule cannot displace a headword.
+   * `label` names the rule in the "… form of" line of the drawer.
+   */
+  suffixRules?: Array<{
+    suffix: string;
+    replace?: string;
+    undouble?: boolean;
+    silentE?: boolean;
+    label?: string;
+  }>;
 }
 
 export interface LanguageConfig {

@@ -1,9 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { useTranslations } from '@/i18n';
 import { apiUrl, checkoutUrl } from '@/lib/api-base';
 import { authClient } from '@/lib/auth-client';
 import { activeTenantId } from '@/lib/language-cache';
@@ -37,67 +38,57 @@ import {
  * (PADDLE_PRICE_*, api/src/lib/billing.ts) — a tier renders its buy buttons
  * only for the cycles that have one configured.
  */
-const TIERS: Array<{
-  plan: BillingPrice['plan'];
-  name: string;
-  monthlyPrice: string;
-  annualPrice: string;
-  badge?: string;
-  tagline: string;
-  features: string[];
-  featured: boolean;
-}> = [
+const TIERS = [
   {
     plan: 'cloud',
-    name: 'Cloud',
     monthlyPrice: '$5',
     annualPrice: '$50',
-    badge: 'Beta',
-    tagline: "We host it for you — no Docker, no setup. For when you'd rather just read.",
-    features: [
-      'Fully managed — nothing to install or maintain',
-      'Larger managed translation allowance and rich AI entries',
-      'Managed high-quality voices, with browser voice fallback',
-      'More room for texts, vocabulary, and journal writing',
-      'Automatic backups and updates',
-      'Email support',
+    badgeKey: 'tiers.cloud.badge',
+    featureKeys: [
+      'tiers.cloud.features.managed',
+      'tiers.cloud.features.allowance',
+      'tiers.cloud.features.voices',
+      'tiers.cloud.features.room',
+      'tiers.cloud.features.backups',
+      'tiers.cloud.features.support',
     ],
     featured: true,
   },
   {
     plan: 'plus',
-    name: 'Cloud Plus',
     monthlyPrice: '$12',
     annualPrice: '$120',
-    tagline: 'For heavy readers who want the whole thing handled.',
-    features: [
-      'Everything in Cloud',
-      'A much larger managed AI and voice allowance',
-      'Priority support',
-      'Early access to new language packs',
+    badgeKey: null,
+    featureKeys: [
+      'tiers.plus.features.everything',
+      'tiers.plus.features.allowance',
+      'tiers.plus.features.support',
+      'tiers.plus.features.earlyAccess',
     ],
     featured: false,
   },
-];
+] as const;
 
-const FREE_FEATURES = [
-  'Read starter lessons and texts you import yourself',
-  'Save vocabulary, practise it, and sync with Anki',
-  'Up to 10 collections, 200 lessons, and 1,000 journal words each month',
-  'Unlimited on-device dictionary lookups',
-  '1,000 managed dictionary-miss glosses each month',
-  '10 simple phrase translations (up to 6 words) each day',
-  '10 concise in-context translations each day',
-  'Free browser voices for reading and dictation',
-  'Bring your own AI key when you want more',
-  'Export your learner data at any time',
-];
+/** Each feature list holds message keys of `billing.subscribe`, not text. */
+const FREE_FEATURE_KEYS = [
+  'read',
+  'vocabulary',
+  'library',
+  'dictionary',
+  'glosses',
+  'phrases',
+  'context',
+  'voices',
+  'ownKey',
+  'export',
+] as const;
 
-const SELF_HOST_FEATURES = [
-  'Every feature, with no limits',
-  'Your data stays on your hardware',
-  'Use your own AI keys, or a local model',
-];
+const SELF_HOST_FEATURE_KEYS = ['everything', 'data', 'keys'] as const;
+
+const CYCLES = ['month', 'year'] as const;
+
+// A decoration that screen readers do not read. It is not interface text.
+const CHECK_MARK = '✓';
 
 const INSTALL_GUIDE_URL = 'https://lector.dev/docs/installation/';
 
@@ -106,6 +97,15 @@ type Cycle = BillingPrice['cycle'];
 type Phase = 'loading' | 'pick' | 'activating' | 'slow' | 'unavailable' | 'suspended';
 
 export default function SubscribePage() {
+  const t = useTranslations('billing.subscribe');
+  const tPlans = useTranslations('billing.plans');
+  const amount = (chunks: ReactNode) => (
+    <span className="text-2xl font-bold text-foreground">{chunks}</span>
+  );
+  const rest = (chunks: ReactNode) => (
+    <span className="text-sm text-muted-foreground">{chunks}</span>
+  );
+  const strong = (chunks: ReactNode) => <span className="font-semibold">{chunks}</span>;
   const [status, setStatus] = useState<BillingStatus | null>(null);
   const [phase, setPhase] = useState<Phase>('loading');
   const [opening, setOpening] = useState<string | null>(null);
@@ -212,7 +212,7 @@ export default function SubscribePage() {
     const started = await startCheckout(price.id, promo);
     if (started === null) {
       setOpening(null);
-      toast.error("Checkout couldn't be started. Please try again in a moment.");
+      toast.error(t('checkoutFailed'));
       return;
     }
     // The screen offered the $1 first month, but the API did not apply it. Stop
@@ -258,6 +258,9 @@ export default function SubscribePage() {
 
   const lapsed = status !== null && status.status !== 'none';
   const showFree = status?.freeTierEnabled === true && !status.suspended;
+  // A lapsed or suspended account came here because access changed. The export
+  // is then the first thing it may want, so it gets a card above the plans.
+  const exportProminent = status !== null && (lapsed || status.suspended);
   const trialPlans = status?.checkout.trialPlans ?? [];
   const trialOffered = phase === 'pick' && trialPlans.length > 0;
   const prices = status?.checkout.prices ?? [];
@@ -269,53 +272,59 @@ export default function SubscribePage() {
   const defaultCycle: Cycle = trialPlans.length > 0 || !hasAnnual ? 'month' : 'year';
   const cycle: Cycle = chosenCycle ?? defaultCycle;
 
+  const copy = status?.suspended
+    ? 'suspended'
+    : lapsed
+      ? showFree
+        ? 'lapsedFree'
+        : 'lapsed'
+      : showFree
+        ? 'free'
+        : trialOffered
+          ? 'trial'
+          : 'paid';
+
   return (
     <div className="space-y-4" data-testid="subscribe-panel">
       <div>
-        <h2 className="text-lg font-semibold text-foreground">
-          {status?.suspended
-            ? 'Your account is suspended'
-            : lapsed
-              ? showFree
-                ? 'You’re on Lector Free now'
-                : 'Your subscription has ended'
-              : showFree
-                ? 'Choose how you want to learn'
-                : trialOffered
-                  ? 'Try Lector Cloud for $1'
-                  : 'Subscribe to Lector Cloud'}
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {status?.suspended
-            ? 'App access is paused. You can still export your learner data or sign out below.'
-            : lapsed
-              ? showFree
-                ? 'Your texts, vocabulary, Anki links, and learning history are intact. Keep using the bounded Free plan, or renew for larger managed allowances and voices.'
-                : 'Everything you built is safe and exactly as you left it — renew to pick up where you were.'
-              : showFree
-                ? 'Free is a complete, bounded reading loop. Upgrade when you want more managed AI, richer translations, and managed voices.'
-                : trialOffered
-                  ? 'Your first month costs $1. Then your plan renews at its usual price, and you can cancel at any time. Lector is also open source, so you can self-host it at no cost.'
-                  : 'Lector Cloud is a paid service. Prefer free? Lector is open source and self-hostable.'}
-        </p>
+        <h2 className="text-lg font-semibold text-foreground">{t(`heading.${copy}`)}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{t(`intro.${copy}`)}</p>
       </div>
+
+      {exportProminent && (
+        <div
+          className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between"
+          data-testid="subscribe-export-card"
+        >
+          <div>
+            <p className="font-semibold text-foreground">{t('exportCard.title')}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{t('exportCard.body')}</p>
+          </div>
+          <a
+            href={apiUrl('/api/data')}
+            className={buttonVariants({ variant: 'outline', className: 'shrink-0' })}
+            data-testid="subscribe-export"
+          >
+            {t('export')}
+          </a>
+        </div>
+      )}
 
       {phase === 'loading' && (
         <div className="flex justify-center py-8">
-          <Spinner size="lg" label="Loading subscription plans" className="text-primary" />
+          <Spinner size="lg" label={t('loading')} className="text-primary" />
         </div>
       )}
 
       {phase === 'unavailable' && (
         <p className="rounded-lg border border-border bg-[var(--primary-soft)] p-3 text-sm text-foreground">
-          Checkout isn&apos;t available right now — please try again in a little while. Your account
-          and data are unaffected.
+          {t('unavailable')}
         </p>
       )}
 
       {phase === 'suspended' && (
         <p className="rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-sm text-foreground">
-          If you believe this is a mistake, contact support. No learner data has been deleted.
+          {t('suspended')}
         </p>
       )}
 
@@ -325,8 +334,7 @@ export default function SubscribePage() {
           data-testid="subscribe-promo"
           data-promo={promo}
         >
-          Code <span className="font-semibold">{promo}</span> is ready. We&apos;ll apply it when you
-          continue, and the discounted total shows at checkout.
+          {t.rich('promoReady', { promo, strong })}
         </p>
       )}
 
@@ -335,8 +343,7 @@ export default function SubscribePage() {
           className="rounded-lg border border-border bg-muted p-3 text-sm text-foreground"
           data-testid="subscribe-promo-unknown"
         >
-          The code <span className="font-semibold">{rejectedPromo}</span> isn&apos;t valid or has
-          expired. Every plan below is still available at its usual price.
+          {t.rich('promoUnknown', { promo: rejectedPromo, strong })}
         </p>
       )}
 
@@ -345,8 +352,7 @@ export default function SubscribePage() {
           className="rounded-lg border border-border bg-muted p-3 text-sm text-foreground"
           data-testid="subscribe-trial-unavailable"
         >
-          The $1 first month is not available for this account. Every plan below is still available
-          at its usual price.
+          {t('trialUnavailable')}
         </p>
       )}
 
@@ -355,14 +361,7 @@ export default function SubscribePage() {
           className="rounded-lg border border-border bg-[var(--primary-soft)] p-3 text-sm text-foreground"
           data-testid="subscribe-activating"
         >
-          {phase === 'activating' ? (
-            <p>Payment received — activating your account…</p>
-          ) : (
-            <p>
-              Payment received. Activation is taking longer than usual — this page keeps checking,
-              or come back in a few minutes.
-            </p>
-          )}
+          {phase === 'activating' ? <p>{t('activating')}</p> : <p>{t('activationSlow')}</p>}
         </div>
       )}
 
@@ -372,25 +371,20 @@ export default function SubscribePage() {
           data-testid="subscribe-tier-free"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="font-semibold text-foreground">Free</span>
+            <span className="font-semibold text-foreground">{tPlans('free')}</span>
             <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-              Current plan
+              {t('free.currentPlan')}
             </span>
           </div>
-          <p className="mt-1">
-            <span className="text-2xl font-bold text-foreground">$0</span>
-            <span className="text-sm text-muted-foreground"> forever</span>
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Read, look words up, save what you learn, and take your data with you.
-          </p>
+          <p className="mt-1">{t.rich('price.free', { amount, rest })}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{t('free.tagline')}</p>
           <ul className="mt-3 space-y-1 text-xs text-muted-foreground">
-            {FREE_FEATURES.map((feature) => (
+            {FREE_FEATURE_KEYS.map((feature) => (
               <li key={feature} className="flex gap-2">
                 <span aria-hidden="true" className="text-primary">
-                  ✓
+                  {CHECK_MARK}
                 </span>
-                {feature}
+                {t(`free.features.${feature}`)}
               </li>
             ))}
           </ul>
@@ -401,7 +395,7 @@ export default function SubscribePage() {
             onClick={() => window.location.replace('/')}
             data-testid="subscribe-continue-free"
           >
-            Continue with Free
+            {t('free.continue')}
           </Button>
         </div>
       )}
@@ -410,16 +404,11 @@ export default function SubscribePage() {
         <div className="flex flex-col items-center gap-2">
           <div
             role="radiogroup"
-            aria-label="Billing cycle"
+            aria-label={t('cycle.label')}
             className="inline-flex rounded-full border border-border bg-muted p-1 text-sm"
             data-testid="subscribe-cycle"
           >
-            {(
-              [
-                ['month', 'Monthly'],
-                ['year', 'Annually (2 months free)'],
-              ] as const
-            ).map(([value, label]) => (
+            {CYCLES.map((value) => (
               <button
                 key={value}
                 type="button"
@@ -434,13 +423,13 @@ export default function SubscribePage() {
                 onClick={() => setChosenCycle(value)}
                 data-testid={`subscribe-cycle-${value}`}
               >
-                {label}
+                {t(`cycle.${value}`)}
               </button>
             ))}
           </div>
           {cycle === 'year' && trialPlans.length > 0 && (
             <p className="text-xs text-muted-foreground" data-testid="subscribe-cycle-note">
-              The $1 trial is available with monthly billing only.
+              {t('cycle.trialNote')}
             </p>
           )}
         </div>
@@ -457,10 +446,10 @@ export default function SubscribePage() {
             const requested = tier.plan === requestedPlan;
             const trial = price.cycle === 'month' && trialPlans.includes(tier.plan);
             const buttonCopy = trial
-              ? `Start $1 trial — renews at ${tier.monthlyPrice}/month`
+              ? t('action.trial', { price: tier.monthlyPrice })
               : price.cycle === 'year'
-                ? `Subscribe — ${tier.annualPrice}/year`
-                : `Subscribe — ${tier.monthlyPrice}/month`;
+                ? t('action.annual', { price: tier.annualPrice })
+                : t('action.monthly', { price: tier.monthlyPrice });
             return (
               <div
                 key={tier.plan}
@@ -471,48 +460,48 @@ export default function SubscribePage() {
                 data-requested={requested || undefined}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-foreground">{tier.name}</span>
+                  <span className="font-semibold text-foreground">{tPlans(tier.plan)}</span>
                   <span className="flex items-center gap-1.5">
                     {requested && (
                       <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
-                        Selected
+                        {t('selected')}
                       </span>
                     )}
-                    {tier.badge && (
+                    {tier.badgeKey && (
                       <span className="rounded-full bg-[var(--primary-soft)] px-2 py-0.5 text-xs font-medium text-primary">
-                        {tier.badge}
+                        {t(tier.badgeKey)}
                       </span>
                     )}
                   </span>
                 </div>
                 {trial ? (
                   <p className="mt-1" data-testid={`subscribe-trial-${tier.plan}`}>
-                    <span className="text-2xl font-bold text-foreground">$1</span>
-                    <span className="text-sm text-muted-foreground">
-                      {' '}
-                      for the first month,{' '}
-                      <span className="whitespace-nowrap">then {tier.monthlyPrice}/month</span>
-                    </span>
+                    {t.rich('price.trial', {
+                      price: tier.monthlyPrice,
+                      amount,
+                      rest,
+                      nowrap: (chunks) => <span className="whitespace-nowrap">{chunks}</span>,
+                    })}
                   </p>
                 ) : price.cycle === 'year' ? (
                   <p className="mt-1">
-                    <span className="text-2xl font-bold text-foreground">{tier.annualPrice}</span>
-                    <span className="text-sm text-muted-foreground">/year — two months free</span>
+                    {t.rich('price.annual', { price: tier.annualPrice, amount, rest })}
                   </p>
                 ) : (
                   <p className="mt-1">
-                    <span className="text-2xl font-bold text-foreground">{tier.monthlyPrice}</span>
-                    <span className="text-sm text-muted-foreground">/month</span>
+                    {t.rich('price.monthly', { price: tier.monthlyPrice, amount, rest })}
                   </p>
                 )}
-                <p className="mt-1 text-xs text-muted-foreground">{tier.tagline}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {t(`tiers.${tier.plan}.tagline`)}
+                </p>
                 <ul className="mt-3 mb-4 space-y-1 text-xs text-muted-foreground">
-                  {tier.features.map((feature) => (
+                  {tier.featureKeys.map((feature) => (
                     <li key={feature} className="flex gap-2">
                       <span aria-hidden="true" className="text-primary">
-                        ✓
+                        {CHECK_MARK}
                       </span>
-                      {feature}
+                      {t(feature)}
                     </li>
                   ))}
                 </ul>
@@ -527,10 +516,10 @@ export default function SubscribePage() {
                     <>
                       <Spinner
                         tone="current"
-                        label="Opening checkout"
+                        label={t('action.opening')}
                         data-testid="subscribe-price-opening"
                       />
-                      Opening checkout…
+                      {t('action.openingProgress')}
                     </>
                   ) : (
                     buttonCopy
@@ -545,25 +534,20 @@ export default function SubscribePage() {
             data-testid="subscribe-tier-selfhost"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold text-foreground">Self-host</span>
+              <span className="font-semibold text-foreground">{t('selfHost.name')}</span>
               <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                Open source
+                {t('selfHost.badge')}
               </span>
             </div>
-            <p className="mt-1">
-              <span className="text-2xl font-bold text-foreground">$0</span>
-              <span className="text-sm text-muted-foreground"> forever</span>
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Run Lector on your own computer or server. You do not need an account.
-            </p>
+            <p className="mt-1">{t.rich('price.free', { amount, rest })}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{t('selfHost.tagline')}</p>
             <ul className="mt-3 mb-4 space-y-1 text-xs text-muted-foreground">
-              {SELF_HOST_FEATURES.map((feature) => (
+              {SELF_HOST_FEATURE_KEYS.map((feature) => (
                 <li key={feature} className="flex gap-2">
                   <span aria-hidden="true" className="text-primary">
-                    ✓
+                    {CHECK_MARK}
                   </span>
-                  {feature}
+                  {t(`selfHost.features.${feature}`)}
                 </li>
               ))}
             </ul>
@@ -574,20 +558,26 @@ export default function SubscribePage() {
               className={buttonVariants({ variant: 'outline', className: 'mt-auto w-full' })}
               data-testid="subscribe-selfhost-docs"
             >
-              Read the install guide
+              {t('selfHost.installGuide')}
             </a>
           </div>
         </div>
       )}
 
-      <div className="flex items-center justify-between border-t border-border pt-4 text-sm">
-        <a
-          href={apiUrl('/api/data')}
-          className="text-primary hover:underline"
-          data-testid="subscribe-export"
-        >
-          Export my data
-        </a>
+      <div
+        className={`flex items-center border-t border-border pt-4 text-sm ${
+          exportProminent ? 'justify-end' : 'justify-between'
+        }`}
+      >
+        {!exportProminent && (
+          <a
+            href={apiUrl('/api/data')}
+            className="text-primary hover:underline"
+            data-testid="subscribe-export"
+          >
+            {t('export')}
+          </a>
+        )}
         <Button
           type="button"
           variant="ghost"
@@ -595,7 +585,7 @@ export default function SubscribePage() {
           onClick={signOut}
           data-testid="subscribe-signout"
         >
-          Sign out
+          {t('signOut')}
         </Button>
       </div>
     </div>

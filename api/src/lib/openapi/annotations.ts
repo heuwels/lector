@@ -249,6 +249,11 @@ export const schemas: Record<string, JsonSchema> = {
       language: { type: 'string' },
       progress_scrollPosition: { type: 'number' },
       progress_percentComplete: { type: 'number', minimum: 0, maximum: 100 },
+      completedAt: {
+        type: ['string', 'null'],
+        format: 'date-time',
+        description: 'When the lesson was first completed. Null until then.',
+      },
       sourceType: {
         ...NULLABLE_STRING,
         description: 'Origin of the text, for example `youtube`. Null for plain Markdown.',
@@ -286,6 +291,11 @@ export const schemas: Record<string, JsonSchema> = {
       wordCount: { type: 'integer' },
       progress_scrollPosition: { type: 'number' },
       progress_percentComplete: { type: 'number', minimum: 0, maximum: 100 },
+      completedAt: {
+        type: ['string', 'null'],
+        format: 'date-time',
+        description: 'When the lesson was first completed. Null until then.',
+      },
       audioDurationMs: { type: ['integer', 'null'] },
       transcriptionStatus: {
         type: ['string', 'null'],
@@ -327,6 +337,12 @@ export const schemas: Record<string, JsonSchema> = {
       language: { type: 'string' },
       pushedToAnki: { type: 'integer', enum: [0, 1] },
       ankiNoteId: { type: ['integer', 'null'] },
+      source: {
+        type: ['string', 'null'],
+        enum: ['assistant', null],
+        description:
+          '"assistant" for a word that an AI assistant saved through MCP. Otherwise null.',
+      },
       createdAt: ISO_DATE_TIME,
     },
     required: ['id', 'text', 'type', 'state', 'language', 'createdAt'],
@@ -414,6 +430,18 @@ export const schemas: Record<string, JsonSchema> = {
         type: ['array', 'null'],
         description: 'The corrections. Null before a correction runs.',
         items: { $ref: '#/components/schemas/Correction' },
+      },
+      revision: {
+        ...NULLABLE_STRING,
+        description: 'The learner revision after a correction. No model call.',
+      },
+      critique: {
+        type: ['object', 'null'],
+        description: 'Strengths and weak points from the correction pass.',
+        properties: {
+          strengths: { type: 'array', items: { type: 'string' } },
+          weaknesses: { type: 'array', items: { type: 'string' } },
+        },
       },
       status: { type: 'string', enum: ['draft', 'submitted'] },
       wordCount: { type: 'integer' },
@@ -539,6 +567,7 @@ export const schemas: Record<string, JsonSchema> = {
       language: { type: 'string' },
       progress_scrollPosition: { type: 'number' },
       progress_percentComplete: { type: 'number', minimum: 0, maximum: 100 },
+      completedAt: { type: ['string', 'null'], format: 'date-time' },
       createdAt: ISO_DATE_TIME,
       lastReadAt: ISO_DATE_TIME,
     },
@@ -556,6 +585,11 @@ export const schemas: Record<string, JsonSchema> = {
       corrections: {
         ...NULLABLE_STRING,
         description: 'The corrections, as a JSON string.',
+      },
+      revision: NULLABLE_STRING,
+      critique: {
+        ...NULLABLE_STRING,
+        description: 'The critique, as a JSON string.',
       },
       status: { type: 'string', enum: ['draft', 'submitted'] },
       wordCount: { type: 'integer' },
@@ -831,6 +865,25 @@ const libraryOps: Record<string, OperationDoc> = {
       required: true,
     },
     responses: { '200': { description: 'The progress is stored.', schema: ref('Success') } },
+  },
+  'PUT /api/lessons/{id}/complete': {
+    notFound: true,
+    summary: 'Mark a lesson as complete',
+    description:
+      'Sets the progress to 100 and records the completion time. A lesson that is already complete keeps its first completion time.',
+    tag: 'Library',
+    sharedParams: LANG,
+    pathParams: { id: 'Lesson identifier.' },
+    responses: {
+      '200': {
+        description: 'The lesson is complete.',
+        schema: {
+          type: 'object',
+          properties: { completedAt: ISO_DATE_TIME },
+          required: ['completedAt'],
+        },
+      },
+    },
   },
   'GET /api/lessons/{id}/segments': {
     notFound: true,
@@ -1513,10 +1566,14 @@ const dictionaryOps: Record<string, OperationDoc> = {
     ],
     responses: {
       '200': {
-        description: 'The entry, or null on a miss.',
+        description:
+          'The entry, or null on a miss. A hit from the built-in dictionary also has `learned` when you accepted a meaning for the word.',
         schema: {
           type: 'object',
-          properties: { entry: { oneOf: [ref('DictionaryEntry'), { type: 'null' }] } },
+          properties: {
+            entry: { oneOf: [ref('DictionaryEntry'), { type: 'null' }] },
+            learned: ref('DictionaryEntry'),
+          },
           required: ['entry'],
         },
       },
@@ -1525,7 +1582,7 @@ const dictionaryOps: Record<string, OperationDoc> = {
   'POST /api/dictionary/cache': {
     summary: 'Accept a translation into the dictionary',
     description:
-      'Stores a machine translation the user accepted. Later lookups of the word answer from the cache, at no cost. When the study language has a gloss language other than English, the API stores nothing and answers `cached: false`.',
+      'Stores a machine translation the user accepted. Later lookups of the word answer from the cache, at no cost. The API stores the entry under the gloss language of the study language, so each gloss language has its own entry for a word.',
     tag: 'Dictionary',
     requestBody: {
       required: true,
@@ -1698,6 +1755,40 @@ const languageHelpOps: Record<string, OperationDoc> = {
       },
     },
   },
+  'GET /api/tts/options': {
+    summary: 'Read the speech model, the voice and the available choices',
+    description:
+      'Applies to a self-host with an OpenAI-compatible speech server in `TTS_URL`. `configurable` is `false` in each other case.',
+    tag: 'Language help',
+    responses: {
+      '200': {
+        description: 'The speech choices of the account.',
+        schema: {
+          type: 'object',
+          required: ['configurable'],
+          properties: {
+            configurable: { type: 'boolean' },
+            language: { type: 'string' },
+            model: { type: 'string' },
+            voice: { type: 'string' },
+            models: {
+              type: 'array',
+              items: {
+                type: 'object',
+                required: ['id', 'name', 'voices'],
+                properties: {
+                  id: { type: 'string' },
+                  name: { type: 'string' },
+                  voices: { type: 'array', items: { type: 'string' } },
+                },
+              },
+            },
+            voices: { type: 'array', items: { type: 'string' } },
+          },
+        },
+      },
+    },
+  },
   'POST /api/tts': {
     summary: 'Synthesize speech',
     description:
@@ -1812,6 +1903,25 @@ const journalOps: Record<string, OperationDoc> = {
     ],
     responses: { '200': { description: 'Matching entries.', schema: arrayOf('JournalEntry') } },
   },
+  'GET /api/journal/stats': {
+    summary: 'Count words in saved journal entries',
+    tag: 'Journal',
+    sharedParams: LANG,
+    responses: {
+      '200': {
+        description: 'Word counts for submitted entries in the open language.',
+        schema: {
+          type: 'object',
+          properties: {
+            month: { type: 'integer' },
+            year: { type: 'integer' },
+            lifetime: { type: 'integer' },
+          },
+          required: ['month', 'year', 'lifetime'],
+        },
+      },
+    },
+  },
   'POST /api/journal': {
     summary: 'Create a journal entry',
     tag: 'Journal',
@@ -1820,7 +1930,13 @@ const journalOps: Record<string, OperationDoc> = {
       schema: {
         type: 'object',
         properties: {
+          id: {
+            type: 'string',
+            description:
+              'Optional id that the client chose (8 to 64 letters, digits or hyphens). A second create with the same id returns the row that has it and changes nothing.',
+          },
           body: { type: 'string', description: 'The text of the entry.' },
+          title: { type: 'string', description: 'Optional title. The API trims it. Maximum 120.' },
           entryDate: ISO_DATE,
           language: { type: 'string' },
         },
@@ -1829,10 +1945,23 @@ const journalOps: Record<string, OperationDoc> = {
     },
     responses: {
       '200': {
-        description: 'The new entry.',
+        description:
+          'The new entry. When the id was already in use, `existing` holds the text of that row.',
         schema: {
           type: 'object',
-          properties: { id: { type: 'string' }, entryDate: ISO_DATE },
+          properties: {
+            id: { type: 'string' },
+            entryDate: ISO_DATE,
+            updatedAt: ISO_DATE_TIME,
+            existing: {
+              type: 'object',
+              properties: {
+                body: { type: 'string' },
+                title: { type: ['string', 'null'] },
+                status: { type: 'string', enum: ['draft', 'submitted'] },
+              },
+            },
+          },
         },
       },
     },
@@ -1853,13 +1982,48 @@ const journalOps: Record<string, OperationDoc> = {
     pathParams: { id: 'Entry identifier.' },
     requestBody: {
       required: true,
-      schema: { type: 'object', properties: { body: { type: 'string' } }, required: ['body'] },
+      schema: {
+        type: 'object',
+        properties: {
+          body: { type: 'string' },
+          title: { type: 'string', description: 'The API trims it. Maximum 120. Blank clears it.' },
+          status: { type: 'string', enum: ['draft', 'submitted'] },
+          revision: { type: 'string' },
+          baseUpdatedAt: {
+            type: 'string',
+            description:
+              'The `updatedAt` that the client last saw. When the row is newer, the API returns 409 and changes nothing.',
+          },
+        },
+      },
     },
     responses: {
-      '200': { description: 'The entry is updated.', schema: ref('Success') },
+      '200': {
+        description: 'The entry is updated.',
+        schema: {
+          type: 'object',
+          properties: {
+            success: { type: 'boolean' },
+            updatedAt: ISO_DATE_TIME,
+          },
+        },
+      },
       '400': {
-        description: 'The entry is already submitted, so the text is locked.',
+        description:
+          'The body is locked (submitted, or the entry has a correction), or the revision is not allowed yet.',
         schema: ref('Error'),
+      },
+      '409': {
+        description:
+          'The row changed after `baseUpdatedAt`. `entry` is the current row. Nothing changed.',
+        schema: {
+          type: 'object',
+          properties: {
+            error: { type: 'string' },
+            code: { type: 'string', enum: ['journal_conflict'] },
+            entry: ref('JournalEntry'),
+          },
+        },
       },
     },
   },
@@ -1875,7 +2039,7 @@ const journalOps: Record<string, OperationDoc> = {
     notFound: true,
     summary: 'Correct a journal entry',
     description:
-      'Runs the language model over the entry, stores the corrected text, and sets the status to `submitted`.',
+      'Runs the language model over the entry. Stores the corrected text and a critique. Sets the status to `submitted`.',
     tag: 'Journal',
     sharedParams: LANG,
     pathParams: { id: 'Entry identifier.' },
@@ -1887,6 +2051,13 @@ const journalOps: Record<string, OperationDoc> = {
           properties: {
             correctedBody: NULLABLE_STRING,
             corrections: { type: 'array', items: ref('Correction') },
+            critique: {
+              type: ['object', 'null'],
+              properties: {
+                strengths: { type: 'array', items: { type: 'string' } },
+                weaknesses: { type: 'array', items: { type: 'string' } },
+              },
+            },
           },
         },
       },
@@ -2368,7 +2539,7 @@ const settingsOps: Record<string, OperationDoc> = {
           properties: {
             offered: {
               type: 'array',
-              description: 'English first, then the languages in `LECTOR_PREVIEW_GLOSS_LANGUAGES`.',
+              description: 'English first, then every language that can be a gloss language.',
               items: {
                 type: 'object',
                 properties: {
@@ -2832,7 +3003,8 @@ const onboardingOps: Record<string, OperationDoc> = {
 const serviceOps: Record<string, OperationDoc> = {
   'GET /health': {
     summary: 'Check that the service runs',
-    description: 'Answers without a credential. Reports the deployment mode.',
+    description:
+      'Answers without a credential. Reports the deployment mode. Answers 503 when the service cannot open its database or write its data folder.',
     tag: 'Service',
     auth: 'none',
     visibility: 'public',
@@ -2844,6 +3016,17 @@ const serviceOps: Record<string, OperationDoc> = {
           properties: {
             ok: { type: 'boolean' },
             mode: { type: 'string', enum: ['selfhost', 'cloud'] },
+          },
+        },
+      },
+      '503': {
+        description: 'The service cannot open its database or write its data folder.',
+        schema: {
+          type: 'object',
+          properties: {
+            ok: { type: 'boolean' },
+            mode: { type: 'string', enum: ['selfhost', 'cloud'] },
+            error: { type: 'string', description: 'The error code, for example EACCES.' },
           },
         },
       },
@@ -2859,6 +3042,39 @@ const serviceOps: Record<string, OperationDoc> = {
  * `--include-internal` produces a complete document for our own use.
  */
 const internalOps: Record<string, OperationDoc> = {
+  'GET /api/releases': {
+    summary: 'List the release notes',
+    description:
+      'Returns the app releases from GitHub, newest first, for the "What\'s new" dialog. The API keeps the list for six hours. `RELEASE_FETCH=0` stops the calls to GitHub.',
+    tag: 'Service',
+    responses: {
+      '200': {
+        description: 'The releases. The list is empty when GitHub does not answer.',
+        schema: {
+          type: 'object',
+          properties: {
+            enabled: { type: 'boolean' },
+            available: { type: 'boolean' },
+            releases: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  version: { type: 'string' },
+                  tag: { type: 'string' },
+                  title: { type: 'string' },
+                  body: { type: 'string', description: 'The release notes, as Markdown.' },
+                  publishedAt: { type: 'string', format: 'date-time' },
+                  url: { type: 'string', format: 'uri' },
+                },
+              },
+            },
+            releasesUrl: { type: 'string', format: 'uri' },
+          },
+        },
+      },
+    },
+  },
   'GET /api/email/unsubscribe': {
     summary: 'Show the stop-mail confirm page',
     tag: 'Service',
@@ -2891,6 +3107,12 @@ const internalOps: Record<string, OperationDoc> = {
   'GET /api/billing/status': {
     summary: 'Read the subscription state and the prices',
     tag: 'Service',
+  },
+  'GET /api/billing/offer': {
+    summary: 'Read what a new account gets',
+    description: 'The register page reads this before an account exists.',
+    tag: 'Service',
+    auth: 'none',
   },
   'POST /api/billing/checkout': { summary: 'Create a checkout transaction', tag: 'Service' },
   'POST /api/billing/portal': { summary: 'Create a customer portal link', tag: 'Service' },

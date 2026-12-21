@@ -12,6 +12,10 @@ const MAX_FINITE_NUMBER = -Number.MAX_VALUE;
 const HOSTILE_ID = '\\'.repeat(MAX_PERSISTED_ID_BYTES);
 const HOSTILE_TIMESTAMP = '\\'.repeat(MAX_TIMESTAMP_BYTES);
 const HOSTILE_LANGUAGE = '\\'.repeat(MAX_LANGUAGE_CODE_BYTES);
+const MAX_GLOSS_LANGUAGE = Object.keys(LANGUAGES).reduce(
+  (longest, code) => (code.length > longest.length ? code : longest),
+  'en',
+);
 
 function jsonBytes(value: unknown): number {
   return Buffer.byteLength(JSON.stringify(value), 'utf8');
@@ -171,6 +175,7 @@ export function calculateFreeTakeoutUpperBound(limits: PlanLimits) {
   const acceptedDictionaryEntry = {
     word: '',
     language: HOSTILE_LANGUAGE,
+    glossLanguage: MAX_GLOSS_LANGUAGE,
     ipa: '',
     etymology: '',
     sourceSentence: '',

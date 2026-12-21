@@ -1,4 +1,5 @@
 import type { ExtractedArticle } from '@/components/WebImportModal/types';
+import { useTranslations } from '@/i18n';
 
 export default function PreviewStep({
   title,
@@ -15,15 +16,13 @@ export default function PreviewStep({
   isSaving: boolean;
   article: ExtractedArticle | null;
 }) {
+  const t = useTranslations('library');
   return (
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label
-            htmlFor="title-input"
-            className="mb-2 block text-sm font-medium text-foreground"
-          >
-            Title
+          <label htmlFor="title-input" className="mb-2 block text-sm font-medium text-foreground">
+            {t('fields.title')}
           </label>
           <input
             id="title-input"
@@ -35,11 +34,8 @@ export default function PreviewStep({
           />
         </div>
         <div>
-          <label
-            htmlFor="author-input"
-            className="mb-2 block text-sm font-medium text-foreground"
-          >
-            Author / Source
+          <label htmlFor="author-input" className="mb-2 block text-sm font-medium text-foreground">
+            {t('fields.authorSource')}
           </label>
           <input
             id="author-input"
@@ -54,14 +50,14 @@ export default function PreviewStep({
 
       {article && (
         <div className="flex items-center gap-4 text-sm text-muted-foreground">
-          <span>{article.wordCount.toLocaleString()} words</span>
-          {article.siteName && <span>from {article.siteName}</span>}
+          <span>{t('fields.wordCount', { count: article.wordCount })}</span>
+          {article.siteName && <span>{t('webImport.source', { siteName: article.siteName })}</span>}
         </div>
       )}
 
       <div>
         <label className="mb-2 block text-sm font-medium text-foreground">
-          Content Preview
+          {t('webImport.contentPreview')}
         </label>
         <div className="h-64 overflow-y-auto rounded-lg border border-border bg-muted p-4 text-sm whitespace-pre-wrap text-muted-foreground">
           {article?.content}

@@ -46,6 +46,8 @@ Tests: `e2e/word-popup.spec.ts`.
 
 Selfhost uses `LLMSettings`. Cloud uses `BYOKSettings`. `getProvider` reads the same keys on the API.
 
+`LLMSettings` saves `llmProvider` only when the user changes the provider. While that key is absent, `resolveProviderName` selects the provider. It selects Anthropic if an Anthropic credential exists. If not, it selects the OpenAI-compatible backend when that backend has a URL, a model, or a key.
+
 ```mermaid
 flowchart TD
   Mode{lectorMode} -->|selfhost| LLM[LLMSettings]
@@ -102,16 +104,15 @@ Both keys live in the `settings` table, one row per user, with JSON values:
 | `glossLanguage` | One code, for example `"es"`. |
 | `glossLanguageOverrides` | A map from study language to gloss language, for example `{"grc":"en","de":"es"}`. |
 
-The data export carries both keys. A restore skips a gloss row that this server does not offer. A malformed gloss row rejects the restore.
+The data export carries both keys. A restore skips a gloss row with a language that cannot gloss. A malformed gloss row rejects the restore.
 
-### Gate
+### Rules
 
-The server accepts only `en` until `LECTOR_PREVIEW_GLOSS_LANGUAGES` lists more codes, for example `es,fr`. The gloss caches have no gloss language in their key yet (#584). So the gate stays off by default.
+The server accepts `en` and each pack with `canGloss: true`. The preview variable `LECTOR_PREVIEW_GLOSS_LANGUAGES` does not exist since #584.
 
-- Every write path checks the gate: `PUT /api/settings`, `PUT /api/settings/:key`, and the restore.
+- Every write path checks the rules: `PUT /api/settings`, `PUT /api/settings/:key`, and the restore.
 - A pack with `canGloss: false` is never a gloss language. Ancient Greek, Latin, Biblical Hebrew and Esperanto are such packs.
 - An override that equals its study language fails on write.
-- `docker-entrypoint.sh` writes the list into `/__env.js` as `PREVIEW_GLOSS_LANGUAGES`. The Settings block reads it from there.
 
 | Role | Path | Function |
 | --- | --- | --- |
@@ -120,11 +121,11 @@ The server accepts only `en` until `LECTOR_PREVIEW_GLOSS_LANGUAGES` lists more c
 | Client | `src/lib/gloss-language.ts` | `glossFallbackNotice`, `withGlossOverride` |
 | API | `api/src/routes/settings.ts` | `GET /gloss-languages` |
 | Resolver | `api/src/lib/gloss-language.ts` | `resolveGlossLanguage`, `glossSettingPolicyError` |
-| Capability | `languages/gloss.ts` | `canGlossIn`, `parsePreviewGlossLanguages` |
+| Capability | `languages/gloss.ts` | `canGlossIn`, `glossLanguagesBesideEnglish` |
 
 ### Branches
 
-- When the server offers a language beside English, the block renders inside `LanguagesSettings`. Without the environment variable, nothing changes.
+- The block renders inside `LanguagesSettings` on every deployment.
 - The block has one control for the account default. Each study language then has a "Meanings in" select.
 - A study language that falls back shows a short notice under its select.
 - A save clears the session cache of `lookupWordRemote`, because those meanings are in the old gloss language.
@@ -132,6 +133,16 @@ The server accepts only `en` until `LECTOR_PREVIEW_GLOSS_LANGUAGES` lists more c
 ### Tests
 
 `api/src/lib/gloss-language.test.ts`, `api/src/lib/gloss-consumers.test.ts`, `api/src/lib/prompts-english-baseline.test.ts`, `src/app/settings/components/GlossLanguageSettings/view.test.tsx`, `e2e/gloss-language.spec.ts`.
+
+## Interface language
+
+**App domain:** Settings
+
+The interface language is the language of the app text. It is not the gloss language. The interface languages are English and Spanish. Spanish is a partial locale: a screen with no translation shows English.
+
+`InterfaceLanguageSettings` is the control, in the Appearance block. It saves the selection on the device with `setLocale()`, not in the account. Read [`docs/i18n.md`](../i18n.md) for the catalogue and the locale rules.
+
+`PracticeSettings` names the gloss language in its translation hint. `useEffectiveGlossLanguage` in `src/lib/use-gloss-language.ts` reads `GET /api/settings/gloss-languages` for that name.
 
 ## API tokens
 
@@ -151,7 +162,7 @@ The raw token shows once. The table stores a hash. Scope `*` is the default.
 
 **App domain:** Settings
 
-An AI assistant connects to the Model Context Protocol (MCP) endpoint with an API token. It reads the known words and saves a lesson. See [`docs/mcp.md`](../mcp.md).
+An AI assistant connects to the Model Context Protocol (MCP) endpoint with an API token. It reads the known words, saves words to the vocabulary, and saves a lesson. See [`docs/mcp.md`](../mcp.md).
 
 | Role | Path | Function |
 | --- | --- | --- |
@@ -160,7 +171,31 @@ An AI assistant connects to the Model Context Protocol (MCP) endpoint with an AP
 | Protocol | `api/src/lib/mcp/server.ts` | `handleMcpMessage` |
 | Tools | `api/src/lib/mcp/tools.ts` | `TOOLS` |
 
-Each tool scopes rows to the token owner and to one language. `create_lesson` and `mark_words` pass the same plan limits as the app.
+Each tool scopes rows to the token owner and to one language. `create_lesson`, `mark_words`, and `save_words` pass the same plan limits as the app. `save_words` writes `vocab` rows with `source` set to `assistant`.
+
+## What's new
+
+**App domain:** Settings
+
+After an update, a toast tells the learner the new version. Its button opens the release notes since the last release that the learner saw. Settings → About has the same dialog, with the five newest releases of the bundle.
+
+| Role | Path | Function |
+| --- | --- | --- |
+| Toast | `src/components/WhatsNew/index.tsx` | `WhatsNew`, `noticeFor` |
+| Dialog | `src/components/WhatsNew/WhatsNewDialog.tsx` | `WhatsNewDialog` |
+| About | `src/app/settings/components/VersionInfo/index.tsx` | `VersionInfo` |
+| Client | `src/lib/releases.ts` | `releaseOfBuild`, `unseenReleases`, `getReleases` |
+| API | `api/src/routes/releases.ts` | `GET /api/releases` |
+
+The `lastSeenRelease` setting holds the last release that the learner saw. A new account stores the release of the bundle and gets no toast. The release of a bundle comes from its `git describe` string, so a cloud deploy at `v3.18.0-3-gabc1234` reads as `3.18.0`.
+
+The API reads the GitHub releases and keeps them in memory for six hours. The browser never calls GitHub. `RELEASE_FETCH=0` stops the calls, and the dialog then gives a link to the releases page.
+
+### Branches
+
+- Cloud removes the `## Self-host` section of each release body.
+- When GitHub has a newer release, self-host shows a toast. The toast waits for a page load with no update toast. A closed toast stays closed for that release.
+- Self-host shows the newer release in Settings → About.
 
 ## Delete account
 

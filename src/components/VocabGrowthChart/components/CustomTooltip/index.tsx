@@ -1,6 +1,8 @@
+import { useTranslations } from '@/i18n';
 import type { CustomTooltipProps } from './types';
 
 export default function CustomTooltip({ active, payload, label }: CustomTooltipProps) {
+  const t = useTranslations('stats.vocabGrowth');
   if (!active || !payload || payload.length === 0) return null;
 
   return (
@@ -8,8 +10,12 @@ export default function CustomTooltip({ active, payload, label }: CustomTooltipP
       <p className="mb-2 text-sm text-muted-foreground">{label}</p>
       {payload.map((entry, index) => (
         <p key={index} className="text-sm" style={{ color: entry.color }}>
-          <span className="capitalize">{entry.dataKey}: </span>
-          <span className="font-semibold">{entry.value.toLocaleString()}</span>
+          {t.rich('tooltipRow', {
+            series: t(`series.${entry.dataKey}`),
+            count: entry.value,
+            label: (chunks) => <span>{chunks}</span>,
+            value: (chunks) => <span className="font-semibold">{chunks}</span>,
+          })}
         </p>
       ))}
     </div>

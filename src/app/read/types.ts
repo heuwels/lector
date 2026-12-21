@@ -43,4 +43,12 @@ export interface WordPanelState {
   isDictionaryResult: boolean;
   error: string | null;
   existingEntry: VocabEntry | null;
+  /** True when `translation` holds text that the AI model gave in this lookup. */
+  aiTranslated: boolean;
+  /** True when the AI meaning came from the accepted cache, so an accept does not write it again. */
+  aiMeaningCached: boolean;
+  /** The source that the user selected for the meaning to save. Null means the default (#621). */
+  meaningChoice: 'dictionary' | 'ai' | 'custom' | null;
+  /** The free text of the user. Null means that the user did not type. */
+  customMeaning: string | null;
 }

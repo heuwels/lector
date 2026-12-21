@@ -91,7 +91,7 @@
     md: "practice.md",
   });
   N("domain:journal", "domain", "Journal", {
-    summary: "Learner text in the target language, then tutor correction.",
+    summary: "A log of learner text. Correction, critique, and revision are extra.",
     md: "journal.md",
   });
   N("domain:tutor", "domain", "Tutor", {
@@ -168,8 +168,14 @@
   N("flow:lesson-progress", "flow", "Lesson progress", {
     domain: "library",
     md: "library.md#lesson-progress",
-    summary: "Scroll writes progress. progressWriter waits 1 second between writes.",
+    summary: "Scroll writes progress. progressWriter waits 1 second between writes. At 95 percent the lesson gets completedAt, and it stays complete.",
     steps: ["file:markdown-reader", "fn:updateLessonProgress", "route:lessons-progress", "table:lessons"],
+  });
+  N("flow:complete-lesson", "flow", "Complete lesson", {
+    domain: "library",
+    md: "library.md#complete-lesson",
+    summary: "The Complete lesson button marks the remaining new words known, sets completedAt, and opens the next lesson.",
+    steps: ["file:markdown-reader", "fn:completeLesson", "route:lessons-complete", "table:lessons"],
   });
   N("flow:collection-groups", "flow", "Collection groups", {
     domain: "library",
@@ -197,7 +203,7 @@
   N("flow:in-context", "flow", "In-context translation", {
     domain: "translation",
     md: "translation.md#in-context-translation",
-    summary: "Drawer In-context action. LLM sense that fits the sentence. Does not overwrite a dict gloss on save.",
+    summary: "In context asks for the meaning that fits the sentence. The reader ignores late answers and errors after a new lookup starts.",
     steps: [
       "file:translation-drawer",
       "fn:read-requestContextTranslation",
@@ -232,7 +238,7 @@
   N("flow:vocab-list", "flow", "Vocab list", {
     domain: "vocabulary",
     md: "vocabulary.md#vocab-list",
-    summary: "Filter, search, and page in memory. GET /api/vocab has no limit. Learning, Known and Ignored tiles count knownWords.",
+    summary: "Filter, search, and page in memory. Long collection titles fit the filter row. GET /api/vocab has no limit. Learning, Known and Ignored tiles count knownWords.",
     steps: ["file:vocab-page", "route:vocab-get", "table:vocab", "route:stats-fluency", "table:knownWords"],
   });
   N("flow:known-word-import", "flow", "Known-word import", {
@@ -279,14 +285,24 @@
     summary: "Row stays in the table. Due queries exclude it.",
     steps: ["file:practice-page", "route:cloze-put", "table:clozeSentences"],
   });
-  N("flow:journal-submit", "flow", "Submit journal for correction", {
+  N("flow:journal-save", "flow", "Save a journal entry", {
     domain: "journal",
-    md: "journal.md#submit-journal-for-correction",
-    summary: "Create or update a draft, then POST /api/journal/:id/correct. LLM returns correctedBody and corrections.",
+    md: "journal.md#save-a-journal-entry",
+    summary: "Save writes the body and sets status to submitted. No model call.",
     steps: [
-      "fn:journal-handleSubmit",
+      "fn:journal-handleSave",
       "fn:createJournalEntry",
       "route:journal-create",
+      "fn:saveJournalEntry",
+      "route:journal-put",
+    ],
+  });
+  N("flow:journal-submit", "flow", "Ask for a correction", {
+    domain: "journal",
+    md: "journal.md#ask-for-a-correction",
+    summary: "Get AI correction runs POST /api/journal/:id/correct. LLM returns correctedBody, corrections, and critique.",
+    steps: [
+      "fn:journal-handleCorrect",
       "fn:submitJournalForCorrection",
       "route:journal-correct",
       "fn:correctJournalText",
@@ -297,6 +313,12 @@
     md: "journal.md#save-journal-draft",
     summary: "Save Draft writes the row. No LLM call. After first create, a 3 second timer also writes.",
     steps: ["file:journal-page", "fn:createJournalEntry", "route:journal-create", "fn:updateJournalDraft", "route:journal-put"],
+  });
+  N("flow:journal-revision", "flow", "Add a revision", {
+    domain: "journal",
+    md: "journal.md#add-a-revision",
+    summary: "After a correction, the learner writes a revision. No model call.",
+    steps: ["fn:journal-handleSaveRevision", "fn:updateJournalRevision", "route:journal-put"],
   });
   N("flow:tutor-chat", "flow", "Tutor chat", {
     domain: "tutor",
@@ -416,14 +438,20 @@
   N("flow:mcp-assistant", "flow", "MCP assistant", {
     domain: "settings",
     md: "settings.md#mcp-assistant",
-    summary: "An AI assistant calls /api/mcp with a token. It reads known words and saves lessons.",
-    steps: ["file:connect-assistant", "route:mcp-post", "file:mcp-tools", "table:knownWords", "table:lessons"],
+    summary: "An AI assistant calls /api/mcp with a token. It reads known words, saves words, and saves lessons.",
+    steps: ["file:connect-assistant", "route:mcp-post", "file:mcp-tools", "table:knownWords", "table:vocab", "table:lessons"],
   });
   N("flow:gloss-language", "flow", "Gloss language", {
     domain: "settings",
     md: "settings.md#gloss-language",
     summary: "One resolver selects the language of meanings for each study language. An environment variable on the server sets the languages beside English.",
     steps: ["file:gloss-language-settings", "route:settings-gloss-get", "fn:resolveGlossLanguage", "fn:setSetting", "table:settings"],
+  });
+  N("flow:whats-new", "flow", "What's new", {
+    domain: "settings",
+    md: "settings.md#whats-new",
+    summary: "After an update, a toast opens the release notes since the last release the learner saw. Self-host also gets a notice about a newer release.",
+    steps: ["file:whats-new", "route:settings-get", "fn:setSetting", "route:releases-get", "file:route-releases"],
   });
   N("flow:delete-account", "flow", "Delete account", {
     domain: "settings",
@@ -529,6 +557,7 @@
   N("file:anki-transport", "file", "anki-transport.ts", { path: "src/lib/anki-transport.ts", domain: "anki" });
   N("file:setup-page", "file", "Setup page", { path: "src/app/setup/page.tsx", domain: "onboarding" });
   N("file:setup-guard", "file", "SetupGuard", { path: "src/components/SetupGuard/index.tsx", domain: "onboarding" });
+  N("file:time-zone-sync", "file", "TimeZoneSync", { path: "src/components/TimeZoneSync/index.tsx", domain: "stats" });
   N("file:onboarding-client", "file", "onboarding.ts", { path: "src/lib/onboarding.ts", domain: "onboarding" });
   N("file:stats-page", "file", "Stats page", { path: "src/app/stats/page.tsx", domain: "stats" });
   N("file:web-import", "file", "WebImportModal", { path: "src/components/WebImportModal/index.tsx", domain: "library" });
@@ -556,6 +585,9 @@
   N("file:mcp-tools", "file", "mcp/tools.ts", { path: "api/src/lib/mcp/tools.ts", domain: "settings" });
   N("file:gloss-language-settings", "file", "GlossLanguageSettings", { path: "src/app/settings/components/GlossLanguageSettings/index.tsx", domain: "settings" });
   N("file:gloss-language", "file", "gloss-language.ts", { path: "api/src/lib/gloss-language.ts", domain: "settings" });
+  N("file:whats-new", "file", "WhatsNew", { path: "src/components/WhatsNew/index.tsx", domain: "settings" });
+  N("file:version-info", "file", "VersionInfo", { path: "src/app/settings/components/VersionInfo/index.tsx", domain: "settings" });
+  N("file:route-releases", "file", "releases.ts (API)", { path: "api/src/routes/releases.ts", domain: "settings" });
   N("file:delete-account", "file", "DeleteAccount", { path: "src/app/settings/components/DeleteAccount/index.tsx", domain: "settings" });
   N("file:data-management", "file", "DataManagement", { path: "src/app/settings/components/DataManagement/index.tsx", domain: "data" });
   N("file:cloud-plan-settings", "file", "CloudPlanSettings", { path: "src/app/settings/components/CloudPlanSettings.tsx", domain: "billing" });
@@ -668,6 +700,7 @@
   });
   N("fn:sendQueuedOp", "fn", "sendQueuedOp", { path: "src/lib/data-layer.ts" });
   N("fn:updateLessonProgress", "fn", "updateLessonProgress", { path: "src/lib/data-layer.ts" });
+  N("fn:completeLesson", "fn", "completeLesson", { path: "src/lib/data-layer.ts" });
   N("fn:importEpub", "fn", "importEpub", { path: "src/lib/data-layer.ts" });
   N("fn:createStandaloneLesson", "fn", "createStandaloneLesson", { path: "src/lib/data-layer.ts" });
   N("fn:parseEpub", "fn", "parseEpub", { path: "api/src/lib/epub-parser.ts" });
@@ -679,9 +712,13 @@
   N("fn:commitRoundReview", "fn", "commitRoundReview", { path: "src/app/practice/use-cloze-round.ts" });
   N("fn:persistReview", "fn", "persistReview", { path: "src/app/practice/persist-review.ts" });
   N("fn:updateClozeAfterReview", "fn", "updateClozeAfterReview", { path: "src/lib/data-layer.ts" });
-  N("fn:journal-handleSubmit", "fn", "JournalPage.handleSubmit", { path: "src/app/journal/page.tsx" });
+  N("fn:journal-handleSave", "fn", "JournalPage.handleSave", { path: "src/app/journal/page.tsx" });
+  N("fn:journal-handleCorrect", "fn", "JournalPage.handleCorrect", { path: "src/app/journal/page.tsx" });
+  N("fn:journal-handleSaveRevision", "fn", "JournalPage.handleSaveRevision", { path: "src/app/journal/page.tsx" });
   N("fn:createJournalEntry", "fn", "createJournalEntry", { path: "src/lib/data-layer.ts" });
   N("fn:updateJournalDraft", "fn", "updateJournalDraft", { path: "src/lib/data-layer.ts" });
+  N("fn:saveJournalEntry", "fn", "saveJournalEntry", { path: "src/lib/data-layer.ts" });
+  N("fn:updateJournalRevision", "fn", "updateJournalRevision", { path: "src/lib/data-layer.ts" });
   N("fn:submitJournalForCorrection", "fn", "submitJournalForCorrection", { path: "src/lib/data-layer.ts" });
   N("fn:resolveGlossLanguage", "fn", "resolveGlossLanguage", { path: "api/src/lib/gloss-language.ts" });
   N("fn:correctJournalText", "fn", "correctJournalText", { path: "api/src/lib/journal-correct.ts" });
@@ -734,9 +771,11 @@
   N("route:collection-lessons", "route", "GET /api/collections/:id/lessons", { path: "api/src/routes/collections.ts" });
   N("route:lessons-get", "route", "GET /api/lessons/:id", { path: "api/src/routes/lessons.ts" });
   N("route:lessons-progress", "route", "PUT /api/lessons/:id/progress", { path: "api/src/routes/lessons.ts" });
+  N("route:lessons-complete", "route", "PUT /api/lessons/:id/complete", { path: "api/src/routes/lessons.ts" });
   N("route:lessons-segments", "route", "GET /api/lessons/:id/segments", { path: "api/src/routes/lessons.ts" });
   N("route:lessons-audio", "route", "GET /api/lessons/:id/audio", { path: "api/src/routes/lessons.ts" });
   N("route:mcp-post", "route", "POST /api/mcp", { path: "api/src/routes/mcp.ts" });
+  N("route:releases-get", "route", "GET /api/releases", { path: "api/src/routes/releases.ts" });
   N("route:known-words-get", "route", "GET /api/known-words", { path: "api/src/routes/known-words.ts" });
   N("route:known-words-post", "route", "POST /api/known-words", { path: "api/src/routes/known-words.ts" });
   N("route:import-epub", "route", "POST /api/import/epub", { path: "api/src/routes/import.ts" });
@@ -757,6 +796,7 @@
   N("route:cloze-review", "route", "POST /api/cloze/:id/review", { path: "api/src/routes/cloze.ts" });
   N("route:cloze-put", "route", "PUT /api/cloze/:id", { path: "api/src/routes/cloze.ts" });
   N("route:journal-list", "route", "GET /api/journal", { path: "api/src/routes/journal.ts" });
+  N("route:journal-stats", "route", "GET /api/journal/stats", { path: "api/src/routes/journal.ts" });
   N("route:journal-create", "route", "POST /api/journal", { path: "api/src/routes/journal.ts" });
   N("route:journal-put", "route", "PUT /api/journal/:id", { path: "api/src/routes/journal.ts" });
   N("route:journal-correct", "route", "POST /api/journal/:id/correct", { path: "api/src/routes/journal.ts" });
@@ -896,14 +936,14 @@
     "flow:mark-remaining-known",
   ]);
   domainFlows("practice", ["flow:practice-word", "flow:dictation", "flow:blacklist"]);
-  domainFlows("journal", ["flow:journal-submit", "flow:journal-draft"]);
+  domainFlows("journal", ["flow:journal-save", "flow:journal-draft", "flow:journal-submit", "flow:journal-revision"]);
   domainFlows("tutor", ["flow:tutor-chat", "flow:cloze-explain"]);
   domainFlows("listen", ["flow:speak-word", "flow:listen-along", "flow:youtube-captions"]);
   domainFlows("anki", ["flow:anki-push", "flow:anki-sync"]);
   domainFlows("onboarding", ["flow:language-setup", "flow:add-language"]);
   domainFlows("stats", ["flow:daily-stats", "flow:fluency-radar"]);
   domainFlows("auth", ["flow:sign-in", "flow:sign-up", "flow:lifecycle-email", "flow:session-gate"]);
-  domainFlows("settings", ["flow:save-settings", "flow:configure-llm", "flow:gloss-language", "flow:api-tokens", "flow:mcp-assistant", "flow:delete-account"]);
+  domainFlows("settings", ["flow:save-settings", "flow:configure-llm", "flow:gloss-language", "flow:api-tokens", "flow:mcp-assistant", "flow:whats-new", "flow:delete-account"]);
   domainFlows("data", ["flow:export-data", "flow:restore-data"]);
   domainFlows("billing", ["flow:subscribe", "flow:entitlements", "flow:plan-change"]);
   domainFlows("admin", ["flow:admin-list", "flow:admin-support", "flow:impersonate"]);
@@ -923,7 +963,9 @@
   edge("flow:language-setup", "flow:practice-word", "then");
   edge("flow:cache-translation", "flow:translate-word", "then");
   edge("flow:phrase-selection", "flow:save-vocab", "then");
-  edge("flow:journal-draft", "flow:journal-submit", "then");
+  edge("flow:journal-draft", "flow:journal-save", "then");
+  edge("flow:journal-save", "flow:journal-submit", "then");
+  edge("flow:journal-submit", "flow:journal-revision", "then");
 
   // ── Load library item ─────────────────────────────────────────────────────
 
@@ -965,6 +1007,11 @@
   edge("fn:resolveLanguage", "file:active-language", "in");
 
   edge("flow:lesson-progress", "fn:updateLessonProgress", "starts");
+  edge("flow:complete-lesson", "fn:completeLesson", "starts");
+  edge("fn:completeLesson", "file:data-layer", "in");
+  edge("fn:completeLesson", "route:lessons-complete", "http");
+  edge("file:markdown-reader", "fn:completeLesson", "calls");
+  edge("flow:complete-lesson", "flow:mark-remaining-known", "uses");
   edge("fn:updateLessonProgress", "file:data-layer", "in");
   edge("fn:updateLessonProgress", "route:lessons-progress", "http");
   edge("route:lessons-progress", "table:lessons", "writes");
@@ -1189,11 +1236,15 @@
 
   // ── Journal ───────────────────────────────────────────────────────────────
 
-  edge("flow:journal-submit", "fn:journal-handleSubmit", "starts");
-  edge("fn:journal-handleSubmit", "file:journal-page", "in");
-  edge("fn:journal-handleSubmit", "fn:createJournalEntry", "calls");
-  edge("fn:journal-handleSubmit", "fn:updateJournalDraft", "calls");
-  edge("fn:journal-handleSubmit", "fn:submitJournalForCorrection", "calls");
+  edge("flow:journal-save", "fn:journal-handleSave", "starts");
+  edge("fn:journal-handleSave", "file:journal-page", "in");
+  edge("fn:journal-handleSave", "fn:createJournalEntry", "calls");
+  edge("fn:journal-handleSave", "fn:saveJournalEntry", "calls");
+  edge("fn:saveJournalEntry", "file:data-layer", "in");
+  edge("fn:saveJournalEntry", "route:journal-put", "http");
+  edge("flow:journal-submit", "fn:journal-handleCorrect", "starts");
+  edge("fn:journal-handleCorrect", "file:journal-page", "in");
+  edge("fn:journal-handleCorrect", "fn:submitJournalForCorrection", "calls");
   edge("fn:createJournalEntry", "file:data-layer", "in");
   edge("fn:createJournalEntry", "route:journal-create", "http");
   edge("route:journal-create", "file:route-journal", "in");
@@ -1209,8 +1260,15 @@
   edge("route:journal-correct", "file:entitlements", "meters");
   edge("file:journal-page", "file:correction-view", "opens");
   edge("route:journal-list", "table:journal_entries", "reads");
+  edge("route:journal-stats", "file:route-journal", "in");
+  edge("route:journal-stats", "table:journal_entries", "reads");
   edge("flow:journal-draft", "fn:createJournalEntry", "calls");
   edge("flow:journal-draft", "fn:updateJournalDraft", "calls");
+  edge("flow:journal-revision", "fn:journal-handleSaveRevision", "starts");
+  edge("fn:journal-handleSaveRevision", "file:journal-page", "in");
+  edge("fn:journal-handleSaveRevision", "fn:updateJournalRevision", "calls");
+  edge("fn:updateJournalRevision", "file:data-layer", "in");
+  edge("fn:updateJournalRevision", "route:journal-put", "http");
   edge("fn:completeJson", "file:llm", "in");
 
   // ── Tutor ─────────────────────────────────────────────────────────────────
@@ -1331,6 +1389,8 @@
   edge("file:layout", "file:auth-guard", "opens");
   edge("file:layout", "file:billing-guard", "opens");
   edge("file:layout", "file:setup-guard", "opens");
+  edge("file:setup-guard", "file:time-zone-sync", "opens");
+  edge("file:time-zone-sync", "fn:setSetting", "calls");
   edge("flow:sign-in", "file:auth-guard", "starts");
   edge("file:auth-guard", "fn:bounceToLogin", "calls");
   edge("fn:bounceToLogin", "file:api-base", "in");
@@ -1409,9 +1469,18 @@
   edge("flow:mcp-assistant", "file:connect-assistant", "starts");
   edge("file:api-tokens", "file:connect-assistant", "opens");
   edge("file:connect-assistant", "route:mcp-post", "http");
+  edge("flow:whats-new", "file:whats-new", "starts");
+  edge("file:setup-guard", "file:whats-new", "opens");
+  edge("file:whats-new", "route:settings-get", "http");
+  edge("file:whats-new", "fn:setSetting", "calls");
+  edge("file:whats-new", "route:releases-get", "http");
+  edge("file:settings-page", "file:version-info", "opens");
+  edge("file:version-info", "route:releases-get", "http");
+  edge("route:releases-get", "file:route-releases", "in");
   edge("route:mcp-post", "file:mcp-tools", "calls");
   edge("file:mcp-tools", "table:knownWords", "reads");
   edge("file:mcp-tools", "table:lessons", "writes");
+  edge("file:mcp-tools", "table:vocab", "writes");
   edge("route:tokens-list", "file:route-tokens", "in");
   edge("route:tokens-list", "table:api_tokens", "reads");
   edge("flow:delete-account", "file:delete-account", "starts");

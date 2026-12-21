@@ -98,6 +98,20 @@ test.describe.serial('billing gate lifecycle', () => {
     await page.waitForURL((url) => url.pathname === '/register');
     expect(new URL(page.url()).searchParams.get('next')).toBe('/subscribe?plan=plus');
 
+    // The register page states the price before the account exists. This
+    // server has billing with no Free plan and no trial price.
+    const notice = page.getByTestId('register-price-notice');
+    await expect(notice).toContainText('Lector Cloud is a paid service.');
+    await expect(notice).toContainText('Plans start at $5 a month.');
+    await expect(notice).toContainText('Lector is free when you host it yourself.');
+    await expect(page.getByTestId('register-self-host-link')).toHaveAttribute(
+      'href',
+      'https://lector.dev/docs/installation/',
+    );
+    await expect(page.getByTestId('register-submit')).toHaveText(
+      'Create account and choose a plan',
+    );
+
     await page.getByTestId('register-name').fill('Payer');
     await page.getByTestId('register-email').fill(EMAIL);
     await page.getByTestId('register-password').fill(PASSWORD);
@@ -164,7 +178,10 @@ test.describe.serial('billing gate lifecycle', () => {
     expect((await page.request.get(`${CLOUD_API}/api/collections`)).status()).toBe(200);
   });
 
-  test('cancellation locks the account again, back onto /subscribe', async ({ page, request }) => {
+  test('cancellation locks the account again, back onto /subscribe', async ({
+    page,
+    request,
+  }, testInfo) => {
     const body = subscriptionEvent('canceled');
     const res = await request.post(`${CLOUD_API}/api/billing/webhook`, {
       headers: { 'Paddle-Signature': paddleSignature(body) },
@@ -178,7 +195,18 @@ test.describe.serial('billing gate lifecycle', () => {
     await page.waitForURL('**/subscribe');
     // The lapsed variant of the screen: data intact, renewal is the way back.
     await expect(page.getByText('Your subscription has ended')).toBeVisible();
-    await expect(page.getByTestId('subscribe-export')).toBeVisible();
+    // The export is a card above the plans for a lapsed account, not a footer link.
+    const exportCard = page.getByTestId('subscribe-export-card');
+    await expect(exportCard).toBeVisible();
+    await expect(exportCard.getByTestId('subscribe-export')).toHaveAttribute(
+      'href',
+      /\/api\/data$/,
+    );
+    await expect(page.getByTestId('subscribe-export')).toHaveCount(1);
+    await testInfo.attach('lapsed-subscribe.png', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    });
     expect((await page.request.get(`${CLOUD_API}/api/data`)).status()).toBe(200);
     expect((await page.request.get(`${CLOUD_API}/api/collections`)).status()).toBe(402);
   });

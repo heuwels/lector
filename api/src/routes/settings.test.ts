@@ -17,15 +17,8 @@ const TEST_KEYS = [
   'enabledLanguages',
   'glossLanguage',
   'glossLanguageOverrides',
+  'lastSeenRelease',
 ];
-
-const PREVIEW_ENV = 'LECTOR_PREVIEW_GLOSS_LANGUAGES';
-const savedPreview = process.env[PREVIEW_ENV];
-
-function setPreview(value: string | undefined) {
-  if (value === undefined) delete process.env[PREVIEW_ENV];
-  else process.env[PREVIEW_ENV] = value;
-}
 
 function clear() {
   db.prepare(`DELETE FROM settings WHERE key IN (${TEST_KEYS.map(() => '?').join(', ')})`).run(
@@ -66,6 +59,16 @@ describe('settings write validation (#233)', () => {
 
     expect((await putKey('timezone', 'Europe/Berlin')).status).toBe(200);
     expect(storedValue('timezone')).toBe(JSON.stringify('Europe/Berlin'));
+  });
+
+  test('lastSeenRelease takes a version and nothing else', async () => {
+    expect((await putKey('lastSeenRelease', '3.18.0')).status).toBe(200);
+    expect(storedValue('lastSeenRelease')).toBe(JSON.stringify('3.18.0'));
+
+    for (const bad of ['v3.18.0', '3.18', 'latest', 3, '3.18.0-3-gabc1234']) {
+      expect((await putKey('lastSeenRelease', bad)).status).toBe(400);
+    }
+    expect(storedValue('lastSeenRelease')).toBe(JSON.stringify('3.18.0'));
   });
 
   test('unknown key → 400 (per-key)', async () => {
@@ -110,7 +113,6 @@ describe('settings write validation (#233)', () => {
   });
 
   test('glossLanguage accepts en and supported languages, rejects unknown values', async () => {
-    setPreview('es');
     expect((await putKey('glossLanguage', 'en')).status).toBe(200);
     expect(storedValue('glossLanguage')).toBe(JSON.stringify('en'));
 
@@ -120,7 +122,6 @@ describe('settings write validation (#233)', () => {
     expect((await putKey('glossLanguage', 'xx')).status).toBe(400);
     expect((await putKey('glossLanguage', 42)).status).toBe(400);
     expect(storedValue('glossLanguage')).toBe(JSON.stringify('es'));
-    setPreview(savedPreview);
   });
 
   test('sensitive keys stay writable and are masked on read', async () => {
@@ -191,25 +192,24 @@ describe('opted-in languages (#442)', () => {
 describe('gloss language settings (#583)', () => {
   beforeEach(() => {
     clear();
-    setPreview(undefined);
   });
   afterEach(() => {
     clear();
-    setPreview(savedPreview);
   });
 
-  test('without the preview env only en is writable, on both write paths', async () => {
+  test('a language that cannot gloss is not writable, on both write paths', async () => {
     expect((await putKey('glossLanguage', 'en')).status).toBe(200);
-    expect((await putKey('glossLanguage', 'es')).status).toBe(400);
-    expect((await putBulk({ glossLanguage: 'es' })).status).toBe(400);
-    expect((await putKey('glossLanguageOverrides', { de: 'es' })).status).toBe(400);
-    expect((await putBulk({ glossLanguageOverrides: { de: 'es' } })).status).toBe(400);
+    expect((await putKey('glossLanguage', 'la')).status).toBe(400);
+    expect((await putBulk({ glossLanguage: 'la' })).status).toBe(400);
+    expect((await putKey('glossLanguageOverrides', { de: 'la' })).status).toBe(400);
+    expect((await putBulk({ glossLanguageOverrides: { de: 'la' } })).status).toBe(400);
     expect((await putKey('glossLanguageOverrides', { de: 'en' })).status).toBe(200);
     expect(storedValue('glossLanguage')).toBe(JSON.stringify('en'));
+    expect((await putKey('glossLanguage', 'es')).status).toBe(200);
+    expect(storedValue('glossLanguage')).toBe(JSON.stringify('es'));
   });
 
-  test('with the preview env, an override is stored and a bad one rejects the batch', async () => {
-    setPreview('es,fr');
+  test('an override is stored and a bad one rejects the batch', async () => {
     expect((await putKey('glossLanguageOverrides', { de: 'es', grc: 'en' })).status).toBe(200);
     expect(JSON.parse(storedValue('glossLanguageOverrides')!)).toEqual({ de: 'es', grc: 'en' });
 
@@ -223,7 +223,6 @@ describe('gloss language settings (#583)', () => {
   });
 
   test('GET /gloss-languages: offered list, default, and each study language', async () => {
-    setPreview('es');
     await putBulk({
       enabledLanguages: ['de', 'es', 'grc'],
       targetLanguage: 'de',
@@ -235,8 +234,12 @@ describe('gloss language settings (#583)', () => {
       default: string;
       languages: Array<Record<string, unknown>>;
     };
-    expect(body.offered.map((o) => o.code)).toEqual(['en', 'es']);
-    expect(body.offered[1].name).toBe('Spanish');
+    const offeredCodes = body.offered.map((o) => o.code);
+    expect(offeredCodes[0]).toBe('en');
+    expect(offeredCodes.filter((code) => code === 'en')).toHaveLength(1);
+    expect(offeredCodes).toContain('es');
+    for (const code of ['grc', 'la', 'hbo', 'eo']) expect(offeredCodes).not.toContain(code);
+    expect(body.offered.find((o) => o.code === 'es')?.name).toBe('Spanish');
     expect(body.default).toBe('es');
     expect((body as unknown as { overrides: unknown }).overrides).toEqual({ grc: 'en' });
     const byLanguage = Object.fromEntries(body.languages.map((l) => [l.language, l]));
@@ -249,12 +252,6 @@ describe('gloss language settings (#583)', () => {
     });
     expect(byLanguage.es).toMatchObject({ effective: 'en', fallbackReason: 'same-as-study' });
     expect(byLanguage.grc).toMatchObject({ override: 'en', effective: 'en', fallbackReason: null });
-
-    setPreview(undefined);
-    const off = (await (await app.request('/gloss-languages')).json()) as typeof body;
-    expect(off.offered.map((o) => o.code)).toEqual(['en']);
-    const de = off.languages.find((l) => l.language === 'de');
-    expect(de).toMatchObject({ requested: 'es', effective: 'en', fallbackReason: 'not-offered' });
   });
 
   test('GET /gloss-languages is not shadowed by GET /:key', async () => {

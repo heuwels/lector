@@ -1,0 +1,136 @@
+{
+  "page": {
+    "title": "Vocabulario",
+    "loadFailed": "No se pudieron cargar los datos de vocabulario",
+    "entryUpdated": "Entrada actualizada",
+    "entryUpdateFailed": "No se pudo actualizar la entrada",
+    "entryDeleted": "Entrada eliminada",
+    "entryDeleteFailed": "No se pudo eliminar la entrada",
+    "markedKnown": "{count, plural, one {Se marcó # entrada como conocida} other {Se marcaron # entradas como conocidas}}",
+    "markKnownFailed": "No se pudieron marcar las entradas como conocidas"
+  },
+  "ankiConnection": {
+    "openSetup": "Abrir la configuración de Anki",
+    "addon": "Anki se sincroniza con el complemento",
+    "checking": "Comprobando la conexión con Anki...",
+    "connected": "Anki conectado",
+    "disconnected": "Anki desconectado"
+  },
+  "ankiTip": {
+    "title": "Configuración de Anki",
+    "body": "Haz clic aquí si necesitas ayuda para configurar tu Anki."
+  },
+  "ankiExport": {
+    "alreadySynced": "Todas las entradas seleccionadas ya están sincronizadas con Anki.",
+    "queued": "{cardType, select, cloze {{count, plural, one {{count} tarjeta de cloze en cola} other {{count} tarjetas de cloze en cola}}} other {{count, plural, one {{count} tarjeta básica en cola} other {{count} tarjetas básicas en cola}}}}. Aparecen la próxima vez que Anki se sincronice",
+    "queuedWithFailures": "{queued, plural, one {{queued} tarjeta en cola} other {{queued} tarjetas en cola}}, {failed} con error ({error})",
+    "queueFailed": "No se pudieron poner las tarjetas en cola para Anki",
+    "notConnected": "Anki no está conectado. Comprueba que Anki está abierto con AnkiConnect.",
+    "exported": "{cardType, select, cloze {{count, plural, one {Se exportó {count} tarjeta de cloze} other {Se exportaron {count} tarjetas de cloze}}} other {{count, plural, one {Se exportó {count} tarjeta básica} other {Se exportaron {count} tarjetas básicas}}}} a «{deck}»",
+    "exportedWithFailures": "Tarjetas {cardType, select, cloze {de cloze} other {básicas}} exportadas: {count}. Con error: {failed}"
+  },
+  "ankiSync": {
+    "done": "{count, plural, one {Se sincronizó {count} tarjeta de Anki} other {Se sincronizaron {count} tarjetas de Anki}}: {upgraded} subieron de nivel{imported, plural, =0 {} other { y {imported} se importaron de Anki}}.",
+    "failed": "No se pudo sincronizar con Anki"
+  },
+  "ankiStatus": {
+    "noteId": "ID de la nota de Anki: {noteId}",
+    "pushed": "Enviada a Anki",
+    "synced": "Sincronizada",
+    "notSynced": "Sin sincronizar"
+  },
+  "states": {
+    "new": "Nueva",
+    "level1": "Nivel 1",
+    "level2": "Nivel 2",
+    "level3": "Nivel 3",
+    "level4": "Nivel 4",
+    "known": "Conocida",
+    "ignored": "Ignorada"
+  },
+  "stats": {
+    "saved": "Entradas guardadas",
+    "learning": "En aprendizaje",
+    "known": "Conocidas",
+    "ignored": "Ignoradas",
+    "knownGapNote": "{known, plural, one {{known} palabra conocida} other {{known} palabras conocidas}}. De ellas, {savedKnown, plural, one {{savedKnown} es una entrada guardada} other {{savedKnown} son entradas guardadas}}. La lista y su filtro Conocidas muestran solo las entradas guardadas."
+  },
+  "detail": {
+    "confirmDelete": "¿Seguro que quieres eliminar esta entrada de vocabulario?",
+    "phrase": "Frase",
+    "word": "Palabra",
+    "close": "Cerrar",
+    "translation": "Traducción",
+    "contextSentence": "Frase de contexto",
+    "learningState": "Estado de aprendizaje",
+    "added": "<label>Añadida: </label><value>{date}</value>",
+    "reviewCount": "<label>Repasos: </label><value>{count}</value>",
+    "syncedToAnki": "Sincronizada con Anki",
+    "syncedToAnkiNote": "Sincronizada con Anki (nota n.º {noteId})",
+    "deleting": "Eliminando...",
+    "delete": "Eliminar",
+    "cancel": "Cancelar",
+    "saving": "Guardando...",
+    "save": "Guardar",
+    "edit": "Editar"
+  },
+  "filters": {
+    "searchPlaceholder": "Buscar palabras, traducciones o frases...",
+    "allCollections": "Todas las colecciones",
+    "savedByAssistant": "Guardadas por un asistente de IA",
+    "ankiLabel": "Estado de sincronización con Anki",
+    "state": {
+      "all": "Todas",
+      "learning": "En aprendizaje"
+    },
+    "anki": {
+      "all": "Anki: todas",
+      "inAnki": "En Anki",
+      "notInAnki": "No están en Anki"
+    }
+  },
+  "actions": {
+    "exporting": "Exportando...",
+    "exportToAnki": "Exportar a Anki ({count})",
+    "updating": "Actualizando...",
+    "markAsKnown": "Marcar como conocidas ({count})",
+    "deleting": "Eliminando...",
+    "delete": "Eliminar ({count})",
+    "confirmDelete": "{count, plural, one {¿Seguro que quieres eliminar # entrada de vocabulario?} other {¿Seguro que quieres eliminar # entradas de vocabulario?}}",
+    "syncing": "Sincronizando...",
+    "syncWithAnki": "Sincronizar con Anki"
+  },
+  "list": {
+    "resultCount": "{shown} de {total} entradas{selected, plural, =0 {} one { ({selected} seleccionada)} other { ({selected} seleccionadas)}}",
+    "selectAll": "Seleccionar todas las de esta página",
+    "wordPhrase": "Palabra o frase",
+    "translation": "Traducción",
+    "state": "Estado",
+    "source": "Origen",
+    "aiAssistant": "Asistente de IA",
+    "dateAdded": "Fecha de alta",
+    "anki": "Anki",
+    "loading": "Cargando el vocabulario...",
+    "empty": "Todavía no hay entradas de vocabulario. Empieza a leer para añadir palabras.",
+    "noMatch": "Ninguna entrada coincide con tus filtros.",
+    "phrase": "frase"
+  },
+  "exportModal": {
+    "title": "Exportar a Anki",
+    "description": "{count, plural, one {{count} palabra seleccionada} other {{count} palabras seleccionadas}}. Elige un tipo de tarjeta.",
+    "basic": "Básica",
+    "basicDescription": "Tarjeta de anverso y reverso. La frase en el anverso, la traducción en el reverso.",
+    "cloze": "Cloze",
+    "clozeDescription": "La palabra se oculta en la frase. Recuérdala por el contexto.",
+    "cancel": "Cancelar",
+    "confirm": "Exportar {count, plural, one {{count} tarjeta} other {{count} tarjetas}}"
+  },
+  "pagination": {
+    "label": "Paginación del vocabulario",
+    "rowsPerPage": "Filas por página",
+    "range": "{from}–{to} de {total}",
+    "page": "Página {page} de {pageCount}",
+    "previous": "Página anterior",
+    "next": "Página siguiente"
+  }
+}

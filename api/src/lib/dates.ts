@@ -1,3 +1,4 @@
+import type { Context } from 'hono';
 import { db } from '../db';
 
 // Mirror of src/lib/dates.ts + src/lib/server/dates.ts for the Bun API (the
@@ -38,13 +39,21 @@ export function addDaysToDateString(dateStr: string, days: number): string {
   return d.toISOString().split('T')[0];
 }
 
-// Day-rollover time zone. Configurable via the `timezone` setting (Settings →
-// Time Zone); falls back to the server's local zone.
-export function getConfiguredTimeZone(userId: string): string {
+/** The client's IANA zone. Each `apiFetch` sends it until the `timezone` setting is saved. */
+export const TIME_ZONE_HEADER = 'X-Lector-Time-Zone';
+
+export function requestTimeZone(c: Context): string | undefined {
+  const zone = c.req.header(TIME_ZONE_HEADER);
+  return zone && isValidTimeZone(zone) ? zone : undefined;
+}
+
+// Day-rollover time zone: the `timezone` setting, then the zone the request
+// sent, then the server's zone. In a container the server's zone is UTC.
+export function getConfiguredTimeZone(userId: string, requestZone?: string): string {
   try {
-    const row = db.prepare('SELECT value FROM settings WHERE userId = ? AND key = ?').get(userId, 'timezone') as
-      | { value: string }
-      | undefined;
+    const row = db
+      .prepare('SELECT value FROM settings WHERE userId = ? AND key = ?')
+      .get(userId, 'timezone') as { value: string } | undefined;
     if (row) {
       let value: unknown = row.value;
       try {
@@ -55,12 +64,13 @@ export function getConfiguredTimeZone(userId: string): string {
       if (typeof value === 'string' && isValidTimeZone(value)) return value;
     }
   } catch {
-    // fall through to the server zone
+    // fall through to the request or server zone
   }
+  if (requestZone && isValidTimeZone(requestZone)) return requestZone;
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
-/** Today's date (YYYY-MM-DD) in the user's configured time zone. */
-export function getTodayDate(userId: string): string {
-  return dateStringInTimeZone(new Date(), getConfiguredTimeZone(userId));
+/** Today's date (YYYY-MM-DD) in the user's day-rollover time zone. */
+export function getTodayDate(userId: string, requestZone?: string): string {
+  return dateStringInTimeZone(new Date(), getConfiguredTimeZone(userId, requestZone));
 }

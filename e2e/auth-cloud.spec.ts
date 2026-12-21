@@ -195,6 +195,54 @@ test.describe.serial('cloud auth lifecycle', () => {
   });
 });
 
+// A sign-up link from the website carries the language of its page, for
+// example /register?lang=es. The interface opens in that language, and the new
+// account gets it as the default meaning language.
+test.describe('sign-up language from a link', () => {
+  const email = `lector+${Date.now()}@e2e.test`;
+
+  test('the lang parameter sets the interface language and the default meaning language', async ({
+    page,
+    browser,
+  }) => {
+    await useCloudEnv(page);
+    await page.goto('/register?next=%2Fsubscribe%3Fplan%3Dcloud&lang=es');
+
+    // Spanish on the first page, with no redirect to /login, and a clean URL.
+    await expect(page.getByRole('heading', { name: 'Crea tu cuenta' })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+    await expect(page).toHaveURL(/\/register\?next=%2Fsubscribe%3Fplan%3Dcloud$/);
+
+    await page.getByTestId('register-name').fill('Lectora');
+    await page.getByTestId('register-email').fill(email);
+    await page.getByTestId('register-password').fill(PASSWORD);
+    await page.getByTestId('register-submit').click();
+    await expect(page.getByTestId('register-check-email')).toBeVisible();
+
+    // The verification link opens in a different browser, which has no stored
+    // language. The link carries the language.
+    const verifyUrl = lastLink(email, /verify/i);
+    expect(decodeURIComponent(verifyUrl)).toContain('lang=es');
+    const other = await browser.newContext();
+    const second = await other.newPage();
+    await useCloudEnv(second);
+    await second.goto(verifyUrl);
+    await second.waitForURL('http://localhost:3456/**');
+    await expect(second.locator('html')).toHaveAttribute('lang', 'es');
+    await expect(second).not.toHaveURL(/lang=/);
+
+    await expect
+      .poll(async () =>
+        second.evaluate(async (api) => {
+          const res = await fetch(`${api}/api/settings/glossLanguage`, { credentials: 'include' });
+          return res.ok ? res.json() : `HTTP ${res.status}`;
+        }, CLOUD_API),
+      )
+      .toBe('es');
+    await other.close();
+  });
+});
+
 // The BYO OIDC button is driven purely by the runtime flag rail (#218):
 // docker-entrypoint.sh writes OIDC_LOGIN/OIDC_PROVIDER_NAME into __env.js when
 // the API has a provider configured. Render-only — the OAuth dance needs a

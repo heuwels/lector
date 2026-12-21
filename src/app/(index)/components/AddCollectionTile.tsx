@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button';
+import { useTranslations } from '@/i18n';
 
 export default function AddCollectionTile({
   value,
@@ -11,6 +12,7 @@ export default function AddCollectionTile({
   onSubmit: () => void;
   onCancel: () => void;
 }) {
+  const t = useTranslations('library');
   return (
     <form
       onSubmit={(e) => {
@@ -26,17 +28,17 @@ export default function AddCollectionTile({
         onKeyDown={(e) => {
           if (e.key === 'Escape') onCancel();
         }}
-        placeholder="Collection title"
+        placeholder={t('addCollection.titlePlaceholder')}
         autoFocus
         data-testid="new-collection-input"
         className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:ring-1 focus:ring-ring focus:outline-none"
       />
       <div className="flex gap-2">
         <Button type="submit" size="sm" data-testid="new-collection-submit">
-          Create
+          {t('addCollection.create')}
         </Button>
         <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
-          Cancel
+          {t('actions.cancel')}
         </Button>
       </div>
     </form>

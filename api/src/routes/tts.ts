@@ -6,6 +6,20 @@ import { getCurrentUserId } from '../lib/user';
 import { getLanguageConfig } from '../lib/languages';
 import { entitlements, planLimitResponse, type UsageReservation } from '../lib/entitlements';
 import { getTtsCache, ttsCacheKey } from '../lib/tts-cache';
+import { config as deploymentConfig } from '../lib/config';
+import { db } from '../db';
+import {
+  clampPlaybackRate,
+  openAiTtsConfigFromEnv,
+  sniffAudioContentType,
+  openAiTtsVoiceFor,
+  applySpeechChoice,
+  loadSpeechCatalog,
+  synthesizeWithOpenAiTts,
+  type OpenAiTtsAudio,
+  type OpenAiTtsConfig,
+  type SpeechChoice,
+} from '../lib/tts-openai';
 
 const GOOGLE_TTS_URL = 'https://texttospeech.googleapis.com/v1/text:synthesize';
 const MAX_TTS_BODY_BYTES = 32 * 1024;
@@ -71,11 +85,76 @@ async function synthesizeWithEspeak(text: string, voice: string, rate: number): 
   return Buffer.from(wav).toString('base64');
 }
 
+/** The stored model and voices of an account (settings `ttsModel` and `ttsVoices`). */
+function readSpeechChoice(userId: string): SpeechChoice {
+  const read = (key: string): unknown => {
+    const row = db
+      .prepare('SELECT value FROM settings WHERE userId = ? AND key = ?')
+      .get(userId, key) as { value: string } | undefined;
+    if (!row) return undefined;
+    try {
+      return JSON.parse(row.value);
+    } catch {
+      return row.value;
+    }
+  };
+  const model = read('ttsModel');
+  const voices = read('ttsVoices');
+  return {
+    model: typeof model === 'string' ? model : undefined,
+    voices:
+      voices && typeof voices === 'object' && !Array.isArray(voices)
+        ? (voices as Record<string, string>)
+        : undefined,
+  };
+}
+
+/**
+ * The speech server config for one account, or null when TTS_URL is not set.
+ * A self-host account can select the model and the voices in Settings. In
+ * cloud mode the operator pays for the audio, so only the environment applies.
+ */
+function speechConfigFor(userId: string): OpenAiTtsConfig | null {
+  const cfg = openAiTtsConfigFromEnv();
+  if (!cfg) return null;
+  if (deploymentConfig.mode !== 'selfhost') return cfg;
+  return applySpeechChoice(cfg, readSpeechChoice(userId));
+}
+
 const app = new Hono();
+
+// GET /api/tts/options?language=es — what the Settings page shows for the
+// OpenAI-compatible speech server (#663): the model and the voice in use, and
+// the lists that the server offers. `configurable` is false with no TTS_URL,
+// in cloud mode, and for a language that the server does not speak.
+app.get('/options', async (c) => {
+  const userId = getCurrentUserId(c);
+  const lang = resolveLanguage(c.req.query('language'), userId);
+  const audio = getLanguageConfig(lang).pronunciation.audio;
+  const cfg = speechConfigFor(userId);
+  if (
+    !cfg ||
+    deploymentConfig.mode !== 'selfhost' ||
+    audio === 'none' ||
+    !audio.includes('google')
+  ) {
+    return c.json({ configurable: false });
+  }
+  const catalog = await loadSpeechCatalog(cfg);
+  return c.json({
+    configurable: true,
+    language: lang,
+    model: cfg.model,
+    voice: openAiTtsVoiceFor(cfg, lang),
+    models: catalog.models,
+    voices: catalog.voices,
+  });
+});
 
 // POST /api/tts — synthesize speech, returned as base64. Dispatches on the
 // language pack's pronunciation capability (#307 §3.2): Google Cloud TTS for
-// the national-language packs, self-hosted eSpeak NG for Esperanto, and an
+// the national-language packs (or the OpenAI-compatible server in TTS_URL,
+// #663), self-hosted eSpeak NG for Esperanto, and an
 // explicit no-audio answer for `audio: 'none'` languages (disputed or
 // reconstructed pronunciation), which must NOT trigger the client's
 // browser-voice fallback.
@@ -106,6 +185,58 @@ app.post(
       if (audio === 'none') {
         // No `fallback: true`: nothing should speak this language (#307 §3.2a).
         return c.json({ error: 'This language has no synthesized voice', noAudio: true }, 404);
+      }
+
+      // A self-hoster's own OpenAI-compatible speech server (#663). TTS_URL
+      // turns it on, and it then replaces Google for each pack with a Google
+      // voice. An eSpeak-only pack stays on eSpeak, because a general speech
+      // model cannot speak it. A `code:voice` entry in TTS_VOICE for that
+      // language is the opt-in.
+      const customTts = speechConfigFor(userId);
+      if (customTts && (audio.includes('google') || customTts.voices.has(lang))) {
+        const rateNum = typeof rate === 'number' ? rate : 0.9;
+        // The browser applies the rate, so the audio is the same for each rate.
+        const playbackRate = clampPlaybackRate(rateNum);
+        const voice = openAiTtsVoiceFor(customTts, lang);
+        const cache = getTtsCache();
+        // The server, the model, the voice and the format go in the key, so a
+        // change of backend does not replay audio from the old one.
+        const cacheKey = ttsCacheKey({
+          language: lang,
+          voice: `openai:${customTts.baseUrl}:${customTts.model}:${voice}:${customTts.format ?? 'auto'}`,
+          rate: 1,
+          text,
+        });
+        const hit = await cache.get(cacheKey);
+        if (hit) {
+          return c.json({
+            audioContent: Buffer.from(hit).toString('base64'),
+            contentType: sniffAudioContentType(hit) ?? 'audio/mp3',
+            playbackRate,
+            cached: true,
+          });
+        }
+
+        // The same meter as the Google path. A self-host plan has no limit.
+        const verdict = entitlements.reserve(userId, 'ttsCharsPerMonth', text.length);
+        if (!verdict.allowed) return planLimitResponse(c, verdict);
+        reservation = verdict.reservation;
+
+        let spoken: OpenAiTtsAudio;
+        try {
+          spoken = await synthesizeWithOpenAiTts(customTts, { text, language: lang, voice });
+        } catch (err) {
+          console.error('OpenAI-compatible TTS error:', err);
+          // `fallback: true` lets the client use a browser voice.
+          return c.json({ error: 'TTS server error', fallback: true }, 502);
+        }
+        earned = true;
+        await cache.put(cacheKey, spoken.bytes);
+        return c.json({
+          audioContent: Buffer.from(spoken.bytes).toString('base64'),
+          contentType: spoken.contentType,
+          playbackRate,
+        });
       }
 
       // Engine dispatch: packs declare their engines best-first. Today each

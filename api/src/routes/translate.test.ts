@@ -11,7 +11,7 @@ import {
 import type { CompletionOptions, LLMProvider, ProviderAccessOptions } from '../lib/llm';
 import { InMemoryTranslationBurstLimiter } from '../lib/rate-limit';
 import { getSpelreelsContext } from '../lib/spelreels';
-import { makeTranslateRoutes } from './translate';
+import { MAX_GLOSS_CHARS, makeTranslateRoutes } from './translate';
 
 const FREE: PlanLimits = {
   ...NO_STORAGE_LIMITS,
@@ -492,6 +492,25 @@ describe('refunds and burst protection', () => {
     expect(engine.getUsage('local', 'wordGlossesPerMonth')).toBe(1);
   });
 
+  test('limits the visible gloss when a model ignores the short-answer prompt', async () => {
+    const engine = makeEngine({ now: () => new Date('2026-07-15T12:00:00Z') });
+    const provider = new FakeProvider();
+    let pulled = 0;
+    provider.streamImpl = async function* () {
+      for (let index = 0; index < 100; index += 1) {
+        pulled += 1;
+        yield 'a long answer ';
+      }
+    };
+    const { app } = makeApp({ engine, provider });
+
+    const response = await post(app, '/gloss', { word: 'huis' });
+    const text = await response.text();
+    expect(text).toHaveLength(MAX_GLOSS_CHARS);
+    expect(pulled).toBeLessThan(100);
+    expect(engine.getUsage('local', 'wordGlossesPerMonth')).toBe(1);
+  });
+
   test('Free burst rejection happens before durable quota and provider work', async () => {
     const engine = makeEngine({ now: () => new Date('2026-07-15T12:00:00Z') });
     const limiter = new InMemoryTranslationBurstLimiter({
@@ -511,17 +530,11 @@ describe('refunds and burst protection', () => {
 });
 
 describe('gloss language setting', () => {
-  const PREVIEW_ENV = 'LECTOR_PREVIEW_GLOSS_LANGUAGES';
-  const savedPreview = process.env[PREVIEW_ENV];
-  beforeEach(() => {
-    process.env[PREVIEW_ENV] = 'es';
-  });
+  beforeEach(() => {});
   afterEach(() => {
     db.prepare(
       "DELETE FROM settings WHERE key IN ('glossLanguage', 'glossLanguageOverrides')",
     ).run();
-    if (savedPreview === undefined) delete process.env[PREVIEW_ENV];
-    else process.env[PREVIEW_ENV] = savedPreview;
   });
 
   test('passes the account glossLanguage to gloss, enrich, and translate prompts', async () => {
@@ -569,13 +582,12 @@ describe('gloss language setting', () => {
     }
   });
 
-  test('without the preview env a stored es gloss falls back to English prompts', async () => {
+  test('a stored gloss language that cannot gloss falls back to English prompts', async () => {
     db.prepare('INSERT OR REPLACE INTO settings (userId, key, value) VALUES (?, ?, ?)').run(
       'local',
       'glossLanguage',
-      JSON.stringify('es'),
+      JSON.stringify('la'),
     );
-    delete process.env['LECTOR_PREVIEW_GLOSS_LANGUAGES'];
     const engine = makeEngine({ now: () => new Date('2026-07-15T12:00:00Z'), compedPlan: 'cloud' });
     const { app, provider } = makeApp({ engine });
     expect((await post(app, '/gloss', { word: 'Hund', language: 'de' })).status).toBe(200);

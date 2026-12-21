@@ -396,6 +396,16 @@ describe('learning-data takeout', () => {
           bookId: 'takeout-lesson',
           language: 'de',
         },
+        {
+          id: 'takeout-assistant-vocab',
+          text: 'jeden tag',
+          type: 'phrase',
+          sentence: 'Ich lese jeden Tag.',
+          translation: 'every day',
+          state: 'level1',
+          language: 'de',
+          source: 'assistant',
+        },
       ],
       knownWords: [{ word: 'tag', state: 'known', domain: 'daily_life', language: 'de' }],
       clozeSentences: [
@@ -448,6 +458,10 @@ describe('learning-data takeout', () => {
     expect(before).toMatchObject({
       format: 'lector-learning-data',
       version: 1,
+      vocab: expect.arrayContaining([
+        expect.objectContaining({ id: 'takeout-vocab', source: null }),
+        expect.objectContaining({ id: 'takeout-assistant-vocab', source: 'assistant' }),
+      ]),
       lessons: [
         {
           id: 'takeout-lesson',
@@ -578,11 +592,48 @@ describe('restore is transactional (#237)', () => {
       {
         word: 'zzportable',
         language: 'af',
+        glossLanguage: 'en',
         senses: [{ partOfSpeech: 'noun', gloss: 'portable meaning' }],
         sourceSentence: 'private learner sentence',
         relatedForms: [{ form: 'zzportability', relation: 'derived from' }],
       },
     ]);
+  });
+
+  test('a restore keeps one entry for each gloss language of a word (#584)', async () => {
+    const entry = (glossLanguage: string | undefined, gloss: string) => ({
+      word: 'zzpair',
+      language: 'af',
+      ...(glossLanguage === undefined ? {} : { glossLanguage }),
+      senses: [{ partOfSpeech: 'noun', gloss }],
+    });
+
+    // An entry from a backup before #584 has no gloss language. Its meanings are English.
+    const response = await importData({
+      acceptedDictionaryEntries: [entry(undefined, 'dog'), entry('es', 'perro')],
+    });
+    expect(response.status).toBe(200);
+    expect(
+      db
+        .prepare(
+          `SELECT e.glossLanguage, s.gloss FROM cached_entries e
+           JOIN cached_senses s ON s.userId = e.userId AND s.word = e.word
+             AND s.language = e.language AND s.glossLanguage = e.glossLanguage
+           WHERE e.userId = 'local' AND e.word = 'zzpair' ORDER BY e.glossLanguage`,
+        )
+        .all(),
+    ).toEqual([
+      { glossLanguage: 'en', gloss: 'dog' },
+      { glossLanguage: 'es', gloss: 'perro' },
+    ]);
+
+    const exported = (await (await app.request('/')).json()) as {
+      acceptedDictionaryEntries: unknown[];
+    };
+    expect(exported.acceptedDictionaryEntries).toEqual([entry('en', 'dog'), entry('es', 'perro')]);
+
+    const unknown = await importData({ acceptedDictionaryEntries: [entry('zz', 'x')] });
+    expect(unknown.status).toBe(400);
   });
 
   test('invalid accepted dictionary content rejects before any restore write', async () => {
@@ -988,14 +1039,10 @@ describe('export/restore — takeout privacy', () => {
 });
 
 describe('export/restore — gloss language settings (#583)', () => {
-  const PREVIEW_ENV = 'LECTOR_PREVIEW_GLOSS_LANGUAGES';
-  const savedPreview = process.env[PREVIEW_ENV];
   const clean = () => {
     db.prepare(
       "DELETE FROM settings WHERE userId = 'local' AND key IN ('glossLanguage', 'glossLanguageOverrides', 'timezone')",
     ).run();
-    if (savedPreview === undefined) delete process.env[PREVIEW_ENV];
-    else process.env[PREVIEW_ENV] = savedPreview;
   };
   beforeEach(clean);
   afterEach(clean);
@@ -1008,7 +1055,6 @@ describe('export/restore — gloss language settings (#583)', () => {
     )?.value;
 
   test('the default and the overrides round-trip through export and restore', async () => {
-    process.env[PREVIEW_ENV] = 'es';
     db.prepare(
       "INSERT OR REPLACE INTO settings (userId, key, value) VALUES ('local', 'glossLanguage', ?)",
     ).run(JSON.stringify('es'));
@@ -1024,7 +1070,6 @@ describe('export/restore — gloss language settings (#583)', () => {
     ]);
 
     clean();
-    process.env[PREVIEW_ENV] = 'es';
     const res = await importData({ settings: gloss });
     expect(res.status).toBe(200);
     expect(((await res.json()) as { imported: { settings: number } }).imported.settings).toBe(2);
@@ -1032,23 +1077,7 @@ describe('export/restore — gloss language settings (#583)', () => {
     expect(JSON.parse(stored('glossLanguageOverrides')!)).toEqual({ grc: 'en', de: 'es' });
   });
 
-  test('a restore without the env skips the gloss rows it does not offer and keeps the rest', async () => {
-    const res = await importData({
-      settings: [
-        { key: 'glossLanguage', value: JSON.stringify('es') },
-        { key: 'glossLanguageOverrides', value: JSON.stringify({ de: 'es' }) },
-        { key: 'timezone', value: JSON.stringify('Europe/Berlin') },
-      ],
-    });
-    expect(res.status).toBe(200);
-    expect(((await res.json()) as { imported: { settings: number } }).imported.settings).toBe(1);
-    expect(stored('glossLanguage')).toBeUndefined();
-    expect(stored('glossLanguageOverrides')).toBeUndefined();
-    expect(stored('timezone')).toBe(JSON.stringify('Europe/Berlin'));
-  });
-
   test('a restore skips an override equal to its study language and a classical gloss', async () => {
-    process.env[PREVIEW_ENV] = 'es,grc';
     const res = await importData({
       settings: [
         { key: 'glossLanguageOverrides', value: JSON.stringify({ es: 'es' }) },
@@ -1127,5 +1156,144 @@ describe('export/restore — learner profile and onboarding history (#331)', () 
         )
         .get(),
     ).toEqual({ idempotencyKey: 'lookup-1' });
+  });
+});
+
+describe('journal restore keeps #616 fields safe', () => {
+  beforeEach(reset);
+  afterEach(reset);
+
+  const CRITIQUE = JSON.stringify({ strengths: ['Clear.'], weaknesses: ['Verb order.'] });
+
+  function seedJournal(id: string, extra: { critique?: string } = {}) {
+    db.prepare(
+      `INSERT INTO journal_entries
+        (id, title, body, correctedBody, corrections, revision, critique, status, wordCount,
+         entryDate, language, createdAt, updatedAt, userId)
+       VALUES (?, 'My title', 'Ek is moeg.', 'Ek is moeg.', '[]', 'My revision', ?, 'submitted', 3,
+         '2026-10-01', 'af', ?, ?, 'local')`,
+    ).run(id, extra.critique ?? CRITIQUE, TS, TS);
+  }
+
+  const journalRow = (id: string) =>
+    db.prepare('SELECT * FROM journal_entries WHERE id = ?').get(id) as Record<string, unknown>;
+
+  // A row exactly as an export made before #616 writes it: no title, revision or critique key.
+  const preTitleBackupRow = (id: string) => ({
+    id,
+    body: 'Ek is moeg.',
+    correctedBody: 'Ek is moeg.',
+    corrections: '[]',
+    status: 'submitted',
+    wordCount: 3,
+    language: 'af',
+    entryDate: '2026-10-01',
+    createdAt: TS,
+    updatedAt: TS,
+  });
+
+  test('a backup without the new keys keeps the current title, revision and critique', async () => {
+    seedJournal('j1');
+    const response = await importData({ journalEntries: [preTitleBackupRow('j1')] });
+    expect(response.status).toBe(200);
+    expect(journalRow('j1')).toMatchObject({
+      title: 'My title',
+      revision: 'My revision',
+      critique: CRITIQUE,
+    });
+  });
+
+  test('an explicit null in a new-format backup clears the field', async () => {
+    seedJournal('j1');
+    const response = await importData({
+      journalEntries: [{ ...preTitleBackupRow('j1'), title: null, revision: null, critique: null }],
+    });
+    expect(response.status).toBe(200);
+    expect(journalRow('j1')).toMatchObject({ title: null, revision: null, critique: null });
+  });
+
+  test('a present value in the backup replaces the current one', async () => {
+    seedJournal('j1');
+    const response = await importData({
+      journalEntries: [{ ...preTitleBackupRow('j1'), title: 'Old title', revision: 'Old rev' }],
+    });
+    expect(response.status).toBe(200);
+    expect(journalRow('j1')).toMatchObject({
+      title: 'Old title',
+      revision: 'Old rev',
+      critique: CRITIQUE,
+    });
+  });
+
+  test('rejects a critique that is not JSON text, and writes nothing', async () => {
+    for (const critique of ['not json', 42, { strengths: [] }]) {
+      const response = await importData({
+        journalEntries: [{ ...preTitleBackupRow('bad'), critique }],
+      });
+      expect(response.status).toBe(400);
+      expect(((await response.json()) as { error: string }).error).toContain(
+        'journalEntries.critique',
+      );
+    }
+    expect(db.prepare("SELECT COUNT(*) AS n FROM journal_entries WHERE id = 'bad'").get()).toEqual({
+      n: 0,
+    });
+  });
+
+  test('rejects a revision that is not a string', async () => {
+    const response = await importData({
+      journalEntries: [{ ...preTitleBackupRow('bad'), revision: 7 }],
+    });
+    expect(response.status).toBe(400);
+  });
+
+  test('trims a restored title and cuts it to 120 units, so the editor can save the row again', async () => {
+    const long = `  ${'a'.repeat(119)}😀tail  `;
+    const response = await importData({
+      journalEntries: [{ ...preTitleBackupRow('long'), status: 'draft', title: long }],
+    });
+    expect(response.status).toBe(200);
+    const title = journalRow('long').title as string;
+    // 119 + the emoji would be 121 units: the cut drops the whole pair, never half of it.
+    expect(title).toBe('a'.repeat(119));
+
+    const blank = await importData({
+      journalEntries: [{ ...preTitleBackupRow('blank'), title: '   ' }],
+    });
+    expect(blank.status).toBe(200);
+    expect(journalRow('blank').title).toBeNull();
+  });
+
+  test('a same-content restore counts title, revision and critique on both sides', async () => {
+    // An entry whose critique alone is larger than the whole Free total.
+    const big = JSON.stringify({ strengths: ['x'.repeat(4_000)], weaknesses: [] });
+    seedJournal('j1', { critique: big });
+    const restoreEngine = setEntitlementsEngineForTests(
+      makeEntitlements({
+        enforced: true,
+        freeTierEnabled: true,
+        exemptEmails: new Set(),
+        prices: [],
+        planLimits: {
+          free: { ...LIMITED, maxJournalTextBytesTotal: 1_000, maxJournalEntryBytes: 1_000 },
+          cloud: LIMITED,
+          plus: LIMITED,
+        },
+        resolveEmail: () => null,
+        isByok: () => false,
+        compedPlan: () => null,
+        now: () => new Date('2026-07-15T12:00:00Z'),
+      }),
+    );
+    try {
+      const response = await importData({
+        journalEntries: [
+          { ...preTitleBackupRow('j1'), title: 'My title', revision: 'My revision', critique: big },
+        ],
+      });
+      expect(response.status).toBe(200);
+    } finally {
+      restoreEngine();
+    }
   });
 });

@@ -69,7 +69,7 @@ The Word lookup setting is in browser storage, key `lector-word-panel-style`. It
 1. Exact key in `dictionary-{lang}.db` `entries`. With a gloss language other than English, the pack is `dictionary-{lang}-{gloss}.db`.
 2. Inflection table. Then the lemma row.
 3. Language rules. Esperanto uses morphology. The Koine-Greek pack (`grc`) folds marks. Afrikaans strips affixes.
-4. User cache in `cached_entries`. Only an English gloss reads this step.
+4. User cache in `cached_entries`. The step reads only the rows of the gloss language.
 
 If the pack file does not exist, the curated steps skip. Only the user cache can hit.
 
@@ -77,13 +77,13 @@ If the pack file does not exist, the curated steps skip. Only the user cache can
 
 Each prompt writes in the gloss language of the study language. `resolveGlossLanguage` decides it. See [Gloss language](settings.md#gloss-language). With English, every prompt is the same text as before #583.
 
-A curated pack has one gloss language. `dictionary-{lang}.db` holds English meanings. A pair pack, `dictionary-{lang}-{gloss}.db`, holds meanings in another gloss language (#586). For example, `dictionary-en-es.db` holds English words with Spanish meanings. `cached_entries` holds English meanings, and its key has no gloss language.
+A curated pack has one gloss language. `dictionary-{lang}.db` holds English meanings. A pair pack, `dictionary-{lang}-{gloss}.db`, holds meanings in another gloss language (#586). For example, `dictionary-en-es.db` holds English words with Spanish meanings. The key of `cached_entries` holds the gloss language (#584). A row from before #584 has the gloss language `en`.
 
 When the gloss language of the study language is not English:
 
-- `GET /api/dictionary/lookup` reads only the pair pack for the study language and the gloss language. It does not read `cached_entries`.
-- If the pair pack does not exist, the lookup returns a miss. The client then asks the LLM.
-- `POST /api/dictionary/cache` stores nothing and returns `cached: false`.
+- `GET /api/dictionary/lookup` reads the pair pack for the study language and the gloss language. It then reads the rows of that gloss language in `cached_entries`.
+- If the pair pack does not exist, only the user cache can hit. On a miss, the client asks the LLM.
+- `POST /api/dictionary/cache` stores the entry with that gloss language. The server sets the gloss language from the settings. It does not use a value from the client.
 
 The build writes a pair pack with `--lang en --gloss es`. The release does not publish a pair pack yet, and `dict.env` has no pin for one. To use a pair pack, put the file into `DICT_DIR`.
 
@@ -157,7 +157,9 @@ sequenceDiagram
     API->>LLM: completeJson task context-rich
   end
   LLM-->>Read: translation plus senses
-  alt Dict entry already shown
+  alt Another lookup has started
+    Read->>Read: Ignore the late response
+  else Dict entry already shown
     Read->>Drawer: aiContextTranslation only
   else No dict entry
     Read->>Drawer: overwrite translation
@@ -179,6 +181,7 @@ sequenceDiagram
 ### Branches
 
 - Nested lookup keeps the original sentence. If the nested word is not in that sentence, the drawer hides the In-context action.
+- The reader also ignores errors from an earlier lookup so they cannot interrupt the current one.
 - Practice replaces the shown gloss and clears `dictEntry`.
 - Managed Free meters `contextTranslationsPerDay` and uses a short prompt.
 - Paid and BYOK use `llmRequestsPerMonth` and a rich word entry.
@@ -267,7 +270,7 @@ When the user marks Known, sets a level, or adds to Anki, the client stores a tr
 ```mermaid
 flowchart TD
   accept[Known, level 1 to 4, or Anki] --> persist[persistAcceptedTranslation]
-  persist --> skip{Phrase or dict hit?}
+  persist --> skip{Phrase, or the selected meaning is not the AI meaning?}
   skip -->|yes| stop[No cache write]
   skip -->|no| cache[cacheAcceptedTranslation]
   cache --> inv[invalidateLookupCache]
@@ -285,3 +288,27 @@ flowchart TD
 Ignore does not write the cache. A cache hit shows the learned pill.
 
 Tests: `e2e/translation-cache.spec.ts`.
+
+## Meaning to save
+
+**App domain:** Translation
+
+A single word can have three meanings in the drawer: the dictionary entry, the AI translation, and text that the user writes. The user selects one. An accept action saves the selected meaning as the `translation` of the vocabulary entry. The accept actions are Known, a level, Save, and Add to Anki.
+
+- A new AI translation becomes the selected meaning. The dictionary entry stays as an option. This applies to In context and to Re-translate with AI.
+- When the drawer has one meaning, it shows only the free text entry. Empty free text keeps the meaning that the drawer shows.
+- When the drawer has a dictionary entry and an AI translation, it shows a radio selection. The selection has the two meanings and the free text entry.
+- On a saved word, a change of the selection saves the meaning immediately. On a word that is not saved, the selection waits for an accept action.
+- When the selected meaning is the AI translation, the accept also writes it to `cached_entries`. For a dictionary word, the cache row holds the accepted text as one sense.
+- `GET /api/dictionary/lookup` returns that row as `learned`, next to the dictionary entry. The next lookup then shows the AI translation with no AI call.
+- When the word opens again, the saved meaning selects its source. A saved meaning that is not the dictionary text or the AI text shows as free text.
+- A phrase has one meaning, and the drawer shows no selection for it.
+
+| Role | Path | Function |
+| --- | --- | --- |
+| Logic | `src/app/read/meaning.ts` | `acceptedMeaning`, `activeMeaningChoice`, `aiMeaning`, `dictionaryMeaning` |
+| Reader | `src/app/read/[bookId]/page.tsx` | `chooseMeaning`, `saveSelectedMeaning`, `acceptExistingEntry` |
+| Drawer | `src/components/TranslationDrawer/components/MeaningChoice/index.tsx` | `MeaningChoice` |
+| Engine | `api/src/lib/dictionary-db.ts` | `lookupAcceptedMeaning` |
+
+Tests: `src/app/read/meaning.test.ts`, `api/src/routes/dictionary.test.ts`, `e2e/accepted-meaning.spec.ts`.

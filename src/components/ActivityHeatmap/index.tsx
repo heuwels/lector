@@ -1,31 +1,37 @@
 'use client';
 
 import { useMemo } from 'react';
+import { getFormatter, useFormatter, useTranslations } from '@/i18n';
 import { useIsDark } from '@/utils/hooks';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { DAYS_OF_WEEK } from './constants';
 import { darkColorScheme, lightColorScheme } from './theme';
-import { type ActivityHeatmapProps, type ActivityParts, type HeatmapCell } from './types';
+import {
+  type ActivityHeatmapProps,
+  type ActivityParts,
+  type ActivityUnit,
+  type HeatmapCell,
+} from './types';
 import { buildHeatmapGrid, getColor, localEndDate } from './utils';
 
 // The activities that fold into a day's composite count, in display order. Each
-// gets a colour dot in the tooltip; `suffix` distinguishes reading (minutes).
+// gets a colour dot in the tooltip; `minutes` distinguishes reading (minutes).
+// The name of each activity is the message `stats.heatmap.types.<key>`.
 const ACTIVITY_TYPES: {
   key: keyof ActivityParts;
-  label: string;
   color: string;
-  suffix?: string;
+  minutes?: boolean;
 }[] = [
-  { key: 'dictionaryLookups', label: 'Lookups', color: '#2f8a76' },
-  { key: 'clozePracticed', label: 'Cloze', color: '#c0744f' },
-  { key: 'minutesRead', label: 'Reading', color: '#cf9a3d', suffix: ' min' },
-  { key: 'ankiReviews', label: 'Anki', color: '#8a9a5b' },
+  { key: 'dictionaryLookups', color: '#2f8a76' },
+  { key: 'clozePracticed', color: '#c0744f' },
+  { key: 'minutesRead', color: '#cf9a3d', minutes: true },
+  { key: 'ankiReviews', color: '#8a9a5b' },
 ];
 
 // "Sat, 14 Jun 2026" — parse the parts so there's no UTC day-shift.
 function formatFullDate(dateStr: string): string {
   const [y, m, d] = dateStr.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('en-US', {
+  return getFormatter().dateTime(new Date(y, m - 1, d), {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
@@ -33,9 +39,13 @@ function formatFullDate(dateStr: string): string {
   });
 }
 
-function DayCell({ day, unit, color }: { day: HeatmapCell; unit: string; color: string }) {
+function DayCell({ day, unit, color }: { day: HeatmapCell; unit: ActivityUnit; color: string }) {
+  const t = useTranslations('stats.heatmap');
+  const format = useFormatter();
   const rows = day.parts
-    ? ACTIVITY_TYPES.map((t) => ({ ...t, value: day.parts![t.key] })).filter((r) => r.value > 0)
+    ? ACTIVITY_TYPES.map((type) => ({ ...type, value: day.parts![type.key] })).filter(
+        (r) => r.value > 0,
+      )
     : [];
 
   return (
@@ -61,22 +71,19 @@ function DayCell({ day, unit, color }: { day: HeatmapCell; unit: string; color: 
                 <div key={r.key} className="flex items-center justify-between gap-4">
                   <span className="flex items-center gap-1.5">
                     <span className="size-2 rounded-full" style={{ backgroundColor: r.color }} />
-                    <span className="text-background/75">{r.label}</span>
+                    <span className="text-background/75">{t(`types.${r.key}`)}</span>
                   </span>
                   <span className="font-medium tabular-nums">
-                    {r.value.toLocaleString()}
-                    {r.suffix ?? ''}
+                    {r.minutes ? t('minutes', { count: r.value }) : format.number(r.value)}
                   </span>
                 </div>
               ))}
             </div>
           ) : (
-            <div className="text-background/70">No activity</div>
+            <div className="text-background/70">{t('noActivity')}</div>
           )
         ) : (
-          <div className="text-background/75">
-            {day.count.toLocaleString()} {unit}
-          </div>
+          <div className="text-background/75">{t('dayTotal', { unit, count: day.count })}</div>
         )}
       </TooltipContent>
     </Tooltip>
@@ -89,6 +96,7 @@ export default function ActivityHeatmap({
   endDate,
   colorScheme: colorSchemeProp,
 }: ActivityHeatmapProps) {
+  const t = useTranslations('stats.heatmap');
   const isDark = useIsDark();
   const colorScheme = colorSchemeProp || (isDark ? darkColorScheme : lightColorScheme);
   const { weeks, maxCount, monthLabels, totalActivity, activeDays } = useMemo(() => {
@@ -108,9 +116,9 @@ export default function ActivityHeatmap({
     <TooltipProvider delay={120} closeDelay={0}>
       <div data-testid="activity-heatmap" className="panel p-6">
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="text-lg font-semibold text-foreground">Activity</h3>
+          <h3 className="text-lg font-semibold text-foreground">{t('heading')}</h3>
           <div data-testid="activity-heatmap-total" className="text-sm text-muted-foreground">
-            {totalActivity.toLocaleString()} {unit} in the last year
+            {t('total', { unit, count: totalActivity })}
           </div>
         </div>
 
@@ -124,7 +132,7 @@ export default function ActivityHeatmap({
                 className="text-xs text-muted-foreground"
                 style={{ gridColumn: `span ${month.span}` }}
               >
-                {month.label}
+                {t(`months.${month.label}`)}
               </div>
             ))}
         </div>
@@ -139,7 +147,7 @@ export default function ActivityHeatmap({
                 className="flex h-[12px] items-center"
                 style={{ visibility: i % 2 === 1 ? 'visible' : 'hidden' }}
               >
-                {day}
+                {t(`weekdays.${day}`)}
               </div>
             ))}
           </div>
@@ -168,7 +176,7 @@ export default function ActivityHeatmap({
 
         {/* Legend */}
         <div className="mt-4 flex items-center justify-end gap-2 text-xs text-muted-foreground">
-          <span>Less</span>
+          <span>{t('less')}</span>
           <div className="flex gap-[2px]">
             <div
               className="h-[12px] w-[12px] rounded-sm"
@@ -191,20 +199,24 @@ export default function ActivityHeatmap({
               style={{ backgroundColor: colorScheme.level4 }}
             />
           </div>
-          <span>More</span>
+          <span>{t('more')}</span>
         </div>
 
         {/* Stats row */}
         <div className="mt-4 flex gap-6 border-t border-border pt-4">
           <div className="text-sm">
-            <span className="text-muted-foreground">Active days: </span>
-            <span className="font-medium text-foreground">{activeDays}</span>
+            {t.rich('activeDays', {
+              count: activeDays,
+              label: (chunks) => <span className="text-muted-foreground">{chunks}</span>,
+              value: (chunks) => <span className="font-medium text-foreground">{chunks}</span>,
+            })}
           </div>
           <div className="text-sm">
-            <span className="text-muted-foreground">Avg per active day: </span>
-            <span className="font-medium text-foreground">
-              {activeDays > 0 ? Math.round(totalActivity / activeDays).toLocaleString() : 0}
-            </span>
+            {t.rich('average', {
+              count: activeDays > 0 ? Math.round(totalActivity / activeDays) : 0,
+              label: (chunks) => <span className="text-muted-foreground">{chunks}</span>,
+              value: (chunks) => <span className="font-medium text-foreground">{chunks}</span>,
+            })}
           </div>
         </div>
       </div>

@@ -1,35 +1,40 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
+import { useInterfaceDirection, type TextDirection } from '@/i18n';
+import { LANGUAGES, type LanguageCode } from '@/lib/languages';
 import { useActiveLanguage } from '@/utils/hooks';
 
 /**
- * Target-language text rendered inside the English UI (#253).
+ * Text in one language, inside an interface in a different language (#253, #593).
  *
- * The reader sets `dir` on the article and everything inside inherits it
- * (ReaderArticle, TranscriptReader). Every other surface is the opposite case:
- * an English page with one Arabic word, sentence or headword dropped into it,
- * and there the base direction is wrong for that run.
+ * Two directions meet here, and neither is fixed:
  *
- * Two things go wrong without this, and neither is subtle:
+ *  - The direction of the interface comes from the interface locale. The
+ *    provider sets it on `<html dir>`.
+ *  - The direction of the text comes from the language of the text. By default
+ *    that is the study language. Pass `language` for a different one, for
+ *    example the English translation of a cloze sentence.
+ *
+ * An Arabic word inside an English interface and an English word inside an
+ * Arabic interface are the same problem. Without isolation, two things go wrong:
  *
  *  - Punctuation MOVES. The Unicode bidi algorithm resolves a neutral character
- *    against the surrounding paragraph, so a full stop after an Arabic sentence
- *    inside an ltr block renders on the LEFT of the sentence, which is the
- *    wrong end. A quoted "مدرسة" loses its quotes to the far side, and a
- *    parenthesis flips into the mirror bracket at the wrong end of the run.
- *  - Mixed runs REORDER. An English gloss beside an Arabic headword, or a Latin
- *    loanword inside an Arabic sentence, gets pulled to whichever end the
- *    paragraph direction dictates rather than staying where it was written.
+ *    against the surrounding paragraph. A full stop after an Arabic sentence
+ *    inside an ltr block renders on the LEFT of the sentence. A full stop after
+ *    an English sentence inside an rtl block renders on its RIGHT. Quotes and
+ *    parentheses move to the far side in the same way.
+ *  - Mixed runs REORDER. A run in the other direction gets pulled to whichever
+ *    end the paragraph direction dictates, rather than staying where it was
+ *    written.
  *
- * `<bdi>` is the element for exactly this: it isolates the run so its direction
- * cannot leak out and the paragraph's cannot leak in. `dir` gives the run its
- * own base direction, and `lang` lets the browser pick Arabic shaping and font
- * fallback rather than guessing from the code points.
+ * `<bdi>` isolates the run, so its direction cannot leak out and the
+ * paragraph's cannot leak in. `dir` gives the run its own base direction, and
+ * `lang` lets the browser pick shaping and font fallback.
  *
- * A no-op for every ltr pack beyond an extra inline element, so call sites do
- * not branch on the language.
+ * The reader sets `dir` on the article itself (ReaderArticle, TranscriptReader),
+ * so it does not need this component.
  */
 export default function TargetText({
   children,
@@ -37,6 +42,7 @@ export default function TargetText({
   as = 'bdi',
   title,
   testId,
+  language,
 }: {
   children: ReactNode;
   className?: string;
@@ -44,23 +50,58 @@ export default function TargetText({
   as?: 'bdi' | 'div' | 'p' | 'span';
   title?: string;
   testId?: string;
+  /** The language of the text. The default is the active study language. */
+  language?: LanguageCode;
 }) {
-  const pack = useActiveLanguage();
-  // A block-level element cannot be a <bdi>, so isolation comes from the CSS
-  // property instead. `dir` alone would not isolate — it sets the base
-  // direction and still lets a neighbouring run reorder against it.
+  const activePack = useActiveLanguage();
+  const interfaceDirection = useInterfaceDirection();
+  const pack = language ? LANGUAGES[language] : activePack;
   const Tag = as;
-  const isolate = as === 'bdi' ? undefined : ('isolate' as const);
   return (
     <Tag
-      dir={pack.script.direction}
-      lang={pack.script.bcp47}
+      {...targetTextAttributes({
+        as,
+        interfaceDirection,
+        textDirection: pack.script.direction,
+        lang: pack.script.bcp47,
+      })}
       className={className}
       title={title}
       data-testid={testId}
-      style={isolate ? { unicodeBidi: isolate } : undefined}
     >
       {children}
     </Tag>
   );
+}
+
+/**
+ * The attributes of the element. The text always gets its own `dir`, because
+ * the interface direction can be either one. `data-interface-dir` records the
+ * direction around the run when the two differ, for a test and for CSS.
+ */
+export function targetTextAttributes({
+  as,
+  interfaceDirection,
+  textDirection,
+  lang,
+}: {
+  as: 'bdi' | 'div' | 'p' | 'span';
+  interfaceDirection: TextDirection;
+  textDirection: TextDirection;
+  lang: string;
+}): {
+  dir: TextDirection;
+  lang: string;
+  style?: CSSProperties;
+  'data-interface-dir'?: TextDirection;
+} {
+  return {
+    dir: textDirection,
+    lang,
+    // A block-level element cannot be a <bdi>, so isolation comes from the CSS
+    // property. `dir` alone does not isolate: it sets the base direction and
+    // still lets a neighbouring run reorder against it.
+    ...(as === 'bdi' ? {} : { style: { unicodeBidi: 'isolate' } }),
+    ...(textDirection === interfaceDirection ? {} : { 'data-interface-dir': interfaceDirection }),
+  };
 }

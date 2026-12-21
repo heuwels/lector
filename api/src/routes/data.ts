@@ -3,6 +3,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { createMiddleware } from 'hono/factory';
 import { db } from '../db';
 import { getCurrentUserId } from '../lib/user';
+import { normalizeTitle } from '../lib/journal-fields';
 import {
   isGlossPolicyRejection,
   REDACTION_SENTINEL,
@@ -332,6 +333,35 @@ function existingBytesById(
   return existing;
 }
 
+/** title / revision / critique of the rows a restore will touch, keyed by id. */
+function existingJournalExtras(
+  userId: string,
+  ids: readonly string[],
+): Map<string, { title: string | null; revision: string | null; critique: string | null }> {
+  const unique = [...new Set(ids)];
+  const kept = new Map<
+    string,
+    { title: string | null; revision: string | null; critique: string | null }
+  >();
+  for (let offset = 0; offset < unique.length; offset += 350) {
+    const chunk = unique.slice(offset, offset + 350);
+    const placeholders = chunk.map(() => '?').join(',');
+    const rows = db
+      .prepare(
+        `SELECT id, title, revision, critique FROM journal_entries
+         WHERE userId = ? AND id IN (${placeholders})`,
+      )
+      .all(userId, ...chunk) as Array<{
+      id: string;
+      title: string | null;
+      revision: string | null;
+      critique: string | null;
+    }>;
+    for (const row of rows) kept.set(row.id, row);
+  }
+  return kept;
+}
+
 function byteGrowthStats<T>(
   rows: ReadonlyMap<string, T>,
   existing: ReadonlyMap<string, number>,
@@ -353,7 +383,7 @@ function byteGrowthStats<T>(
 function existingAcceptedBytes(userId: string): Map<string, number> {
   const rows = db
     .prepare(
-      `SELECT e.word, e.language,
+      `SELECT e.word, e.language, e.glossLanguage,
         length(CAST(e.word AS BLOB)) +
         length(CAST(COALESCE(e.ipa, '') AS BLOB)) +
         length(CAST(COALESCE(e.etymology, '') AS BLOB)) +
@@ -361,21 +391,23 @@ function existingAcceptedBytes(userId: string): Map<string, number> {
         COALESCE(s.bytes, 0) + COALESCE(r.bytes, 0) AS bytes
        FROM cached_entries e
        LEFT JOIN (
-         SELECT userId, word, language, SUM(
+         SELECT userId, word, language, glossLanguage, SUM(
            length(CAST(COALESCE(pos, '') AS BLOB)) + length(CAST(gloss AS BLOB))
          ) AS bytes
-         FROM cached_senses GROUP BY userId, word, language
-       ) s ON s.userId = e.userId AND s.word = e.word AND s.language = e.language
+         FROM cached_senses GROUP BY userId, word, language, glossLanguage
+       ) s ON s.userId = e.userId AND s.word = e.word AND s.language = e.language AND s.glossLanguage = e.glossLanguage
        LEFT JOIN (
-         SELECT userId, word, language, SUM(
+         SELECT userId, word, language, glossLanguage, SUM(
            length(CAST(related_word AS BLOB)) + length(CAST(relation AS BLOB))
          ) AS bytes
-         FROM cached_related_forms GROUP BY userId, word, language
-       ) r ON r.userId = e.userId AND r.word = e.word AND r.language = e.language
+         FROM cached_related_forms GROUP BY userId, word, language, glossLanguage
+       ) r ON r.userId = e.userId AND r.word = e.word AND r.language = e.language AND r.glossLanguage = e.glossLanguage
        WHERE e.userId = ?`,
     )
-    .all(userId) as Array<{ word: string; language: string; bytes: number }>;
-  return new Map(rows.map((row) => [`${row.language}\0${row.word}`, row.bytes]));
+    .all(userId) as Array<{ word: string; language: string; glossLanguage: string; bytes: number }>;
+  return new Map(
+    rows.map((row) => [`${row.language}\0${row.glossLanguage}\0${row.word}`, row.bytes]),
+  );
 }
 
 // Restores must uphold the folded-key invariant (#289): a backup made before
@@ -518,6 +550,7 @@ app.post(
       }
       error ??= validateOptionalTimestamp(row, 'createdAt', 'lessons');
       error ??= validateOptionalTimestamp(row, 'lastReadAt', 'lessons');
+      error ??= validateOptionalTimestamp(row, 'completedAt', 'lessons');
       if (error) return c.json({ error }, 400);
     }
 
@@ -666,6 +699,22 @@ app.post(
     for (const row of data.journalEntries ?? []) {
       if (typeof row.body !== 'string') {
         return c.json({ error: 'journalEntries.body must be a string' }, 400);
+      }
+      if (row.title !== undefined && row.title !== null && typeof row.title !== 'string') {
+        return c.json({ error: 'journalEntries.title must be a string or null' }, 400);
+      }
+      if (row.revision !== undefined && row.revision !== null && typeof row.revision !== 'string') {
+        return c.json({ error: 'journalEntries.revision must be a string or null' }, 400);
+      }
+      if (row.critique !== undefined && row.critique !== null) {
+        if (typeof row.critique !== 'string') {
+          return c.json({ error: 'journalEntries.critique must be JSON text or null' }, 400);
+        }
+        try {
+          JSON.parse(row.critique);
+        } catch {
+          return c.json({ error: 'journalEntries.critique must be valid JSON text' }, 400);
+        }
       }
       if (row.status !== 'draft' && row.status !== 'submitted') {
         return c.json({ error: "journalEntries.status must be 'draft' or 'submitted'" }, 400);
@@ -929,10 +978,25 @@ app.post(
     }
     const finalCloze = new Map<string, RestoreRow>();
     for (const row of data.clozeSentences ?? []) finalCloze.set(row.id as string, row);
+    // A backup made before #616 has no title, revision or critique. An absent
+    // key keeps the value the row already has. A key that is present, null
+    // included, is the backup's statement of the row and wins. Titles follow
+    // the editor's rule (trimmed, at most 120 units), so the row saves again.
+    const journalKept = existingJournalExtras(
+      userId,
+      (data.journalEntries ?? []).map((row) => row.id as string),
+    );
     const finalJournal = new Map<string, RestoreRow>();
     for (const row of data.journalEntries ?? []) {
+      const kept = journalKept.get(row.id as string);
+      const pick = (key: 'title' | 'revision' | 'critique') =>
+        key in row ? (row[key] ?? null) : (kept?.[key] ?? null);
+      const title = pick('title');
       finalJournal.set(row.id as string, {
         ...row,
+        title: typeof title === 'string' ? normalizeTitle(title) : null,
+        revision: pick('revision'),
+        critique: pick('critique'),
         correctedBody: row.correctedBody ?? null,
         corrections: row.corrections ?? null,
       });
@@ -988,7 +1052,7 @@ app.post(
     const finalAccepted = new Map<string, CacheAcceptedInput>();
     for (const entry of acceptedDictionaryEntries) {
       const identity = acceptedCacheIdentity(entry);
-      finalAccepted.set(`${identity.language}\0${identity.word}`, entry);
+      finalAccepted.set(`${identity.language}\0${identity.glossLanguage}\0${identity.word}`, entry);
     }
 
     const referenceChecks = [
@@ -1063,9 +1127,12 @@ app.post(
     );
     const journalBefore = existingBytesById(
       'journal_entries',
-      `length(CAST(body AS BLOB)) +
+      `length(CAST(COALESCE(title, '') AS BLOB)) +
+       length(CAST(body AS BLOB)) +
        length(CAST(COALESCE(correctedBody, '') AS BLOB)) +
-       length(CAST(COALESCE(corrections, '') AS BLOB))`,
+       length(CAST(COALESCE(corrections, '') AS BLOB)) +
+       length(CAST(COALESCE(revision, '') AS BLOB)) +
+       length(CAST(COALESCE(critique, '') AS BLOB))`,
       userId,
       [...finalJournal.keys()],
     );
@@ -1233,12 +1300,13 @@ app.post(
 
       if (data.lessons?.length) {
         const stmt = db.prepare(`
-      INSERT INTO lessons (id, collectionId, title, sortOrder, textContent, progress_scrollPosition, progress_percentComplete, wordCount, segmentWords, language, createdAt, lastReadAt, userId)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO lessons (id, collectionId, title, sortOrder, textContent, progress_scrollPosition, progress_percentComplete, completedAt, wordCount, segmentWords, language, createdAt, lastReadAt, userId)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(userId, id) DO UPDATE SET
         collectionId = excluded.collectionId, title = excluded.title, sortOrder = excluded.sortOrder,
         textContent = excluded.textContent, progress_scrollPosition = excluded.progress_scrollPosition,
-        progress_percentComplete = excluded.progress_percentComplete, wordCount = excluded.wordCount,
+        progress_percentComplete = excluded.progress_percentComplete, completedAt = excluded.completedAt,
+        wordCount = excluded.wordCount,
         segmentWords = excluded.segmentWords,
         language = excluded.language, createdAt = excluded.createdAt, lastReadAt = excluded.lastReadAt
     `);
@@ -1252,6 +1320,7 @@ app.post(
             textContent,
             l.progress_scrollPosition || 0,
             l.progress_percentComplete || 0,
+            l.completedAt ?? null,
             l.wordCount || countWords(textContent, packFor(l.language)),
             // Derived here, never taken from the envelope: the restoring
             // instance's segmenter is the authority, and an uploaded list is
@@ -1323,14 +1392,15 @@ app.post(
 
       if (data.vocab?.length) {
         const stmt = db.prepare(`
-      INSERT INTO vocab (id, text, type, sentence, translation, state, stateUpdatedAt, reviewCount, bookId, chapter, language, createdAt, pushedToAnki, ankiNoteId, userId)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO vocab (id, text, type, sentence, translation, state, stateUpdatedAt, reviewCount, bookId, chapter, language, createdAt, pushedToAnki, ankiNoteId, userId, source)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(userId, id) DO UPDATE SET
         text = excluded.text, type = excluded.type, sentence = excluded.sentence,
         translation = excluded.translation, state = excluded.state, stateUpdatedAt = excluded.stateUpdatedAt,
         reviewCount = excluded.reviewCount, bookId = excluded.bookId, chapter = excluded.chapter,
         language = excluded.language, createdAt = excluded.createdAt,
-        pushedToAnki = excluded.pushedToAnki, ankiNoteId = excluded.ankiNoteId
+        pushedToAnki = excluded.pushedToAnki, ankiNoteId = excluded.ankiNoteId,
+        source = excluded.source
     `);
 
         for (const v of data.vocab) {
@@ -1350,6 +1420,7 @@ app.post(
             v.pushedToAnki ? 1 : 0,
             v.ankiNoteId || null,
             userId,
+            v.source === 'assistant' ? 'assistant' : null,
           );
           results.vocab++;
         }
@@ -1414,11 +1485,12 @@ app.post(
       if (data.journalEntries?.length) {
         const stmt = db.prepare(`
           INSERT INTO journal_entries
-            (id, body, correctedBody, corrections, status, wordCount, entryDate, language, createdAt, updatedAt, userId)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (id, title, body, correctedBody, corrections, revision, critique, status, wordCount, entryDate, language, createdAt, updatedAt, userId)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           ON CONFLICT(userId, id) DO UPDATE SET
-            body = excluded.body, correctedBody = excluded.correctedBody,
-            corrections = excluded.corrections, status = excluded.status,
+            title = excluded.title, body = excluded.body, correctedBody = excluded.correctedBody,
+            corrections = excluded.corrections, revision = excluded.revision,
+            critique = excluded.critique, status = excluded.status,
             wordCount = excluded.wordCount, entryDate = excluded.entryDate,
             language = excluded.language, createdAt = excluded.createdAt,
             updatedAt = excluded.updatedAt
@@ -1426,11 +1498,16 @@ app.post(
         for (const entry of data.journalEntries) {
           const now = new Date().toISOString();
           const wordCount = countTypedWords(entry.body, packFor(entry.language));
+          // finalJournal holds the merged title, revision and critique (see above).
+          const merged = finalJournal.get(entry.id as string) ?? entry;
           stmt.run(
             entry.id,
+            merged.title ?? null,
             entry.body,
             entry.correctedBody ?? null,
             entry.corrections ?? null,
+            merged.revision ?? null,
+            merged.critique ?? null,
             entry.status,
             wordCount,
             entry.entryDate,

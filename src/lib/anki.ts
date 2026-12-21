@@ -11,6 +11,7 @@ import { foldWord, wrapWholeWord, type LanguageConfig } from './languages';
 import { getActivePack } from './data-layer';
 import type { WordState } from '@/types';
 import { apiFetch } from './api-base';
+import { getTranslator } from '@/i18n/translator';
 
 const DEFAULT_ANKI_CONNECT_URL = 'http://localhost:8765';
 
@@ -168,13 +169,15 @@ async function ankiRequest<T>(action: string, params?: Record<string, unknown>):
   });
 
   if (!response.ok) {
-    throw new Error(`AnkiConnect error: ${response.status}`);
+    throw new Error(
+      getTranslator('shared.anki')('connectError', { detail: String(response.status) }),
+    );
   }
 
   const data = (await response.json()) as AnkiConnectResponse<T>;
 
   if (data.error) {
-    throw new Error(`AnkiConnect error: ${data.error}`);
+    throw new Error(getTranslator('shared.anki')('connectError', { detail: data.error }));
   }
 
   return data.result;
@@ -268,9 +271,7 @@ export async function addBasicCard(
 
   // AnkiConnect returns null if the note couldn't be added
   if (noteId === null) {
-    throw new Error(
-      "Failed to add note - check that 'Basic' note type exists with 'Front' and 'Back' fields",
-    );
+    throw new Error(getTranslator('shared.anki')('basicNoteFailed'));
   }
 
   console.log(`[Anki] Successfully added basic note with ID: ${noteId}`);
@@ -313,9 +314,7 @@ export async function addWordCard(
   });
 
   if (noteId === null) {
-    throw new Error(
-      "Failed to add note — check that 'Basic' note type exists with 'Front' and 'Back' fields",
-    );
+    throw new Error(getTranslator('shared.anki')('wordNoteFailed'));
   }
 
   return noteId;
@@ -369,7 +368,7 @@ export async function addClozeCard(
   // A note without a {{c1::…}} blank is invalid — fail with a clear message
   // instead of letting AnkiConnect reject it opaquely.
   if (!clozeText.includes('{{c1::')) {
-    throw new Error(`Could not build cloze: "${cleanTarget}" not found in sentence`);
+    throw new Error(getTranslator('shared.anki')('clozeBuildFailed', { word: cleanTarget }));
   }
 
   console.log(`[Anki] Cloze text: ${clozeText}`);
@@ -391,9 +390,7 @@ export async function addClozeCard(
 
   // AnkiConnect returns null if the note couldn't be added
   if (noteId === null) {
-    throw new Error(
-      "Failed to add note - check that 'Cloze' note type exists with 'Text' and 'Extra' fields",
-    );
+    throw new Error(getTranslator('shared.anki')('clozeNoteFailed'));
   }
 
   console.log(`[Anki] Successfully added note with ID: ${noteId}`);

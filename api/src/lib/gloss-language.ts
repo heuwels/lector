@@ -5,8 +5,8 @@ import {
   DEFAULT_GLOSS_LANGUAGE,
   isGlossLanguageCode,
   isValidLanguageCode,
+  glossLanguagesBesideEnglish,
   LANGUAGES,
-  parsePreviewGlossLanguages,
   type GlossLanguageCode,
   type LanguageCode,
 } from './languages';
@@ -19,14 +19,8 @@ export const GLOSS_LANGUAGE_KEY = 'glossLanguage';
 export const GLOSS_LANGUAGE_OVERRIDES_KEY = 'glossLanguageOverrides';
 
 /**
- * Comma-separated gloss languages a deployment offers beside English. Unset means English only.
- * The gloss caches have no gloss language in their key yet, so this stays off by default.
- */
-export const PREVIEW_GLOSS_LANGUAGES_ENV = 'LECTOR_PREVIEW_GLOSS_LANGUAGES';
-
-/**
  * Why a request uses English instead of the gloss language the settings ask for.
- * `not-offered`: this deployment does not offer it, or the code is unknown.
+ * `not-offered`: Lector cannot write meanings in it, or the code is unknown.
  * `same-as-study`: it is the study language itself.
  */
 export type GlossFallbackReason = 'not-offered' | 'same-as-study';
@@ -55,22 +49,12 @@ const ENGLISH_GLOSS_INFO: GlossLanguageInfo = {
   tatoebaCode: 'eng',
 };
 
-/** The non-English gloss languages this deployment offers. Read at call time. */
-export function previewGlossLanguages(
-  raw: string | undefined = process.env[PREVIEW_GLOSS_LANGUAGES_ENV],
-): LanguageCode[] {
-  return parsePreviewGlossLanguages(raw);
-}
-
-/** English first, then the preview list. */
-export function offeredGlossLanguages(
-  raw: string | undefined = process.env[PREVIEW_GLOSS_LANGUAGES_ENV],
-): GlossLanguageCode[] {
-  return [DEFAULT_GLOSS_LANGUAGE, ...previewGlossLanguages(raw)];
-}
-
-export function isOfferedGlossLanguage(code: unknown): code is GlossLanguageCode {
-  return code === DEFAULT_GLOSS_LANGUAGE || previewGlossLanguages().includes(code as LanguageCode);
+/**
+ * English first, then every pack that can gloss. The preview gate of #583 is gone: the
+ * cache key holds the gloss language since #584, so each deployment offers all of them.
+ */
+export function offeredGlossLanguages(): GlossLanguageCode[] {
+  return [DEFAULT_GLOSS_LANGUAGE, ...glossLanguagesBesideEnglish()];
 }
 
 export function getGlossLanguageInfo(code: GlossLanguageCode): GlossLanguageInfo {
@@ -83,13 +67,13 @@ export function glossLanguageArticle(langName: string): 'a' | 'an' {
   return /^[aeiou]/i.test(langName) ? 'an' : 'a';
 }
 
-/** Null when `code` can gloss `studyLanguage` on this deployment. English always can. */
+/** Null when `code` can gloss `studyLanguage`. English always can. */
 export function glossFallbackReason(
   code: unknown,
   studyLanguage: LanguageCode,
 ): GlossFallbackReason | null {
   if (code === DEFAULT_GLOSS_LANGUAGE) return null;
-  if (!isOfferedGlossLanguage(code)) return 'not-offered';
+  if (!canGlossIn(code)) return 'not-offered';
   if (code === studyLanguage) return 'same-as-study';
   return null;
 }
@@ -128,7 +112,7 @@ export function readGlossLanguageOverrides(
 /**
  * The gloss language for one request about `studyLanguage`. Every gloss consumer calls this.
  * Order: the override for the study language, then the account default, then English.
- * A result this deployment cannot use for the study language becomes English with a reason.
+ * A result that cannot gloss the study language becomes English with a reason.
  */
 export function resolveGlossLanguage(
   userId: string,
@@ -153,14 +137,6 @@ export function resolveGlossLanguage(
   const info =
     fallbackReason || requested === null ? ENGLISH_GLOSS_INFO : getGlossLanguageInfo(requested);
   return { ...info, requested, source, fallbackReason };
-}
-
-/**
- * The gloss caches key on (user, word, study language) and hold English rows.
- * A request in another gloss language must neither read nor write them.
- */
-export function glossCachesUsable(resolved: Pick<ResolvedGlossLanguage, 'code'>): boolean {
-  return resolved.code === DEFAULT_GLOSS_LANGUAGE;
 }
 
 /** Shape check for a `glossLanguage` write. Policy is `glossSettingPolicyError`. */
@@ -192,17 +168,11 @@ export function glossOverridesShapeError(value: unknown): string | null {
 export function glossSettingPolicyError(key: string, value: unknown): string | null {
   if (key === GLOSS_LANGUAGE_KEY) {
     if (!canGlossIn(value)) return `Lector cannot write meanings in ${String(value)}`;
-    if (!isOfferedGlossLanguage(value)) {
-      return `This server does not offer meanings in ${String(value)}`;
-    }
     return null;
   }
   if (key === GLOSS_LANGUAGE_OVERRIDES_KEY) {
     for (const [study, gloss] of Object.entries(value as Record<string, unknown>)) {
       if (!canGlossIn(gloss)) return `Lector cannot write meanings in ${String(gloss)}`;
-      if (!isOfferedGlossLanguage(gloss)) {
-        return `This server does not offer meanings in ${String(gloss)}`;
-      }
       if (gloss === study) return `Meanings for ${study} cannot be in ${study} itself`;
     }
   }

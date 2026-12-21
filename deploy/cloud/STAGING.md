@@ -1,8 +1,8 @@
 # Staging and production promotion
 
 Lector uses trunk-based deployment. A `pull request` must pass every required
-CI check. The e2e-docker job builds the amd64 image and tests it. The
-docker-arm64 job builds the arm64 image. Each image has a tag that names
+CI check. The docker-amd64 job builds the amd64 image. The e2e-docker shards
+test that image. The docker-arm64 job builds the arm64 image. Each image has a tag that names
 its git tree.
 
 When you merge the `pull request` to master, the publish workflow does not
@@ -14,7 +14,7 @@ image.
 ```text
 pull request
   → required CI
-  → e2e-docker pushes tree-<tree>-amd64
+  → docker-amd64 pushes tree-<tree>-amd64
   → docker-arm64 pushes tree-<tree>-arm64
 merge to master
   → retag those images as sha-<commit>
@@ -81,14 +81,13 @@ sets `SENTRY_ENVIRONMENT=staging`; production sets `production`.
 
 Analytics uses two more parameters. `analytics-forwarding-url` is the Umami origin with no path. `analytics-website-id` is the website UUID. Give staging a different UUID from production.
 
-Two parameters open the language preview gates. `preview-gloss-languages` lists the languages for meanings beside English, for example `es`. `preview-languages` lists the hidden packs that the pickers offer, for example `en`. Use commas and no spaces. Set them on staging first. Leave them unset on production until a pair is ready.
+One parameter opens the language preview gate. `preview-languages` lists the hidden packs that the pickers offer, for example `en`. Use commas and no spaces. Set it on staging first. Leave it unset on production until the pack is ready.
 
 ```bash
-aws ssm put-parameter --name /lector/staging/preview-gloss-languages --type String --value es --overwrite
 aws ssm put-parameter --name /lector/staging/preview-languages --type String --value en --overwrite
 ```
 
-The next deploy adds both mappings to `refresh-env.sh` on the instance. To apply a new value with no deploy, run `/srv/lector/update.sh` on the instance.
+The next deploy adds the mapping to `refresh-env.sh` on the instance. To apply a new value with no deploy, run `/srv/lector/update.sh` on the instance.
 
 To enable audio transcription (podcast import, #185), set `transcribe-worker=1`,
 `asr-url=https://openrouter.ai/api`, `asr-model=openai/whisper-large-v3`,

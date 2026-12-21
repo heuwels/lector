@@ -1,5 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { apiBase, apiUrl, apiFetch, lectorMode, isAuthRoute, isBareRoute } from './api-base';
+import {
+  apiBase,
+  apiUrl,
+  apiFetch,
+  lectorMode,
+  isAuthRoute,
+  isBareRoute,
+  markTimeZoneSaved,
+  TIME_ZONE_HEADER,
+} from './api-base';
 
 // The module reads `window.__ENV__` (browser) or `process.env` (server) at
 // call time, so each test sets the environment it needs and restores after.
@@ -157,7 +166,10 @@ describe('apiFetch', () => {
     const init = { method: 'POST', body: '{}' };
     await apiFetch('/api/vocab', init);
 
-    expect(fetchMock).toHaveBeenCalledWith('http://localhost:3457/api/vocab', init);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://localhost:3457/api/vocab',
+      expect.objectContaining(init),
+    );
   });
 
   it('returns a synthetic JSON 502 when fetch rejects (API unreachable)', async () => {
@@ -170,5 +182,54 @@ describe('apiFetch', () => {
     expect(res.headers.get('content-type')).toContain('application/json');
     const body = await res.json();
     expect(body.error).toMatch(/unavailable/i);
+  });
+});
+
+describe('apiFetch authRedirect (#616)', () => {
+  function cloudWindow(replace: (url: string) => void) {
+    (globalThis as unknown as { window?: unknown }).window = {
+      __ENV__: { LECTOR_MODE: 'cloud', API_URL: 'https://api.example.com' },
+      location: { pathname: '/journal', search: '', replace },
+    };
+  }
+
+  it('returns a 401 or 402 with no redirect when authRedirect is false', async () => {
+    const replace = vi.fn();
+    cloudWindow(replace);
+    for (const status of [401, 402]) {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('{}', { status }));
+      const res = await apiFetch('/api/journal/x', { method: 'PUT' }, { authRedirect: false });
+      expect(res.status).toBe(status);
+    }
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('still redirects a 401 by default', async () => {
+    const replace = vi.fn();
+    cloudWindow(replace);
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response('{}', { status: 401 }));
+    await apiFetch('/api/journal/x');
+    expect(replace).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('apiFetch time zone header', () => {
+  it('sends the device zone until the setting is saved, then stops', async () => {
+    setWindowEnv('http://localhost:3457');
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('{}', { status: 200 }));
+    const sentZone = (call: number) =>
+      new Headers((fetchMock.mock.calls[call][1] as RequestInit).headers).get(TIME_ZONE_HEADER);
+
+    await apiFetch('/api/stats/today', { headers: { 'Content-Type': 'application/json' } });
+    expect(sentZone(0)).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    expect(
+      new Headers((fetchMock.mock.calls[0][1] as RequestInit).headers).get('Content-Type'),
+    ).toBe('application/json');
+
+    markTimeZoneSaved();
+    await apiFetch('/api/stats/today');
+    expect(sentZone(1)).toBeNull();
   });
 });

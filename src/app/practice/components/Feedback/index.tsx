@@ -11,10 +11,11 @@ import { queueForAnki } from '@/lib/anki-queue';
 import { useAnkiTransport } from '@/lib/anki-transport';
 import { clozeTokenSeparator, foldWord, resolveClozeTokens } from '@/lib/languages';
 import { getVocabByText, saveVocab } from '@/lib/data-layer';
-import { ANKI_CLOZE_DECK_SETTING_KEY } from '../../constants';
+import { ANKI_CLOZE_DECK_SETTING_KEY, CLOZE_TRANSLATION_LANGUAGE } from '../../constants';
 import { CurrentSentence, IFeedbackData } from '../../types';
 import { canSpeak, speak } from '@/lib/tts';
 import { useActiveLanguage } from '@/utils/hooks';
+import { useTranslations } from '@/i18n';
 
 export default function Feedback({
   feedbackData,
@@ -27,6 +28,8 @@ export default function Feedback({
   onWordClicked: (word: string) => void;
   onNext: () => void;
 }) {
+  const t = useTranslations('practice.feedback');
+  const tCloze = useTranslations('practice.cloze');
   const activeLang = useActiveLanguage();
   const ankiTransport = useAnkiTransport();
   const [isAddingToAnki, setIsAddingToAnki] = useState(false);
@@ -71,7 +74,7 @@ export default function Feedback({
             pushedToAnki: false,
           };
           if ((await saveVocab(entry)) === null) {
-            throw new Error('Could not save the word to vocabulary');
+            throw new Error(t('vocabSaveFailed'));
           }
         }
         const result = await queueForAnki([
@@ -102,7 +105,7 @@ export default function Feedback({
       );
       setAnkiAdded(true);
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to add to Anki';
+      const message = error instanceof Error ? error.message : t('addToAnkiFailed');
       toast.error(message);
     } finally {
       setIsAddingToAnki(false);
@@ -123,19 +126,19 @@ export default function Feedback({
       <div className="mb-4">
         <div className="mb-2 flex items-center justify-between">
           <span className="text-sm font-medium text-muted-foreground">
-            {feedbackData.isCorrect ? 'Correct!' : 'Incorrect'}
+            {feedbackData.isCorrect ? t('correct') : t('incorrect')}
           </span>
           {canSpeak() && feedbackData.isCorrect && (
             <Button type="button" onClick={handleSpeak} variant="ghost">
               <Volume2 className="h-4 w-4" />
-              Listen Again
+              {t('listenAgain')}
             </Button>
           )}
         </div>
-        {/* The sentence lays out in its own direction (#253): the tokens have to
-            read right to left for Arabic, and the sentence-final full stop
-            belongs at the end of the run and not at the paragraph's left edge.
-            The English translation below stays ltr because the run is isolated. */}
+        {/* The sentence lays out in its own direction (#253, #593): the tokens
+            read in the direction of the study language, and the sentence-final
+            full stop belongs at the end of the run, whatever the direction of
+            the interface. The translation below gets its own direction too. */}
         <TargetText className="text-xl leading-relaxed font-medium text-foreground" as="p">
           {current &&
             resolveClozeTokens(current.sentence.sentence, current.sentence.tokens).map(
@@ -154,7 +157,7 @@ export default function Feedback({
                             type="button"
                             data-testid="cloze-word"
                             onClick={() => onWordClicked(base)}
-                            aria-label={`Look up ${base}`}
+                            aria-label={tCloze('lookUpWord', { word: base })}
                             className={`inline cursor-pointer rounded px-1 font-bold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${
                               feedbackData.isCorrect
                                 ? 'border border-primary bg-[color-mix(in_srgb,var(--primary)_14%,var(--card))] text-primary'
@@ -172,7 +175,9 @@ export default function Feedback({
                       type="button"
                       data-testid="cloze-word"
                       onClick={() => onWordClicked(word)}
-                      aria-label={`Look up ${splitTrailingPunctuation(word)[0]}`}
+                      aria-label={tCloze('lookUpWord', {
+                        word: splitTrailingPunctuation(word)[0],
+                      })}
                       className="inline cursor-pointer rounded px-0.5 font-medium text-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     >
                       {word}
@@ -182,9 +187,13 @@ export default function Feedback({
               ),
             )}
         </TargetText>
-        <p className="mt-2 text-base text-muted-foreground italic">
+        <TargetText
+          as="p"
+          language={CLOZE_TRANSLATION_LANGUAGE}
+          className="mt-2 text-base text-muted-foreground italic"
+        >
           {current && current.sentence.translation}
-        </p>
+        </TargetText>
       </div>
 
       <ClozeFeedback

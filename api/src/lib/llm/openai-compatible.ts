@@ -5,6 +5,75 @@ const DEFAULT_URL = 'http://localhost:11434';
 const DEFAULT_TIMEOUT_MS = 60_000;
 
 /**
+ * The smallest output budget we send to a model that we did not pin. A
+ * reasoning model (DeepSeek in thinking mode, gpt-oss, Qwen3 and others)
+ * counts its hidden thinking against max_tokens. With the 32-token gloss
+ * budget, the thinking used every token and the answer came back empty
+ * (#628). Only the task models that the deployment pins, which have thinking
+ * off, keep the exact small budget that the Free cost model needs.
+ */
+export const MIN_UNPINNED_OUTPUT_TOKENS = 2048;
+
+/**
+ * The tasks where the reader waits for a few words. For these tasks we ask a
+ * model that we did not pin for the least thinking that it supports. In a live
+ * test through OpenRouter (2026-12-19), DeepSeek with thinking off gave a gloss
+ * in 0.6 s, against 1.9 s with its default thinking. gpt-oss-120b gave one in
+ * 1.0 s with minimal thinking, against 2.8 s.
+ */
+const QUICK_TASKS: ReadonlySet<LLMTask> = new Set([
+  'word-gloss',
+  'phrase-simple',
+  'context-simple',
+]);
+
+type RequestFields = Record<string, unknown>;
+
+/**
+ * The request fields that ask for less thinking, from the least thinking to
+ * none of our fields. No one field works for each backend, and some models
+ * cannot turn thinking off: gpt-oss answers HTTP 400 to "none". A backend that
+ * refuses one step gets the next step. The last step sends no field, which is
+ * the request that we sent before.
+ */
+export function quickReasoningSteps(
+  baseUrl: string,
+  profile: OpenAICompatibleProfile,
+): RequestFields[] {
+  if (profile === 'openrouter') {
+    return [{ reasoning: { effort: 'none' } }, { reasoning: { effort: 'minimal' } }, {}];
+  }
+  let host = '';
+  try {
+    host = new URL(baseUrl).hostname;
+  } catch {
+    // A base URL that does not parse gets the generic steps.
+  }
+  // DeepSeek has its own switch. Its `reasoning_effort` cannot turn thinking off.
+  if (host === 'api.deepseek.com') return [{ thinking: { type: 'disabled' } }, {}];
+  // Groq, OpenAI and Ollama read `reasoning_effort`. Ollama maps "none" to the
+  // lowest level of a model that cannot turn thinking off.
+  return [{ reasoning_effort: 'none' }, { reasoning_effort: 'low' }, {}];
+}
+
+/** A backend refuses a request field that it does not support with one of these. */
+function refusesRequestField(status: number): boolean {
+  return status === 400 || status === 422;
+}
+
+/**
+ * The step that a backend accepted for a model, by base URL and model. The next
+ * request starts at that step, so a refusal costs one extra request for each
+ * model in the life of the process.
+ */
+const acceptedQuickStep = new Map<string, number>();
+
+/** For tests. */
+export function resetQuickReasoningSteps(): void {
+  acceptedQuickStep.clear();
+}
+
+/**
  * The waits before each retry of a rate-limited or failed request. A 429 from
  * a shared upstream pool (OpenRouter's Google AI Studio pool for Gemini
  * Flash-Lite, for example) comes back in about half a second, and a second try
@@ -84,6 +153,12 @@ export class OpenAICompatibleProvider implements LLMProvider {
 
   modelForTask(task?: LLMTask): string {
     return (task && this.taskModels[task]) || this.model;
+  }
+
+  /** The max_tokens value to send. See MIN_UNPINNED_OUTPUT_TOKENS. */
+  private outputBudget(options: CompletionOptions): number {
+    if (options.task && this.taskModels[options.task]) return options.maxTokens;
+    return Math.max(options.maxTokens, MIN_UNPINNED_OUTPUT_TOKENS);
   }
 
   private usesMaxCompletionTokens(model: string): boolean {
@@ -173,9 +248,35 @@ export class OpenAICompatibleProvider implements LLMProvider {
     return this.fetchWithTimeout(`${this.baseUrl}/v1/chat/completions`, init);
   }
 
+  /**
+   * Send a request. For a quick task on a model that we did not pin, ask for
+   * the least thinking that the backend accepts. See quickReasoningSteps.
+   */
+  private async postForTask(
+    body: Record<string, unknown>,
+    options: CompletionOptions,
+    model: string,
+  ): Promise<Response> {
+    const pinned = Boolean(options.task && this.taskModels[options.task]);
+    if (pinned || !options.task || !QUICK_TASKS.has(options.task)) {
+      return this.postCompletion(body);
+    }
+    const steps = quickReasoningSteps(this.baseUrl, this.profile);
+    const key = `${this.baseUrl}\n${model}`;
+    for (let step = acceptedQuickStep.get(key) ?? 0; ; step++) {
+      const response = await this.postCompletion({ ...body, ...steps[step] });
+      const isLast = step >= steps.length - 1;
+      if (response.ok || isLast || !refusesRequestField(response.status)) {
+        if (response.ok) acceptedQuickStep.set(key, step);
+        return response;
+      }
+      await response.body?.cancel().catch(() => {});
+    }
+  }
+
   private async requestCompletion(options: CompletionOptions): Promise<string> {
     const startedAt = Date.now();
-    const maxTokens = options.maxTokens;
+    const maxTokens = this.outputBudget(options);
     const selectedModel = this.modelForTask(options.task);
     const body: Record<string, unknown> = { model: selectedModel, messages: options.messages };
     if (this.usesMaxCompletionTokens(selectedModel)) body.max_completion_tokens = maxTokens;
@@ -202,7 +303,7 @@ export class OpenAICompatibleProvider implements LLMProvider {
     let actualModel = selectedModel;
     let usage: ProviderUsage | undefined;
     try {
-      const response = await this.postCompletion(body);
+      const response = await this.postForTask(body, options, selectedModel);
 
       if (!response.ok) {
         const error = await response.text();
@@ -255,8 +356,9 @@ export class OpenAICompatibleProvider implements LLMProvider {
       messages: options.messages,
       stream: true,
     };
-    if (this.usesMaxCompletionTokens(selectedModel)) body.max_completion_tokens = options.maxTokens;
-    else body.max_tokens = options.maxTokens;
+    const maxTokens = this.outputBudget(options);
+    if (this.usesMaxCompletionTokens(selectedModel)) body.max_completion_tokens = maxTokens;
+    else body.max_tokens = maxTokens;
     if (this.profile === 'openrouter') {
       body.stream_options = { include_usage: true };
     }
@@ -264,8 +366,9 @@ export class OpenAICompatibleProvider implements LLMProvider {
     let actualModel = selectedModel;
     let usage: ProviderUsage | undefined;
     let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+    let produced = false;
     try {
-      const response = await this.postCompletion(body);
+      const response = await this.postForTask(body, options, selectedModel);
 
       if (!response.ok || !response.body) {
         const error = response.ok
@@ -302,10 +405,22 @@ export class OpenAICompatibleProvider implements LLMProvider {
               const detail = json.error.message || json.error.code || 'Unknown provider error';
               throw new Error(`LLM provider error: ${detail}`);
             }
-            const delta = json.choices?.[0]?.delta?.content;
-            if (delta) yield delta as string;
+            const choice = json.choices?.[0];
+            const delta = choice?.delta?.content;
+            if (delta) {
+              produced = true;
+              yield delta as string;
+            }
+            // A reasoning model can use the full budget on its thinking and
+            // send no answer. Report that, and do not end with an empty gloss.
+            if (choice?.finish_reason === 'length' && !produced) {
+              throw new LLMTruncatedError(maxTokens, false);
+            }
           } catch (error) {
-            if (error instanceof Error && error.message.startsWith('LLM provider error:')) {
+            if (
+              error instanceof LLMTruncatedError ||
+              (error instanceof Error && error.message.startsWith('LLM provider error:'))
+            ) {
               throw error;
             }
             // keep-alive ping or non-JSON line — ignore

@@ -24,9 +24,22 @@ export interface DictPin {
 export interface DictPins {
   /** Every language the project publishes a dictionary for. */
   published: string[];
-  /** Pin per language. A published language always has one. */
+  /**
+   * Every pair the project publishes a dictionary for, as `<study>-<gloss>`, for example
+   * `en-es` (#586). A pair key is also the key of its pin, and it names the file
+   * `dictionary-<study>-<gloss>.db`.
+   */
+  publishedPairs: string[];
+  /** Pin per language or pair. A published language or pair always has one. */
   pins: Record<string, DictPin>;
 }
+
+/** `en-es` → `EN_ES`: the suffix of the pin variables. A `-` is not valid in a shell name. */
+export function pinSuffix(key: string): string {
+  return key.toUpperCase().replace(/-/g, '_');
+}
+
+const PAIR_KEY = /^[a-z]{2,3}-[a-z]{2,3}$/;
 
 /**
  * `api/src/lib/` → the repository root. The image copies `dict.env` beside the
@@ -76,7 +89,24 @@ export function parseDictEnv(text: string): DictPins {
     pins[code] = { version, sha256: sha256.toLowerCase() };
   }
 
-  return { published: published.filter((code) => pins[code]), pins };
+  // The pairs have their own list. The Dockerfile and the CI scripts loop over DICT_LANGS
+  // and build a shell name from each code, so a pair key must not be in that list.
+  const publishedPairs = (values.DICT_PAIRS || '')
+    .split(/\s+/)
+    .map((key) => key.trim().toLowerCase())
+    .filter((key) => PAIR_KEY.test(key));
+  for (const key of publishedPairs) {
+    const version = values[`DICT_VERSION_${pinSuffix(key)}`];
+    const sha256 = values[`DICT_SHA256_${pinSuffix(key)}`];
+    if (!version || !sha256) continue;
+    pins[key] = { version, sha256: sha256.toLowerCase() };
+  }
+
+  return {
+    published: published.filter((code) => pins[code]),
+    publishedPairs: publishedPairs.filter((key) => pins[key]),
+    pins,
+  };
 }
 
 let cached: DictPins | null = null;
@@ -93,7 +123,7 @@ export function dictPins(): DictPins {
       // A missing manifest disables the boot fetch. It must not stop the API:
       // dictionaries are optional at runtime and lookups fall back to AI.
       console.warn(`[dict] no pin manifest at ${dictEnvPath()} — runtime fetch disabled:`, err);
-      cached = { published: [], pins: {} };
+      cached = { published: [], publishedPairs: [], pins: {} };
     }
   }
   return cached;
@@ -104,9 +134,10 @@ export function reloadDictPins(): DictPins {
   return dictPins();
 }
 
-/** Release asset URL for one pinned language. */
+/** Release asset URL for one pinned language or pair. */
 export function dictAssetUrl(language: string, pin: DictPin): string {
-  const base = (process.env.DICT_RELEASE_BASE || 'https://github.com/heuwels/lector/releases/download')
-    .replace(/\/+$/, '');
+  const base = (
+    process.env.DICT_RELEASE_BASE || 'https://github.com/heuwels/lector/releases/download'
+  ).replace(/\/+$/, '');
   return `${base}/${pin.version}/dictionary-${language}.db`;
 }

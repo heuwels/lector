@@ -47,3 +47,6 @@ backups/
 # of the image and shrinks the build context.
 data/
 tmp/
+
+# The Expo app is not part of the server image.
+apps/mobile

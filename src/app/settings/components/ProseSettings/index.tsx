@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import WordCell from '@/components/WordCell';
+import { useTranslations } from '@/i18n';
 import { splitWords } from '@/components/MarkdownReader/utils';
 import { LANGUAGES, normalizeEnabledLanguages } from '@/lib/languages';
 import {
@@ -14,9 +15,18 @@ import {
   resolveProseStyle,
   withGlobalProseStyle,
   withLanguageProseStyle,
+  type NumericProseField,
   type ProseStyle,
   type ProseStyleOverride,
 } from '@/lib/prose-style';
+import {
+  READER_FONTS,
+  READER_FONT_IDS,
+  fontAppliesToLanguage,
+  fontSupportsLanguage,
+  fontsForLanguage,
+  isReaderFontId,
+} from '@/lib/reader-fonts';
 import type { LanguageCode } from '@/types/language';
 import { useActiveLanguage, useEnabledLanguages, useProseStyleSettings } from '@/utils/hooks';
 import { writeProseStyleSettings } from '@/utils/prose-style-storage';
@@ -28,39 +38,29 @@ type Scope = 'global' | LanguageCode;
 const PROSE_FIELDS = Object.keys(DEFAULT_PROSE_STYLE) as (keyof ProseStyle)[];
 
 const CONTROLS: {
-  field: keyof ProseStyle;
-  label: string;
+  field: NumericProseField;
   step: number;
   format: (value: number) => string;
-  hint: string;
 }[] = [
   {
     field: 'fontSize',
-    label: 'Font size',
     step: 1,
     format: (value) => `${value}px`,
-    hint: 'How big the body text of a lesson is.',
   },
   {
     field: 'fontWeight',
-    label: 'Font weight',
     step: 100,
     format: (value) => String(value),
-    hint: 'How heavy each word looks.',
   },
   {
     field: 'letterSpacing',
-    label: 'Kerning',
     step: 0.005,
     format: (value) => `${value.toFixed(3)}em`,
-    hint: 'Space between the letters. A negative value tightens them.',
   },
   {
     field: 'lineHeight',
-    label: 'Leading',
     step: 0.05,
     format: (value) => value.toFixed(2),
-    hint: 'Space between the lines, as a multiple of the font size.',
   },
 ];
 
@@ -82,6 +82,8 @@ export default function ProseSettings() {
   const enabledCodes = useEnabledLanguages();
   const settings = useProseStyleSettings();
   const [scope, setScope] = useState<Scope>('global');
+  const t = useTranslations('settings.prose');
+  const tCommon = useTranslations('common.actions');
 
   const languages = useMemo(
     () => normalizeEnabledLanguages([...enabledCodes, activeLang.code]),
@@ -117,7 +119,7 @@ export default function ProseSettings() {
   const shown: ProseStyle = draft ?? saved;
   const unsaved = PROSE_FIELDS.some((field) => shown[field] !== saved[field]);
 
-  function setField(field: keyof ProseStyle, value: number) {
+  function setField<K extends keyof ProseStyle>(field: K, value: ProseStyle[K]) {
     setDrafts((current) => ({ ...current, [scope]: { ...shown, [field]: value } }));
   }
 
@@ -138,10 +140,12 @@ export default function ProseSettings() {
    * every field the reader did not touch following the layer below it.
    */
   function save() {
-    const override: ProseStyleOverride = {};
-    for (const field of PROSE_FIELDS) {
-      if (shown[field] !== baseline[field]) override[field] = shown[field];
-    }
+    const override = Object.fromEntries(
+      PROSE_FIELDS.filter((field) => shown[field] !== baseline[field]).map((field) => [
+        field,
+        shown[field],
+      ]),
+    ) as ProseStyleOverride;
     writeProseStyleSettings(
       scope === 'global'
         ? withGlobalProseStyle(settings, override)
@@ -162,11 +166,8 @@ export default function ProseSettings() {
 
   return (
     <section className="panel p-6" data-testid="prose-settings">
-      <h2 className="mb-1 text-lg font-semibold text-foreground">Reading text</h2>
-      <p className="mb-4 text-sm text-muted-foreground">
-        How the reader draws a lesson. Set what you like under All languages, then correct one
-        language if its script needs different treatment. These settings stay on this device.
-      </p>
+      <h2 className="mb-1 text-lg font-semibold text-foreground">{t('heading')}</h2>
+      <p className="mb-4 text-sm text-muted-foreground">{t('description')}</p>
 
       <div className="mb-4 flex flex-wrap gap-2">
         <Button
@@ -175,7 +176,7 @@ export default function ProseSettings() {
           data-testid="prose-scope-global"
           onClick={() => setScope('global')}
         >
-          All languages
+          {t('allLanguages')}
         </Button>
         {languages.map((code) => (
           <Button
@@ -189,7 +190,7 @@ export default function ProseSettings() {
             {LANGUAGES[code].native}
             {hasLanguageOverride(settings, code) && (
               <span
-                aria-label="has its own settings"
+                aria-label={t('hasOwnSettings')}
                 className="ml-1 h-1.5 w-1.5 rounded-full bg-current opacity-70"
               />
             )}
@@ -200,28 +201,75 @@ export default function ProseSettings() {
       {scope !== 'global' && (
         <p className="mb-4 text-xs text-muted-foreground" data-testid="prose-inherits-notice">
           {customised
-            ? `${LANGUAGES[scope].native} has settings of its own. Everything you leave alone still follows All languages.`
-            : `${LANGUAGES[scope].native} follows your All languages settings. Move a slider and save to correct one of them.`}
+            ? t('customisedNotice', { language: LANGUAGES[scope].native })
+            : t('inheritsNotice', { language: LANGUAGES[scope].native })}
         </p>
       )}
 
       <ProsePreview pack={pack} style={shown} />
 
+      <div className="mt-5">
+        <label
+          htmlFor="prose-fontFamily"
+          className="mb-1 block text-sm font-medium text-foreground"
+        >
+          {t('controls.fontFamily.label')}
+          {scope !== 'global' && settings.byLanguage[scope]?.fontFamily !== undefined && (
+            <span className="ml-2 text-xs font-normal text-muted-foreground">
+              {t('setForLanguage', { language: LANGUAGES[scope].native })}
+            </span>
+          )}
+        </label>
+        <select
+          id="prose-fontFamily"
+          data-testid="prose-fontFamily"
+          value={shown.fontFamily}
+          onChange={(event) => {
+            if (isReaderFontId(event.target.value)) setField('fontFamily', event.target.value);
+          }}
+          className="w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground"
+        >
+          {(scope === 'global' ? READER_FONT_IDS : fontsForLanguage(scope)).map((id) => (
+            <option key={id} value={id}>
+              {scope !== 'global' && !fontSupportsLanguage(id, scope)
+                ? t('controls.fontFamily.deviceFont')
+                : READER_FONTS[id].family}
+            </option>
+          ))}
+        </select>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {scope === 'global'
+            ? t('controls.fontFamily.hintGlobal')
+            : t('controls.fontFamily.hint', { language: LANGUAGES[scope].native })}
+        </p>
+        {scope === 'global' && !fontAppliesToLanguage(shown.fontFamily, pack.code) && (
+          <p
+            className="mt-1 text-xs text-muted-foreground"
+            data-testid="prose-font-not-for-language"
+          >
+            {t('fontNotForLanguage', {
+              font: READER_FONTS[shown.fontFamily].family,
+              language: pack.native,
+            })}
+          </p>
+        )}
+      </div>
+
       <div>
-        {CONTROLS.map(({ field, label, step, format, hint }) => (
+        {CONTROLS.map(({ field, step, format }) => (
           <div key={field} className="mt-5">
             <label
               htmlFor={`prose-${field}`}
               className="mb-1 flex items-center justify-between text-sm font-medium text-foreground"
             >
               <span>
-                {label}
+                {t(`controls.${field}.label`)}
                 {/* A status, never a control. Muted and lower case, because the
                     same note in the accent colour read as a button and people
                     clicked it. */}
                 {scope !== 'global' && settings.byLanguage[scope]?.[field] !== undefined && (
                   <span className="ml-2 text-xs font-normal text-muted-foreground">
-                    · set for {LANGUAGES[scope].native}
+                    {t('setForLanguage', { language: LANGUAGES[scope].native })}
                   </span>
                 )}
               </span>
@@ -243,14 +291,14 @@ export default function ProseSettings() {
               onChange={(event) => setField(field, Number(event.target.value))}
               className="w-full accent-blue-500"
             />
-            <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{t(`controls.${field}.hint`)}</p>
           </div>
         ))}
       </div>
 
       <div className="mt-6 flex flex-wrap items-center gap-3">
         <Button size="sm" data-testid="prose-save" disabled={!unsaved} onClick={save}>
-          Save
+          {tCommon('save')}
         </Button>
         <Button
           variant="secondary"
@@ -262,14 +310,21 @@ export default function ProseSettings() {
           }
           onClick={reset}
         >
-          {scope === 'global' ? 'Reset to defaults' : `Reset ${LANGUAGES[scope].native}`}
+          {scope === 'global'
+            ? t('resetToDefaults')
+            : t('resetLanguage', { language: LANGUAGES[scope].native })}
         </Button>
         <p className="text-xs text-muted-foreground" data-testid="prose-status">
           {unsaved
-            ? 'The sample above shows your changes. Save to apply them to the reader.'
+            ? t('unsavedStatus')
             : scope === 'global'
-              ? `The defaults are ${DEFAULT_PROSE_STYLE.fontSize}px, weight ${DEFAULT_PROSE_STYLE.fontWeight}, kerning 0 and leading ${DEFAULT_PROSE_STYLE.lineHeight}.`
-              : `A reset makes ${LANGUAGES[scope].native} follow All languages again.`}
+              ? t('defaultsStatus', {
+                  fontFamily: READER_FONTS[DEFAULT_PROSE_STYLE.fontFamily].family,
+                  fontSize: DEFAULT_PROSE_STYLE.fontSize,
+                  fontWeight: DEFAULT_PROSE_STYLE.fontWeight,
+                  lineHeight: DEFAULT_PROSE_STYLE.lineHeight,
+                })
+              : t('resetStatus', { language: LANGUAGES[scope].native })}
         </p>
       </div>
     </section>
@@ -293,11 +348,15 @@ const PREVIEW_REPEATS = 3;
 
 function ProsePreview({
   pack,
-  style,
+  style: wanted,
 }: {
   pack: (typeof LANGUAGES)[LanguageCode];
   style: ProseStyle;
 }) {
+  // The reader skips a font that does not draw this script, so the sample does too.
+  const style = fontAppliesToLanguage(wanted.fontFamily, pack.code)
+    ? wanted
+    : { ...wanted, fontFamily: resolveProseStyle(pack).fontFamily };
   // The word state is picked by position, so the running count has to come out
   // of the split rather than out of a variable the map mutates.
   const parts = useMemo(() => {
@@ -316,7 +375,7 @@ function ProsePreview({
       data-testid="prose-preview"
       className="rounded-lg border border-border bg-card p-4 text-foreground"
       style={{
-        fontFamily: 'var(--font-literata), Georgia, serif',
+        fontFamily: 'var(--reader-font-family)',
         fontSize: 'var(--reader-font-size)',
         letterSpacing: 'var(--reader-letter-spacing)',
         lineHeight: 'var(--reader-line-height)',

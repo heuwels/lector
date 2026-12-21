@@ -1,16 +1,24 @@
 services:
+  # Optional local model server. It does not start by default. To start it,
+  # run `docker compose --profile ollama up -d`, then pull a model:
+  # `docker compose exec ollama ollama pull llama3.1:8b`. Then set
+  # LLM_PROVIDER=openai.
   ollama:
     image: ollama/ollama:latest
+    profiles: ["ollama"]
     container_name: lector-ollama
     restart: unless-stopped
     volumes:
       - ollama-data:/root/.ollama
-    # Uncomment for GPU passthrough:
+    # NVIDIA GPU on Linux: remove the # from the block below. The host needs
+    # the NVIDIA Container Toolkit.
     # deploy:
     #   resources:
     #     reservations:
     #       devices:
-    #         - capabilities: [gpu]
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
 
   lector:
     # Pulled through registry.lector.dev, which counts pulls so we have a rough
@@ -22,8 +30,6 @@ services:
     # image: ghcr.io/heuwels/lector:latest
     container_name: lector
     restart: unless-stopped
-    depends_on:
-      - ollama
     ports:
       - "3400:3000"
       - "3457:3457"
@@ -49,11 +55,23 @@ services:
       # forever. Runs on the provider above; set 0 to disable, or point
       # CLASSIFY_LLM_URL at a dedicated OpenAI-compatible endpoint.
       - CLASSIFY_WORKER=${CLASSIFY_WORKER:-1}
+      # Your own text-to-speech server (#663): any OpenAI-compatible
+      # POST /v1/audio/speech backend, for example Speaches or Kokoro-FastAPI.
+      # Unset → Google Cloud TTS, or the browser voice. See .env.example.
+      - TTS_URL=${TTS_URL:-}
+      - TTS_API_KEY=${TTS_API_KEY:-}
+      - TTS_MODEL=${TTS_MODEL:-}
+      - TTS_VOICE=${TTS_VOICE:-}
+      - TTS_FORMAT=${TTS_FORMAT:-}
+      - TTS_SEND_LANGUAGE=${TTS_SEND_LANGUAGE:-}
       # On-device dictionaries (#438). The image ships none of them. Leave this
       # unset and Lector downloads a dictionary when you add its language in
       # the picker. Name languages here to pre-fetch them at boot, or use `all`
       # for every published language. Set DICT_FETCH=0 to never download.
       - DICT_LANGS=${DICT_LANGS:-}
+      # The API reads the release notes from GitHub for "What's new" and the
+      # update notice. Set to 0 to never call GitHub.
+      - RELEASE_FETCH=${RELEASE_FETCH:-}
       # Hidden language packs that the pickers offer on this deployment (#585),
       # as a comma-separated list of codes, for example `en`. Interface only:
       # the API accepts every pack. Injected into /__env.js at startup.
@@ -64,7 +82,9 @@ services:
       # image pull. Fetched once per host instead of once per upgrade.
       - lector-dict:/app/dict
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://localhost:3000').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      # Checks the web app and the API. The API answers 503 when it cannot
+      # open its database or write its data folder (#607).
+      test: ["CMD", "node", "-e", "Promise.all(['http://localhost:3000', 'http://localhost:3457/health'].map(u => fetch(u))).then(rs => process.exit(rs.every(r => r.ok) ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 30s
       timeout: 10s
       retries: 3

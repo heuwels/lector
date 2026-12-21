@@ -109,6 +109,23 @@ function seedLesson(userId: string, id: string, title: string, text: string, cre
   ).run(id, collectionId, title, text, createdAt, createdAt, userId);
 }
 
+function vocabRows(userId: string) {
+  return db
+    .prepare(
+      `SELECT text, type, sentence, translation, state, bookId, pushedToAnki, source, language
+         FROM vocab WHERE userId = ? ORDER BY text`,
+    )
+    .all(userId) as Array<Record<string, unknown>>;
+}
+
+function knownState(userId: string, word: string) {
+  return (
+    db
+      .prepare('SELECT state FROM knownWords WHERE userId = ? AND word = ? AND language = ?')
+      .get(userId, word, 'af') as { state: string } | undefined
+  )?.state;
+}
+
 let nextId = 1;
 
 async function post(
@@ -227,6 +244,44 @@ describe('MCP endpoint: transport and auth', () => {
     expect(res.status).toBe(403);
   });
 
+  test('the origin of the deployment passes behind a proxy that ends TLS', async () => {
+    const token = createToken(USER_A);
+    // The proxy sends the request on as http, and the browser Origin is https.
+    const res = await buildApp().request('http://lector.example/api/mcp', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        Authorization: `Bearer ${token}`,
+        Origin: 'https://lector.example',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+    });
+    expect(res.status).toBe(200);
+  });
+
+  test('an Origin on a different host or port, or one that is not a URL, gets 403', async () => {
+    const token = createToken(USER_A);
+    for (const origin of [
+      'https://lector.example:8443',
+      'https://evil.example',
+      'null',
+      'file://lector.example',
+    ]) {
+      const res = await buildApp().request('http://lector.example/api/mcp', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: `Bearer ${token}`,
+          Origin: origin,
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+      });
+      expect(res.status).toBe(403);
+    }
+  });
+
   test('GET and DELETE get 405', async () => {
     const token = createToken(USER_A);
     for (const method of ['GET', 'DELETE']) {
@@ -296,7 +351,7 @@ describe('MCP endpoint: legacy initialize handshake', () => {
     expect(res.status).toBe(400);
   });
 
-  test('tools/list gives the six tools in a fixed order, none of them destructive', async () => {
+  test('tools/list gives the seven tools in a fixed order, none of them destructive', async () => {
     const token = createToken(USER_A);
     const { body } = await rpc(buildApp(), token, 'tools/list');
     const tools = body.result.tools as Array<{ name: string; annotations: any }>;
@@ -307,6 +362,7 @@ describe('MCP endpoint: legacy initialize handshake', () => {
       'get_lesson',
       'create_lesson',
       'mark_words',
+      'save_words',
     ]);
     for (const tool of tools) expect(tool.annotations.destructiveHint).toBe(false);
   });
@@ -647,6 +703,162 @@ describe('MCP tools', () => {
       expect(result.isError).toBe(true);
     }
   });
+  test('save_words saves words and phrases as the reader does, with the assistant as source', async () => {
+    const token = createToken(USER_A);
+    const result = await callTool(buildApp(), token, 'save_words', {
+      words: [
+        { text: 'Kat', sentence: 'Die kat sit op die mat.', translation: 'cat' },
+        {
+          text: 'op die mat',
+          sentence: 'Die kat sit op die mat.',
+          translation: 'on the mat',
+        },
+      ],
+    });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toMatchObject({
+      language: 'af',
+      created: 2,
+      updated: 0,
+      existing: 0,
+    });
+    expect(
+      result.structuredContent.words.map((w: any) => [w.text, w.type, w.state, w.status]),
+    ).toEqual([
+      ['kat', 'word', 'level1', 'created'],
+      ['op die mat', 'phrase', 'level1', 'created'],
+    ]);
+
+    expect(vocabRows(USER_A)).toEqual([
+      {
+        text: 'kat',
+        type: 'word',
+        sentence: 'Die kat sit op die mat.',
+        translation: 'cat',
+        state: 'level1',
+        bookId: null,
+        pushedToAnki: 0,
+        source: 'assistant',
+        language: 'af',
+      },
+      {
+        text: 'op die mat',
+        type: 'phrase',
+        sentence: 'Die kat sit op die mat.',
+        translation: 'on the mat',
+        state: 'level1',
+        bookId: null,
+        pushedToAnki: 0,
+        source: 'assistant',
+        language: 'af',
+      },
+    ]);
+    expect(knownState(USER_A, 'kat')).toBe('level1');
+    expect(knownState(USER_A, 'op die mat')).toBe('level1');
+
+    const words = await callTool(buildApp(), token, 'list_words', { state: 'learning' });
+    expect(words.structuredContent.words).toContainEqual({
+      word: 'kat',
+      state: 'level1',
+      meaning: 'cat',
+    });
+  });
+
+  test('save_words keeps a saved word and adds only a missing sentence or meaning', async () => {
+    const token = createToken(USER_A);
+    seedWord(USER_A, 'appel', 'level3');
+    seedVocab(USER_A, 'APPEL', '');
+    seedWord(USER_A, 'kat', 'level2');
+    seedVocab(USER_A, 'kat', 'cat');
+
+    const args = {
+      words: [
+        { text: 'appel', sentence: 'Ek eet n appel.', translation: 'apple', state: 'known' },
+        { text: 'kat', sentence: 'Die kat slaap.', translation: 'kitty' },
+      ],
+    };
+    const first = await callTool(buildApp(), token, 'save_words', args);
+    expect(first.isError).toBeFalsy();
+    expect(first.structuredContent.words.map((w: any) => [w.text, w.state, w.status])).toEqual([
+      ['APPEL', 'level3', 'updated'],
+      ['kat', 'level2', 'updated'],
+    ]);
+    const rows = vocabRows(USER_A);
+    expect(rows.map((r) => [r.text, r.sentence, r.translation, r.source])).toEqual([
+      ['APPEL', 'Ek eet n appel.', 'apple', null],
+      ['kat', 'Die kat slaap.', 'cat', null],
+    ]);
+    expect(knownState(USER_A, 'appel')).toBe('level3');
+
+    const again = await callTool(buildApp(), token, 'save_words', args);
+    expect(again.structuredContent).toMatchObject({ created: 0, updated: 0, existing: 2 });
+    expect(vocabRows(USER_A)).toHaveLength(2);
+  });
+
+  test('save_words sets the state of a new word from the request and the known-word state', async () => {
+    const token = createToken(USER_A);
+    seedWord(USER_A, 'hond', 'level3');
+    seedWord(USER_A, 'huis', 'known');
+    seedWord(USER_A, 'vis', 'new');
+    const result = await callTool(buildApp(), token, 'save_words', {
+      words: [
+        { text: 'hond', sentence: 'Die hond blaf.', translation: 'dog' },
+        { text: 'huis', sentence: 'Die huis is groot.', translation: 'house' },
+        { text: 'vis', sentence: 'Die vis swem.', translation: 'fish' },
+        { text: 'boom', sentence: 'Die boom is hoog.', translation: 'tree', state: 'known' },
+      ],
+    });
+    expect(result.structuredContent.words.map((w: any) => [w.text, w.state])).toEqual([
+      ['hond', 'level3'],
+      ['huis', 'known'],
+      ['vis', 'level1'],
+      ['boom', 'known'],
+    ]);
+    expect(vocabRows(USER_A).map((r) => [r.text, r.state])).toEqual([
+      ['boom', 'known'],
+      ['hond', 'level3'],
+      ['huis', 'known'],
+      ['vis', 'level1'],
+    ]);
+    expect(knownState(USER_A, 'hond')).toBe('level3');
+    expect(knownState(USER_A, 'vis')).toBe('level1');
+    expect(knownState(USER_A, 'boom')).toBe('known');
+  });
+
+  test('save_words keeps the first of two items with the same folded text', async () => {
+    const token = createToken(USER_A);
+    const result = await callTool(buildApp(), token, 'save_words', {
+      words: [
+        { text: 'Kat', sentence: 'Die kat sit.', translation: 'cat' },
+        { text: 'kat', sentence: 'n Kat slaap.', translation: 'feline' },
+      ],
+    });
+    expect(result.structuredContent.created).toBe(1);
+    expect(vocabRows(USER_A).map((r) => r.translation)).toEqual(['cat']);
+  });
+
+  test('save_words rejects bad input and saves nothing', async () => {
+    const token = createToken(USER_A);
+    const good = { text: 'kat', sentence: 'Die kat sit.', translation: 'cat' };
+    for (const args of [
+      { words: [] },
+      { words: 'kat' },
+      { words: Array.from({ length: 101 }, (_, i) => ({ ...good, text: `w${i}` })) },
+      { words: [good, { text: 'hond', translation: 'dog' }] },
+      { words: [good, { text: 'hond', sentence: ' ', translation: 'dog' }] },
+      { words: [good, { text: '', sentence: 'x', translation: 'y' }] },
+      { words: [good, { ...good, text: 'hond', type: 'idiom' }] },
+      { words: [good, { ...good, text: 'hond', state: 'ignored' }] },
+      { words: [good, { ...good, text: 'hond', note: 'x' }] },
+      { words: [good, 'hond'] },
+      { words: [good], extra: true },
+    ]) {
+      const result = await callTool(buildApp(), token, 'save_words', args);
+      expect(result.isError).toBe(true);
+    }
+    expect(vocabRows(USER_A)).toEqual([]);
+    expect(knownState(USER_A, 'kat')).toBeUndefined();
+  });
 });
 
 describe('MCP tools: token scopes', () => {
@@ -665,6 +877,13 @@ describe('MCP tools: token scopes', () => {
     const create = await callTool(buildApp(), token, 'create_lesson', { title: 't', text: 'x' });
     expect(create.isError).toBe(true);
     expect(create.content[0].text).toContain('collections:write');
+
+    const save = await callTool(buildApp(), token, 'save_words', {
+      words: [{ text: 'kat', sentence: 'Die kat.', translation: 'cat' }],
+    });
+    expect(save.isError).toBe(true);
+    expect(save.content[0].text).toContain('vocab:write');
+    expect(vocabRows(USER_A)).toEqual([]);
     expect(db.prepare('SELECT COUNT(*) AS n FROM knownWords WHERE userId = ?').get(USER_A)).toEqual(
       { n: 0 },
     );
@@ -714,6 +933,12 @@ describe('MCP tools: user scoping', () => {
 
     await callTool(buildApp(), tokenA, 'mark_words', { words: ['kat'], state: 'known' });
     await callTool(buildApp(), tokenA, 'create_lesson', { title: 'A', text: 'Die kat.' });
+    seedVocab(USER_B, 'hond', 'dog');
+    await callTool(buildApp(), tokenA, 'save_words', {
+      words: [{ text: 'hond', sentence: 'Die hond.', translation: 'hound' }],
+    });
+    expect(vocabRows(USER_B).map((r) => [r.text, r.translation])).toEqual([['hond', 'dog']]);
+    expect(vocabRows(USER_A).map((r) => [r.text, r.translation])).toEqual([['hond', 'hound']]);
 
     expect(
       db.prepare("SELECT state FROM knownWords WHERE userId = ? AND word = 'kat'").get(USER_B),
@@ -807,5 +1032,37 @@ describe('MCP tools: plan limits', () => {
     expect(db.prepare('SELECT COUNT(*) AS n FROM knownWords WHERE userId = ?').get(USER_A)).toEqual(
       { n: 0 },
     );
+  });
+
+  test('save_words over the vocabulary limit saves nothing', async () => {
+    installStrictEngine({ maxVocabEntries: 1 });
+    const token = createToken(USER_A);
+    const result = await callTool(buildApp(), token, 'save_words', {
+      words: [
+        { text: 'een', sentence: 'Een kat.', translation: 'one' },
+        { text: 'twee', sentence: 'Twee katte.', translation: 'two' },
+      ],
+    });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.error).toBe('plan_limit');
+    expect(result.structuredContent.metric).toBe('maxVocabEntries');
+    expect(vocabRows(USER_A)).toEqual([]);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM knownWords WHERE userId = ?').get(USER_A)).toEqual(
+      { n: 0 },
+    );
+  });
+
+  test('save_words over the known-word limit saves nothing', async () => {
+    installStrictEngine({ maxKnownWords: 1 });
+    const token = createToken(USER_A);
+    const result = await callTool(buildApp(), token, 'save_words', {
+      words: [
+        { text: 'een', sentence: 'Een kat.', translation: 'one' },
+        { text: 'twee', sentence: 'Twee katte.', translation: 'two' },
+      ],
+    });
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent.metric).toBe('maxKnownWords');
+    expect(vocabRows(USER_A)).toEqual([]);
   });
 });

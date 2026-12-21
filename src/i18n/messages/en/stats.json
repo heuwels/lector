@@ -1,0 +1,140 @@
+{
+  "page": {
+    "title": "Statistics",
+    "loadFailed": "Failed to load statistics",
+    "returnHome": "Return home",
+    "wordsKnown": "Words Known",
+    "learning": "Learning (L1-L4)",
+    "learningHint": "Words in progress",
+    "wordsRead": "Words Read",
+    "wordsReadHint": "Estimated from reading position",
+    "currentStreak": "Current Streak",
+    "streakDays": "{count} days",
+    "longestStreak": "Longest: {count} days",
+    "journalMonth": "Journal words this month",
+    "journalYear": "Journal words this year",
+    "journalLifetime": "Journal words all time",
+    "journalHint": "Finished pages only"
+  },
+  "range": {
+    "days30": "30d",
+    "days90": "90d",
+    "year": "1y",
+    "all": "All"
+  },
+  "fluency": {
+    "level": "{code} — {label}",
+    "estimatedLevel": "Estimated CEFR Level",
+    "weeklyChange": "{count} vs last week",
+    "weeklySame": "{count} this week (same as last)",
+    "progressTo": "Progress to {level}",
+    "topLevel": "Top level reached",
+    "wordsTo": "{count, number} words to {level}",
+    "known": "Known",
+    "learning": "Learning"
+  },
+  "wordStates": {
+    "heading": "Words by State",
+    "states": {
+      "known": "Known",
+      "level4": "Level 4",
+      "level3": "Level 3",
+      "level2": "Level 2",
+      "level1": "Level 1",
+      "ignored": "Ignored"
+    }
+  },
+  "cloze": {
+    "heading": "Cloze Practice",
+    "practiced": "Sentences Practiced",
+    "accuracy": "Accuracy",
+    "points": "Total Points"
+  },
+  "sentenceMastery": {
+    "heading": "Sentence Mastery",
+    "overall": "{percentage}% overall",
+    "mastered": "{mastered, number} / {total, number} mastered",
+    "due": "{count} due for review",
+    "collections": {
+      "top500": "Top 500",
+      "top1000": "Top 1000",
+      "top2000": "Top 2000",
+      "mined": "Mined",
+      "random": "Random"
+    }
+  },
+  "heatmap": {
+    "heading": "Activity",
+    "total": "{unit, select, lookups {{count, number} lookups in the last year} other {{count, number} actions in the last year}}",
+    "dayTotal": "{unit, select, lookups {{count, number} lookups} other {{count, number} actions}}",
+    "noActivity": "No activity",
+    "less": "Less",
+    "more": "More",
+    "activeDays": "<label>Active days: </label><value>{count}</value>",
+    "average": "<label>Avg per active day: </label><value>{count, number}</value>",
+    "minutes": "{count, number} min",
+    "types": {
+      "dictionaryLookups": "Lookups",
+      "clozePracticed": "Cloze",
+      "minutesRead": "Reading",
+      "ankiReviews": "Anki"
+    },
+    "weekdays": {
+      "sun": "Sun",
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat"
+    },
+    "months": {
+      "jan": "Jan",
+      "feb": "Feb",
+      "mar": "Mar",
+      "apr": "Apr",
+      "may": "May",
+      "jun": "Jun",
+      "jul": "Jul",
+      "aug": "Aug",
+      "sep": "Sep",
+      "oct": "Oct",
+      "nov": "Nov",
+      "dec": "Dec"
+    }
+  },
+  "ankiReviews": {
+    "heading": "Anki Reviews",
+    "window": "Last 90 days",
+    "series": "Reviews",
+    "reviews": "Reviews",
+    "reviewDays": "Review days",
+    "average": "Avg / review day",
+    "connectPrompt": "Connect your Anki to see your review history",
+    "connectHint": "Reviews sync automatically and count toward your streak.",
+    "connect": "Connect Anki"
+  },
+  "domains": {
+    "heading": "Areas of Fluency",
+    "description": "Where your vocabulary is strongest",
+    "pending": "{count, plural, one {# word} other {# words}} pending classification",
+    "emptyHeading": "No areas mapped yet",
+    "emptyPending": "Your known words are still being sorted into topic areas — check back shortly.",
+    "emptyIdle": "Read and learn words to see which topics you’re strongest in.",
+    "mastery": "Mastery",
+    "tooltip": "{band} · {count, plural, one {# known word} other {# known words}}",
+    "bandCount": "{band} · {count, number}"
+  },
+  "vocabGrowth": {
+    "heading": "Vocabulary Growth",
+    "knownWords": "Known Words",
+    "learning": "Learning",
+    "total": "Total",
+    "tooltipRow": "<label>{series}: </label><value>{count, number}</value>",
+    "series": {
+      "total": "Total",
+      "known": "Known",
+      "learning": "Learning"
+    }
+  }
+}

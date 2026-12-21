@@ -41,6 +41,11 @@ function getDb(): Database {
   }
 
   _db = new Database(DB_PATH);
+  // Wait for a lock, and do not fail at once with SQLITE_BUSY. In cloud mode
+  // Litestream opens the same file and locks it for a checkpoint. A write at
+  // startup that met that lock stopped the API, and the deploy rolled back.
+  // The timeout goes first, so it also covers the journal_mode change.
+  _db.exec('PRAGMA busy_timeout = 5000');
   _db.exec('PRAGMA journal_mode = WAL');
 
   _db.exec(`
@@ -184,9 +189,12 @@ function getDb(): Database {
 
     CREATE TABLE IF NOT EXISTS journal_entries (
       id TEXT PRIMARY KEY,
+      title TEXT,
       body TEXT NOT NULL DEFAULT '',
       correctedBody TEXT,
       corrections TEXT,
+      revision TEXT,
+      critique TEXT,
       status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'submitted')),
       wordCount INTEGER DEFAULT 0,
       entryDate TEXT NOT NULL,
@@ -212,12 +220,13 @@ function getDb(): Database {
       userId TEXT NOT NULL DEFAULT 'local',
       word TEXT NOT NULL,
       language TEXT NOT NULL DEFAULT 'af',
+      glossLanguage TEXT NOT NULL DEFAULT 'en',
       ipa TEXT,
       etymology TEXT,
       sourceSentence TEXT,
       createdAt TEXT NOT NULL,
       updatedAt TEXT NOT NULL,
-      PRIMARY KEY (userId, word, language)
+      PRIMARY KEY (userId, word, language, glossLanguage)
     );
 
     CREATE TABLE IF NOT EXISTS cached_senses (
@@ -225,11 +234,12 @@ function getDb(): Database {
       userId TEXT NOT NULL DEFAULT 'local',
       word TEXT NOT NULL,
       language TEXT NOT NULL DEFAULT 'af',
+      glossLanguage TEXT NOT NULL DEFAULT 'en',
       pos TEXT,
       gloss TEXT NOT NULL,
       sort_order INTEGER NOT NULL DEFAULT 0,
-      FOREIGN KEY (userId, word, language)
-        REFERENCES cached_entries(userId, word, language) ON DELETE CASCADE
+      FOREIGN KEY (userId, word, language, glossLanguage)
+        REFERENCES cached_entries(userId, word, language, glossLanguage) ON DELETE CASCADE
     );
 
     CREATE TABLE IF NOT EXISTS cached_related_forms (
@@ -237,10 +247,11 @@ function getDb(): Database {
       userId TEXT NOT NULL DEFAULT 'local',
       word TEXT NOT NULL,
       language TEXT NOT NULL DEFAULT 'af',
+      glossLanguage TEXT NOT NULL DEFAULT 'en',
       related_word TEXT NOT NULL,
       relation TEXT NOT NULL,
-      FOREIGN KEY (userId, word, language)
-        REFERENCES cached_entries(userId, word, language) ON DELETE CASCADE
+      FOREIGN KEY (userId, word, language, glossLanguage)
+        REFERENCES cached_entries(userId, word, language, glossLanguage) ON DELETE CASCADE
     );
 
     -- Paddle billing mirror (#224). Written ONLY by the signature-verified
@@ -513,6 +524,8 @@ function getDb(): Database {
     _db.exec("ALTER TABLE chat_messages ADD COLUMN language TEXT NOT NULL DEFAULT 'af'");
   }
 
+  migrateJournalColumns(_db);
+
   // Drop the legacy UNIQUE constraint on journal_entries.entryDate (multiple
   // entries per day are allowed). Mirrors src/lib/server/database.ts.
   const journalIndex = _db
@@ -580,6 +593,7 @@ function getDb(): Database {
   migrateAddLanguageColumn(_db);
   migrateCachedEntriesCompoundKey(_db);
   migrateAcceptedCacheUserKey(_db);
+  migrateAcceptedCacheGlossKey(_db);
 
   // dailyStats.ankiReviews — Anki reviews/day synced from AnkiConnect, counted
   // toward the activity heatmap + streak. Added after the language migration
@@ -619,6 +633,11 @@ function getDb(): Database {
   if (!lessonAudioCols.some((c) => c.name === 'audioDurationMs')) {
     _db.exec('ALTER TABLE lessons ADD COLUMN audioDurationMs INTEGER');
   }
+  if (!lessonAudioCols.some((c) => c.name === 'completedAt')) {
+    // Set once a lesson is read to the end or completed by hand (#779). It stays
+    // set when the learner scrolls back, so a lesson stays complete.
+    _db.exec('ALTER TABLE lessons ADD COLUMN completedAt TEXT');
+  }
   if (!lessonAudioCols.some((c) => c.name === 'audioBytes')) {
     // Size of the stored audio file — the entitlement engine's live usage
     // source for maxAudioStorageBytes (the file itself lives outside SQLite).
@@ -644,6 +663,12 @@ function getDb(): Database {
   }[];
   if (clozeTokenCols.length > 0 && !clozeTokenCols.some((c) => c.name === 'tokens')) {
     _db.exec('ALTER TABLE clozeSentences ADD COLUMN tokens TEXT');
+  }
+
+  // NULL is a word saved in Lector. 'assistant' is a word saved through MCP.
+  const vocabCols = _db.prepare('PRAGMA table_info(vocab)').all() as { name: string }[];
+  if (vocabCols.length > 0 && !vocabCols.some((c) => c.name === 'source')) {
+    _db.exec('ALTER TABLE vocab ADD COLUMN source TEXT');
   }
 
   // Dead table from a long-removed translation-comparison experiment (DEBT-03).
@@ -1002,7 +1027,25 @@ function migrateAddUserIdColumn(database: Database) {
  * Same discipline as the other rebuilds: guarded on the current PK shape,
  * transactional per table, idempotent. Exported for the migration tests.
  */
+/**
+ * Revision text and the LLM critique (#556) and the optional learner title
+ * (#616) live on the entry row. Plain nullable ADD COLUMNs, each guarded, so a
+ * restart after a crash between two of them finishes the set. Exported for
+ * the migration tests; migrateCompositeTenantKeys also calls it, because its
+ * journal rebuild copies these columns by name.
+ */
+export function migrateJournalColumns(database: Database) {
+  const cols = database.prepare('PRAGMA table_info(journal_entries)').all() as { name: string }[];
+  if (cols.length === 0) return;
+  for (const column of ['revision', 'critique', 'title']) {
+    if (!cols.some((c) => c.name === column)) {
+      database.exec(`ALTER TABLE journal_entries ADD COLUMN ${column} TEXT`);
+    }
+  }
+}
+
 export function migrateCompositeTenantKeys(database: Database) {
+  migrateJournalColumns(database);
   const REBUILDS: { table: string; createSql: string; columns: string[]; indexSql: string[] }[] = [
     {
       table: 'collection_groups',
@@ -1227,9 +1270,12 @@ export function migrateCompositeTenantKeys(database: Database) {
         CREATE TABLE journal_entries_new (
           userId TEXT NOT NULL DEFAULT 'local',
           id TEXT NOT NULL,
+          title TEXT,
           body TEXT NOT NULL DEFAULT '',
           correctedBody TEXT,
           corrections TEXT,
+          revision TEXT,
+          critique TEXT,
           status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'submitted')),
           wordCount INTEGER DEFAULT 0,
           language TEXT NOT NULL DEFAULT 'af',
@@ -1241,9 +1287,12 @@ export function migrateCompositeTenantKeys(database: Database) {
       columns: [
         'userId',
         'id',
+        'title',
         'body',
         'correctedBody',
         'corrections',
+        'revision',
+        'critique',
         'status',
         'wordCount',
         'language',
@@ -1405,16 +1454,11 @@ function migrateAddLanguageColumn(database: Database) {
 // parent via the join below. Foreign keys are off app-wide, so the rebuild is
 // safe (and the FK declarations are documentation + future-proofing).
 function migrateCachedEntriesCompoundKey(database: Database) {
-  const cachedSql = database
-    .prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='cached_entries'")
-    .get() as { sql: string } | undefined;
-  if (
-    !cachedSql ||
-    /PRIMARY KEY\s*\(\s*word\s*,\s*language\s*\)/i.test(cachedSql.sql) ||
-    /PRIMARY KEY\s*\(\s*userId\s*,\s*word\s*,\s*language\s*\)/i.test(cachedSql.sql)
-  ) {
-    return;
-  }
+  // Only the first shape, with `word` alone as the key, needs this rebuild. Every later key
+  // has `language` in it. A check for exact later keys made this run again after #584, and
+  // the rebuild then removed `userId` and `glossLanguage`.
+  const primaryKey = cachedEntriesPrimaryKey(database);
+  if (primaryKey.length === 0 || primaryKey.includes('language')) return;
 
   database.transaction(() => {
     database.exec(`
@@ -1485,19 +1529,26 @@ function ensureAcceptedCacheUserIndexes(database: Database) {
   `);
 }
 
-export function migrateAcceptedCacheUserKey(database: Database) {
+/** The primary key columns of `cached_entries`, in key order. Empty when the table is absent. */
+function cachedEntriesPrimaryKey(database: Database): string[] {
   const columns = database.prepare('PRAGMA table_info(cached_entries)').all() as Array<{
     name: string;
     pk: number;
   }>;
-  if (columns.length === 0) return;
-
-  const primaryKey = columns
+  return columns
     .filter((column) => column.pk > 0)
     .sort((a, b) => a.pk - b.pk)
     .map((column) => column.name);
-  if (primaryKey.join(',') === 'userId,word,language') {
-    ensureAcceptedCacheUserIndexes(database);
+}
+
+export function migrateAcceptedCacheUserKey(database: Database) {
+  const primaryKey = cachedEntriesPrimaryKey(database);
+  if (primaryKey.length === 0) return;
+
+  // A key that has `userId` is this shape or a later one. A later migration owns the
+  // indexes of a later shape.
+  if (primaryKey.includes('userId')) {
+    if (primaryKey.join(',') === 'userId,word,language') ensureAcceptedCacheUserIndexes(database);
     return;
   }
 
@@ -1558,6 +1609,94 @@ export function migrateAcceptedCacheUserKey(database: Database) {
   })();
 
   ensureAcceptedCacheUserIndexes(database);
+}
+
+// The rebuild below drops the old tables, and SQLite drops their indexes with them.
+// The new names keep these indexes apart from the ones of the three-column key.
+function ensureAcceptedCacheGlossIndexes(database: Database) {
+  database.exec(`
+    CREATE INDEX IF NOT EXISTS idx_cached_entries_user_gloss
+      ON cached_entries(userId, language, glossLanguage);
+    CREATE INDEX IF NOT EXISTS idx_cached_senses_user_gloss
+      ON cached_senses(userId, word, language, glossLanguage);
+    CREATE INDEX IF NOT EXISTS idx_cached_related_user_gloss
+      ON cached_related_forms(userId, word, language, glossLanguage);
+  `);
+}
+
+/**
+ * Adds the gloss language to the key of the accepted-translation cache (#584).
+ * Every row from before this migration holds English meanings, so it gets `en`.
+ * Runs after `migrateAcceptedCacheUserKey`, and a second run changes nothing.
+ */
+export function migrateAcceptedCacheGlossKey(database: Database) {
+  const primaryKey = cachedEntriesPrimaryKey(database);
+  if (primaryKey.length === 0) return;
+  if (primaryKey.includes('glossLanguage')) {
+    ensureAcceptedCacheGlossIndexes(database);
+    return;
+  }
+
+  database.transaction(() => {
+    database.exec(`
+      CREATE TABLE cached_entries_gloss_new (
+        userId TEXT NOT NULL DEFAULT 'local',
+        word TEXT NOT NULL,
+        language TEXT NOT NULL DEFAULT 'af',
+        glossLanguage TEXT NOT NULL DEFAULT 'en',
+        ipa TEXT,
+        etymology TEXT,
+        sourceSentence TEXT,
+        createdAt TEXT NOT NULL,
+        updatedAt TEXT NOT NULL,
+        PRIMARY KEY (userId, word, language, glossLanguage)
+      );
+      INSERT INTO cached_entries_gloss_new
+        (userId, word, language, glossLanguage, ipa, etymology, sourceSentence, createdAt, updatedAt)
+        SELECT userId, word, language, 'en', ipa, etymology, sourceSentence, createdAt, updatedAt
+        FROM cached_entries;
+
+      CREATE TABLE cached_senses_gloss_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId TEXT NOT NULL DEFAULT 'local',
+        word TEXT NOT NULL,
+        language TEXT NOT NULL DEFAULT 'af',
+        glossLanguage TEXT NOT NULL DEFAULT 'en',
+        pos TEXT,
+        gloss TEXT NOT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        FOREIGN KEY (userId, word, language, glossLanguage)
+          REFERENCES cached_entries_gloss_new(userId, word, language, glossLanguage) ON DELETE CASCADE
+      );
+      INSERT INTO cached_senses_gloss_new
+        (id, userId, word, language, glossLanguage, pos, gloss, sort_order)
+        SELECT id, userId, word, language, 'en', pos, gloss, sort_order FROM cached_senses;
+
+      CREATE TABLE cached_related_forms_gloss_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        userId TEXT NOT NULL DEFAULT 'local',
+        word TEXT NOT NULL,
+        language TEXT NOT NULL DEFAULT 'af',
+        glossLanguage TEXT NOT NULL DEFAULT 'en',
+        related_word TEXT NOT NULL,
+        relation TEXT NOT NULL,
+        FOREIGN KEY (userId, word, language, glossLanguage)
+          REFERENCES cached_entries_gloss_new(userId, word, language, glossLanguage) ON DELETE CASCADE
+      );
+      INSERT INTO cached_related_forms_gloss_new
+        (id, userId, word, language, glossLanguage, related_word, relation)
+        SELECT id, userId, word, language, 'en', related_word, relation FROM cached_related_forms;
+
+      DROP TABLE cached_senses;
+      DROP TABLE cached_related_forms;
+      DROP TABLE cached_entries;
+      ALTER TABLE cached_entries_gloss_new RENAME TO cached_entries;
+      ALTER TABLE cached_senses_gloss_new RENAME TO cached_senses;
+      ALTER TABLE cached_related_forms_gloss_new RENAME TO cached_related_forms;
+    `);
+  })();
+
+  ensureAcceptedCacheGlossIndexes(database);
 }
 
 function migrateVocabForeignKey(database: Database) {
@@ -1739,6 +1878,25 @@ export const db = new Proxy({} as Database, {
 });
 
 /**
+ * The storage probe for `GET /health` (#607). The API answers requests before
+ * it opens the database, so a data folder that it cannot write still gave a
+ * green health check. This opens the database (or reuses it), runs one query,
+ * and checks that the data folders accept writes.
+ */
+export function checkStorage(): { ok: true } | { ok: false; error: string } {
+  try {
+    getDb().query('SELECT 1').get();
+    for (const dir of [DATA_DIR, BOOKS_DIR, AUDIO_DIR]) {
+      fs.accessSync(dir, fs.constants.W_OK);
+    }
+    return { ok: true };
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    return { ok: false, error: code ?? 'STORAGE_UNAVAILABLE' };
+  }
+}
+
+/**
  * The raw bun:sqlite handle behind the lazy proxy. Better Auth's adapter
  * detection inspects the instance itself (#218), which the proxy defeats —
  * everything else should keep importing `db`. Calling this boots the DB
@@ -1780,9 +1938,12 @@ export type JournalStatus = 'draft' | 'submitted';
 export interface JournalEntryRow {
   userId: string;
   id: string;
+  title: string | null;
   body: string;
   correctedBody: string | null;
   corrections: string | null;
+  revision: string | null;
+  critique: string | null;
   status: JournalStatus;
   wordCount: number;
   language: string;
@@ -1823,6 +1984,8 @@ export interface LessonRow {
   transcriptionStatus: TranscriptionStatus | null;
   transcriptionError: string | null;
   transcriptionAttempts: number;
+  /** When the lesson was first completed (#779). Null until then. */
+  completedAt: string | null;
 }
 
 export interface TranscriptSegmentRow {
@@ -1850,7 +2013,10 @@ export interface VocabRow {
   createdAt: string;
   pushedToAnki: number;
   ankiNoteId: number | null;
+  source: VocabSource | null;
 }
+
+export type VocabSource = 'assistant';
 
 export interface KnownWordRow {
   userId: string;
