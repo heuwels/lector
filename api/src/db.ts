@@ -633,6 +633,11 @@ function getDb(): Database {
   if (!lessonAudioCols.some((c) => c.name === 'audioDurationMs')) {
     _db.exec('ALTER TABLE lessons ADD COLUMN audioDurationMs INTEGER');
   }
+  if (!lessonAudioCols.some((c) => c.name === 'completedAt')) {
+    // Set once a lesson is read to the end or completed by hand (#779). It stays
+    // set when the learner scrolls back, so a lesson stays complete.
+    _db.exec('ALTER TABLE lessons ADD COLUMN completedAt TEXT');
+  }
   if (!lessonAudioCols.some((c) => c.name === 'audioBytes')) {
     // Size of the stored audio file — the entitlement engine's live usage
     // source for maxAudioStorageBytes (the file itself lives outside SQLite).
@@ -1873,6 +1878,25 @@ export const db = new Proxy({} as Database, {
 });
 
 /**
+ * The storage probe for `GET /health` (#607). The API answers requests before
+ * it opens the database, so a data folder that it cannot write still gave a
+ * green health check. This opens the database (or reuses it), runs one query,
+ * and checks that the data folders accept writes.
+ */
+export function checkStorage(): { ok: true } | { ok: false; error: string } {
+  try {
+    getDb().query('SELECT 1').get();
+    for (const dir of [DATA_DIR, BOOKS_DIR, AUDIO_DIR]) {
+      fs.accessSync(dir, fs.constants.W_OK);
+    }
+    return { ok: true };
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    return { ok: false, error: code ?? 'STORAGE_UNAVAILABLE' };
+  }
+}
+
+/**
  * The raw bun:sqlite handle behind the lazy proxy. Better Auth's adapter
  * detection inspects the instance itself (#218), which the proxy defeats —
  * everything else should keep importing `db`. Calling this boots the DB
@@ -1960,6 +1984,8 @@ export interface LessonRow {
   transcriptionStatus: TranscriptionStatus | null;
   transcriptionError: string | null;
   transcriptionAttempts: number;
+  /** When the lesson was first completed (#779). Null until then. */
+  completedAt: string | null;
 }
 
 export interface TranscriptSegmentRow {
