@@ -3,12 +3,14 @@
 import {
   Fragment,
   cloneElement,
+  createContext,
   isValidElement,
   memo,
+  useContext,
   type ReactElement,
   type ReactNode,
 } from 'react';
-import ReactMarkdown from 'react-markdown';
+import ReactMarkdown, { type Components, type ExtraProps } from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
 import type { LanguageConfig, WordSegmentation } from '@/lib/languages';
 import { foldWord, lookupByVocabKeys, splitSentences, vocabKeys } from '@/lib/languages';
@@ -201,6 +203,61 @@ const ReaderBlock = memo(function ReaderBlock({
   );
 }, readerBlockPropsEqual);
 
+type BlockContext = Omit<ReaderBlockProps, 'as' | 'children' | 'blockId'>;
+
+// The markdown components must keep one identity across renders. A new
+// component type makes React remount every block, and Chrome then resets the
+// scroll position when the focused word leaves the DOM (#777).
+const BlockPropsContext = createContext<BlockContext | null>(null);
+
+function markdownBlock(as: 'p' | 'li') {
+  return function MarkdownBlock({ node, children }: { children?: ReactNode } & ExtraProps) {
+    const props = useContext(BlockPropsContext);
+    if (!props) throw new Error('A reader block needs BlockPropsContext.');
+    return (
+      <ReaderBlock as={as} blockId={node?.position?.start?.offset ?? 0} {...props}>
+        {children}
+      </ReaderBlock>
+    );
+  };
+}
+
+const REMARK_PLUGINS = [remarkBreaks];
+
+const MARKDOWN_COMPONENTS: Components = {
+  h1: ({ children }) => (
+    <h1 className="mt-8 mb-4 font-sans text-3xl font-extrabold first:mt-0">{children}</h1>
+  ),
+  h2: ({ children }) => (
+    <h2 className="mt-8 mb-3 font-sans text-2xl font-bold first:mt-0">{children}</h2>
+  ),
+  h3: ({ children }) => (
+    <h3 className="mt-6 mb-2 font-sans text-xl font-bold first:mt-0">{children}</h3>
+  ),
+  p: markdownBlock('p'),
+  ul: ({ children }) => <ul className="my-5 list-disc space-y-2 pl-6">{children}</ul>,
+  ol: ({ children }) => <ol className="my-5 list-decimal space-y-2 pl-6">{children}</ol>,
+  li: markdownBlock('li'),
+  blockquote: ({ children }) => (
+    <blockquote className="my-6 border-l-4 border-border pl-4 text-foreground/75 italic">
+      {children}
+    </blockquote>
+  ),
+  strong: ({ children }) => <strong className="font-bold">{children}</strong>,
+  em: ({ children }) => <em className="italic">{children}</em>,
+  a: ({ href, children }) => (
+    <a
+      href={href ?? undefined}
+      target="_blank"
+      rel="noreferrer"
+      className="text-primary underline underline-offset-2"
+    >
+      {children}
+    </a>
+  ),
+  hr: () => <hr className="my-8 border-border" />,
+};
+
 function ReaderArticle({
   content,
   pack,
@@ -215,7 +272,7 @@ function ReaderArticle({
   onActivateWord,
   onClearPhrase,
 }: ReaderArticleProps) {
-  const blockProps = {
+  const blockProps: BlockContext = {
     contentVersion: content,
     pack,
     segmentation,
@@ -251,52 +308,11 @@ function ReaderArticle({
         ...proseStyleVars(prose, pack),
       }}
     >
-      <ReactMarkdown
-        remarkPlugins={[remarkBreaks]}
-        components={{
-          h1: ({ children }) => (
-            <h1 className="mt-8 mb-4 font-sans text-3xl font-extrabold first:mt-0">{children}</h1>
-          ),
-          h2: ({ children }) => (
-            <h2 className="mt-8 mb-3 font-sans text-2xl font-bold first:mt-0">{children}</h2>
-          ),
-          h3: ({ children }) => (
-            <h3 className="mt-6 mb-2 font-sans text-xl font-bold first:mt-0">{children}</h3>
-          ),
-          p: ({ node, children }) => (
-            <ReaderBlock as="p" blockId={node?.position?.start?.offset ?? 0} {...blockProps}>
-              {children}
-            </ReaderBlock>
-          ),
-          ul: ({ children }) => <ul className="my-5 list-disc space-y-2 pl-6">{children}</ul>,
-          ol: ({ children }) => <ol className="my-5 list-decimal space-y-2 pl-6">{children}</ol>,
-          li: ({ node, children }) => (
-            <ReaderBlock as="li" blockId={node?.position?.start?.offset ?? 0} {...blockProps}>
-              {children}
-            </ReaderBlock>
-          ),
-          blockquote: ({ children }) => (
-            <blockquote className="my-6 border-l-4 border-border pl-4 text-foreground/75 italic">
-              {children}
-            </blockquote>
-          ),
-          strong: ({ children }) => <strong className="font-bold">{children}</strong>,
-          em: ({ children }) => <em className="italic">{children}</em>,
-          a: ({ href, children }) => (
-            <a
-              href={href ?? undefined}
-              target="_blank"
-              rel="noreferrer"
-              className="text-primary underline underline-offset-2"
-            >
-              {children}
-            </a>
-          ),
-          hr: () => <hr className="my-8 border-border" />,
-        }}
-      >
-        {content}
-      </ReactMarkdown>
+      <BlockPropsContext.Provider value={blockProps}>
+        <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={MARKDOWN_COMPONENTS}>
+          {content}
+        </ReactMarkdown>
+      </BlockPropsContext.Provider>
     </article>
   );
 }

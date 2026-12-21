@@ -550,6 +550,7 @@ app.post(
       }
       error ??= validateOptionalTimestamp(row, 'createdAt', 'lessons');
       error ??= validateOptionalTimestamp(row, 'lastReadAt', 'lessons');
+      error ??= validateOptionalTimestamp(row, 'completedAt', 'lessons');
       if (error) return c.json({ error }, 400);
     }
 
@@ -1299,12 +1300,13 @@ app.post(
 
       if (data.lessons?.length) {
         const stmt = db.prepare(`
-      INSERT INTO lessons (id, collectionId, title, sortOrder, textContent, progress_scrollPosition, progress_percentComplete, wordCount, segmentWords, language, createdAt, lastReadAt, userId)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO lessons (id, collectionId, title, sortOrder, textContent, progress_scrollPosition, progress_percentComplete, completedAt, wordCount, segmentWords, language, createdAt, lastReadAt, userId)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(userId, id) DO UPDATE SET
         collectionId = excluded.collectionId, title = excluded.title, sortOrder = excluded.sortOrder,
         textContent = excluded.textContent, progress_scrollPosition = excluded.progress_scrollPosition,
-        progress_percentComplete = excluded.progress_percentComplete, wordCount = excluded.wordCount,
+        progress_percentComplete = excluded.progress_percentComplete, completedAt = excluded.completedAt,
+        wordCount = excluded.wordCount,
         segmentWords = excluded.segmentWords,
         language = excluded.language, createdAt = excluded.createdAt, lastReadAt = excluded.lastReadAt
     `);
@@ -1318,6 +1320,7 @@ app.post(
             textContent,
             l.progress_scrollPosition || 0,
             l.progress_percentComplete || 0,
+            l.completedAt ?? null,
             l.wordCount || countWords(textContent, packFor(l.language)),
             // Derived here, never taken from the envelope: the restoring
             // instance's segmenter is the authority, and an uploaded list is

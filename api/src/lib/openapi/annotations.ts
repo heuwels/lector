@@ -249,6 +249,11 @@ export const schemas: Record<string, JsonSchema> = {
       language: { type: 'string' },
       progress_scrollPosition: { type: 'number' },
       progress_percentComplete: { type: 'number', minimum: 0, maximum: 100 },
+      completedAt: {
+        type: ['string', 'null'],
+        format: 'date-time',
+        description: 'When the lesson was first completed. Null until then.',
+      },
       sourceType: {
         ...NULLABLE_STRING,
         description: 'Origin of the text, for example `youtube`. Null for plain Markdown.',
@@ -286,6 +291,11 @@ export const schemas: Record<string, JsonSchema> = {
       wordCount: { type: 'integer' },
       progress_scrollPosition: { type: 'number' },
       progress_percentComplete: { type: 'number', minimum: 0, maximum: 100 },
+      completedAt: {
+        type: ['string', 'null'],
+        format: 'date-time',
+        description: 'When the lesson was first completed. Null until then.',
+      },
       audioDurationMs: { type: ['integer', 'null'] },
       transcriptionStatus: {
         type: ['string', 'null'],
@@ -557,6 +567,7 @@ export const schemas: Record<string, JsonSchema> = {
       language: { type: 'string' },
       progress_scrollPosition: { type: 'number' },
       progress_percentComplete: { type: 'number', minimum: 0, maximum: 100 },
+      completedAt: { type: ['string', 'null'], format: 'date-time' },
       createdAt: ISO_DATE_TIME,
       lastReadAt: ISO_DATE_TIME,
     },
@@ -854,6 +865,25 @@ const libraryOps: Record<string, OperationDoc> = {
       required: true,
     },
     responses: { '200': { description: 'The progress is stored.', schema: ref('Success') } },
+  },
+  'PUT /api/lessons/{id}/complete': {
+    notFound: true,
+    summary: 'Mark a lesson as complete',
+    description:
+      'Sets the progress to 100 and records the completion time. A lesson that is already complete keeps its first completion time.',
+    tag: 'Library',
+    sharedParams: LANG,
+    pathParams: { id: 'Lesson identifier.' },
+    responses: {
+      '200': {
+        description: 'The lesson is complete.',
+        schema: {
+          type: 'object',
+          properties: { completedAt: ISO_DATE_TIME },
+          required: ['completedAt'],
+        },
+      },
+    },
   },
   'GET /api/lessons/{id}/segments': {
     notFound: true,
@@ -2973,7 +3003,8 @@ const onboardingOps: Record<string, OperationDoc> = {
 const serviceOps: Record<string, OperationDoc> = {
   'GET /health': {
     summary: 'Check that the service runs',
-    description: 'Answers without a credential. Reports the deployment mode.',
+    description:
+      'Answers without a credential. Reports the deployment mode. Answers 503 when the service cannot open its database or write its data folder.',
     tag: 'Service',
     auth: 'none',
     visibility: 'public',
@@ -2985,6 +3016,17 @@ const serviceOps: Record<string, OperationDoc> = {
           properties: {
             ok: { type: 'boolean' },
             mode: { type: 'string', enum: ['selfhost', 'cloud'] },
+          },
+        },
+      },
+      '503': {
+        description: 'The service cannot open its database or write its data folder.',
+        schema: {
+          type: 'object',
+          properties: {
+            ok: { type: 'boolean' },
+            mode: { type: 'string', enum: ['selfhost', 'cloud'] },
+            error: { type: 'string', description: 'The error code, for example EACCES.' },
           },
         },
       },
