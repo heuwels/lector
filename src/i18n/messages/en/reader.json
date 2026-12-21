@@ -174,5 +174,11 @@
       "customPlaceholder": "Write your own meaning",
       "customHeading": "Your own meaning"
     }
+  },
+  "completeLesson": {
+    "action": "Complete lesson",
+    "hint": "Lector also marks {count, plural, one {{count} new word} other {{count} new words}} as known.",
+    "completing": "Completing the lesson",
+    "failed": "Lector cannot complete the lesson. Check your connection and try again."
   }
 }

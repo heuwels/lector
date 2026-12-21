@@ -7198,6 +7198,110 @@
         "x-token-scope": "collections:read"
       }
     },
+    "/api/lessons/{id}/complete": {
+      "put": {
+        "operationId": "putApiLessonsByIdComplete",
+        "summary": "Mark a lesson as complete",
+        "description": "Sets the progress to 100 and records the completion time. A lesson that is already complete keeps its first completion time.",
+        "tags": [
+          "Library"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Lesson identifier.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/LanguageQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The lesson is complete.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "completedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "completedAt"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The credential is missing, invalid or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not carry the scope this endpoint needs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such record, in this account and language.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A plan limit or a rate limit stopped the call.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanLimitError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The API failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "PersonalAccessToken": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-token-scope": "collections:write"
+      }
+    },
     "/api/lessons/{id}/progress": {
       "put": {
         "operationId": "putApiLessonsByIdProgress",
@@ -11709,7 +11813,7 @@
       "get": {
         "operationId": "getHealth",
         "summary": "Check that the service runs",
-        "description": "Answers without a credential. Reports the deployment mode.",
+        "description": "Answers without a credential. Reports the deployment mode. Answers 503 when the service cannot open its database or write its data folder.",
         "tags": [
           "Service"
         ],
@@ -11730,6 +11834,32 @@
                         "selfhost",
                         "cloud"
                       ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The service cannot open its database or write its data folder.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "mode": {
+                      "type": "string",
+                      "enum": [
+                        "selfhost",
+                        "cloud"
+                      ]
+                    },
+                    "error": {
+                      "type": "string",
+                      "description": "The error code, for example EACCES."
                     }
                   }
                 }
@@ -12007,6 +12137,14 @@
             "minimum": 0,
             "maximum": 100
           },
+          "completedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the lesson was first completed. Null until then."
+          },
           "sourceType": {
             "type": [
               "string",
@@ -12110,6 +12248,14 @@
             "type": "number",
             "minimum": 0,
             "maximum": 100
+          },
+          "completedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the lesson was first completed. Null until then."
           },
           "audioDurationMs": {
             "type": [
@@ -12848,6 +12994,13 @@
             "type": "number",
             "minimum": 0,
             "maximum": 100
+          },
+          "completedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           },
           "createdAt": {
             "type": "string",

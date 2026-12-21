@@ -43,6 +43,7 @@ import CollectionFormModal, { type CollectionFormData } from '../components/Coll
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { useTranslations } from '@/i18n';
+import { isLessonComplete } from '@/lib/lesson-progress';
 
 export default function CollectionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -238,7 +239,7 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
   if (!collection) return null;
 
   const continueLesson = getContinueLesson();
-  const completedCount = lessons.filter((l) => l.progress_percentComplete >= 95).length;
+  const completedCount = lessons.filter(isLessonComplete).length;
 
   return (
     <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">

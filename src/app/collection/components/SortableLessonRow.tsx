@@ -13,6 +13,7 @@ import {
 import { LessonSummary } from '@/types';
 import Link from 'next/link';
 import { useTranslations } from '@/i18n';
+import { isLessonComplete } from '@/lib/lesson-progress';
 
 export default function SortableLessonRow({
   lesson,
@@ -43,17 +44,16 @@ export default function SortableLessonRow({
     zIndex: isDragging ? 10 : undefined,
   };
   const progress = Math.round(lesson.progress_percentComplete);
-  const isComplete = progress >= 95;
+  const isComplete = isLessonComplete(lesson);
   const transcribing =
     lesson.transcriptionStatus === 'pending' || lesson.transcriptionStatus === 'processing';
   const transcriptionFailed = lesson.transcriptionStatus === 'error';
 
-  const CTALabel =
-    progress === 0
+  const CTALabel = isComplete
+    ? t('lessonRow.reread')
+    : progress === 0
       ? t('lessonRow.read')
-      : isComplete
-        ? t('lessonRow.reread')
-        : t('lessonRow.continue');
+      : t('lessonRow.continue');
 
   return (
     <div
@@ -75,7 +75,7 @@ export default function SortableLessonRow({
       <Link
         href={`/read/${lesson.id}`}
         title={lesson.title}
-        className="group flex min-w-0 flex-1 items-center gap-2 pr-2 md:gap-4 md:pr-0"
+        className="group flex min-w-0 flex-1 items-center gap-2 pr-2 md:gap-4"
       >
         {/* Lesson number */}
         <div

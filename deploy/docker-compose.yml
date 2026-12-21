@@ -107,7 +107,9 @@ services:
       # volume above. Both paths must agree.
       - DICT_DIR=${DICT_DIR:-/app/dict}
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://localhost:3000').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      # Checks the web app and the API. The API answers 503 when it cannot
+      # open its database or write its data folder (#607).
+      test: ["CMD", "node", "-e", "Promise.all(['http://localhost:3000', 'http://localhost:3457/health'].map(u => fetch(u))).then(rs => process.exit(rs.every(r => r.ok) ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 30s
       timeout: 10s
       retries: 3
