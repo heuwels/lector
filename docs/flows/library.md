@@ -186,7 +186,7 @@ One collection, one lesson per chapter. Caps: 50 MB body, 100 MB uncompressed.
 | API | `api/src/routes/extract-url.ts` | `POST /` |
 | Fetch | `api/src/lib/safe-fetch.ts` | `safeFetch` |
 
-Mozilla Readability extracts the article. Then the paste path stores it. Fail codes: `INVALID_URL`, `FETCH_FAILED`, `NO_CONTENT`, `rate_limited`.
+After Mozilla Readability extracts the article, URL import removes links while preserving their text and images. Then the paste path stores it. Fail codes: `INVALID_URL`, `FETCH_FAILED`, `NO_CONTENT`, `rate_limited`.
 
 ### YouTube transcript
 

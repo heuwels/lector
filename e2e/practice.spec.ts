@@ -402,6 +402,47 @@ test.describe.serial("Practice - Multiple Choice Mode", () => {
 });
 
 test.describe.serial("Practice - Review Flow", () => {
+  test("a short review offers choices and preserves the Learn New size", async ({ page }) => {
+    await page.route("**/api/cloze/counts*", (route) =>
+      route.fulfill({ json: { top500: { total: 20, due: 1, mastered: 0 } } })
+    );
+    await page.route("**/api/cloze/due?*mode=review*", (route) =>
+      route.fulfill({
+        json: [{
+          id: "single-review",
+          sentence: "Die hond.",
+          clozeWord: "hond",
+          clozeIndex: 1,
+          collection: "top500",
+          masteryLevel: 25,
+          reviewCount: 1,
+          nextReview: "2020-01-01T00:00:00.000Z",
+        }],
+      })
+    );
+
+    await page.route("**/api/cloze/due?*mode=new*excludeWords=*", (route) =>
+      route.fulfill({
+        json: ["kat", "vis", "koei"].map((clozeWord) => ({ clozeWord })),
+      })
+    );
+
+    await waitForSetup(page);
+    await page.getByRole("button", { name: "10", exact: true }).click();
+    await page.getByRole("button", { name: "MC" }).click();
+    await page.getByRole("button", { name: /1 due$/ }).click();
+    await expect(page.getByText("Choose the correct word")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^[1-4]\s(hond|kat|vis|koei)$/ })).toHaveCount(4);
+    await page.getByText("← Back").click();
+
+    const nextRound = page.waitForRequest((request) => {
+      const url = new URL(request.url());
+      return url.pathname === "/api/cloze/due" && url.searchParams.get("mode") === "new";
+    });
+    await page.getByRole("button", { name: "Start" }).click();
+    expect(new URL((await nextRound).url()).searchParams.get("limit")).toBe("10");
+  });
+
   test("should show empty state when no reviews are due", async ({ page }) => {
     // First do a fresh round so we have some reviewed sentences
     await waitForSetup(page);

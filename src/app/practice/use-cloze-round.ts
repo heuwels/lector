@@ -25,7 +25,6 @@ interface ReviewResult {
 export type ClozeRoundAction =
   | { type: 'set-phase'; phase: PracticeState }
   | { type: 'set-points'; points: number }
-  | { type: 'set-size'; size: number }
   | { type: 'begin'; size: number }
   | { type: 'start'; sentences: ClozeSentence[] }
   | ({ type: 'review-committed' } & ReviewResult)
@@ -95,8 +94,6 @@ export function clozeRoundReducer(
       return { ...state, phase: action.phase };
     case 'set-points':
       return { ...state, points: action.points };
-    case 'set-size':
-      return { ...state, roundSize: action.size };
     case 'begin':
       return {
         ...state,
@@ -175,10 +172,6 @@ export function useClozeRound() {
     dispatch({ type: 'set-points', points });
   }, []);
 
-  const setRoundSize = useCallback((size: number) => {
-    dispatch({ type: 'set-size', size });
-  }, []);
-
   const beginRound = useCallback((size: number) => {
     dispatch({ type: 'begin', size });
   }, []);
@@ -220,7 +213,6 @@ export function useClozeRound() {
     ...round,
     setPhase,
     setPoints,
-    setRoundSize,
     beginRound,
     startRound,
     commitReview,

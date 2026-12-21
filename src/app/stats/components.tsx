@@ -4,14 +4,7 @@ import { Button } from '@/components/ui/button';
 import { useFormatter, useTranslations } from '@/i18n';
 import { cn } from '@/lib/utils';
 
-// Time-range options for the stats page. `days: null` means "all time". Each
-// `labelKey` is a message key below `stats.range`.
-export const RANGE_OPTIONS = [
-  { labelKey: 'days30', days: 30 },
-  { labelKey: 'days90', days: 90 },
-  { labelKey: 'year', days: 365 },
-  { labelKey: 'all', days: null },
-] as const;
+import { RANGE_OPTIONS, type VocabGrowthRange } from './vocab-growth-range';
 
 // Segmented time-range control. Built from the ui/Button primitive rather than
 // hand-rolled buttons, per the design-system guidance.
@@ -19,8 +12,8 @@ export function RangeSelector({
   value,
   onChange,
 }: {
-  value: number | null;
-  onChange: (days: number | null) => void;
+  value: VocabGrowthRange;
+  onChange: (days: VocabGrowthRange) => void;
 }) {
   const t = useTranslations('stats.range');
   return (

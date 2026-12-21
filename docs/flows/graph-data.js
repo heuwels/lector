@@ -380,6 +380,12 @@
     summary: "PUT /api/stats/today from the client. Dictionary and translate routes stamp sessionStartedAt.",
     steps: ["fn:incrementDailyStat", "route:stats-today", "fn:recordStudySessionPing", "table:dailyStats"],
   });
+  N("flow:vocab-growth-range", "flow", "Vocabulary growth range", {
+    domain: "stats",
+    md: "stats.md#vocabulary-growth-range",
+    summary: "The stats page restores and saves the chart range in the same browser.",
+    steps: ["file:stats-page", "file:vocab-growth-range"],
+  });
   N("flow:fluency-radar", "flow", "Fluency radar", {
     domain: "stats",
     md: "stats.md#fluency-radar",
@@ -560,6 +566,7 @@
   N("file:time-zone-sync", "file", "TimeZoneSync", { path: "src/components/TimeZoneSync/index.tsx", domain: "stats" });
   N("file:onboarding-client", "file", "onboarding.ts", { path: "src/lib/onboarding.ts", domain: "onboarding" });
   N("file:stats-page", "file", "Stats page", { path: "src/app/stats/page.tsx", domain: "stats" });
+  N("file:vocab-growth-range", "file", "Vocabulary growth range storage", { path: "src/app/stats/vocab-growth-range.ts", domain: "stats" });
   N("file:web-import", "file", "WebImportModal", { path: "src/components/WebImportModal/index.tsx", domain: "library" });
   N("file:youtube-import", "file", "YouTubeImportModal", { path: "src/components/YouTubeImportModal/index.tsx", domain: "library" });
   N("file:paste-import", "file", "PasteImportModal", { path: "src/components/PasteImportModal/index.tsx", domain: "library" });
@@ -612,7 +619,7 @@
   N("file:route-lessons", "file", "lessons.ts", { path: "api/src/routes/lessons.ts", domain: "library" });
   N("file:route-import", "file", "import.ts", { path: "api/src/routes/import.ts", domain: "library" });
   N("file:route-youtube", "file", "youtube-import.ts", { path: "api/src/routes/youtube-import.ts", domain: "library" });
-  N("file:route-extract", "file", "extract-url.ts", { path: "api/src/routes/extract-url.ts", domain: "library" });
+  N("file:route-extract", "file", "extract-url.ts", { path: "api/src/routes/extract-url.ts", domain: "library", summary: "URL import keeps article text and images without their enclosing links." });
   N("file:route-dictionary", "file", "dictionary.ts", { path: "api/src/routes/dictionary.ts", domain: "translation" });
   N("file:route-translate", "file", "translate.ts", { path: "api/src/routes/translate.ts", domain: "translation" });
   N("file:route-vocab", "file", "vocab.ts", { path: "api/src/routes/vocab.ts", domain: "vocabulary" });
@@ -705,7 +712,7 @@
   N("fn:createStandaloneLesson", "fn", "createStandaloneLesson", { path: "src/lib/data-layer.ts" });
   N("fn:parseEpub", "fn", "parseEpub", { path: "api/src/lib/epub-parser.ts" });
   N("fn:buildSegmentWords", "fn", "buildSegmentWords", { path: "api/src/lib/html-to-markdown.ts" });
-  N("fn:practice-startRoundWith", "fn", "startRoundWith", { path: "src/app/practice/page.tsx" });
+  N("fn:practice-startRoundWith", "fn", "startRoundWith", { path: "src/app/practice/page.tsx", summary: "Review rounds keep their own choice pool and leave the Learn New size unchanged." });
   N("fn:seedSentenceBank", "fn", "seedSentenceBank", { path: "src/lib/data-layer.ts" });
   N("fn:checkAnswer", "fn", "checkAnswer", { path: "src/app/practice/utils.ts" });
   N("fn:calculateNextReview", "fn", "calculateNextReview", { path: "src/app/practice/utils.ts" });
@@ -941,7 +948,7 @@
   domainFlows("listen", ["flow:speak-word", "flow:listen-along", "flow:youtube-captions"]);
   domainFlows("anki", ["flow:anki-push", "flow:anki-sync"]);
   domainFlows("onboarding", ["flow:language-setup", "flow:add-language"]);
-  domainFlows("stats", ["flow:daily-stats", "flow:fluency-radar"]);
+  domainFlows("stats", ["flow:daily-stats", "flow:vocab-growth-range", "flow:fluency-radar"]);
   domainFlows("auth", ["flow:sign-in", "flow:sign-up", "flow:lifecycle-email", "flow:session-gate"]);
   domainFlows("settings", ["flow:save-settings", "flow:configure-llm", "flow:gloss-language", "flow:api-tokens", "flow:mcp-assistant", "flow:whats-new", "flow:delete-account"]);
   domainFlows("data", ["flow:export-data", "flow:restore-data"]);
@@ -1364,6 +1371,8 @@
   edge("flow:fluency-radar", "file:classify-worker", "starts");
   edge("file:classify-worker", "file:word-classifier", "uses");
   edge("file:classify-worker", "table:knownWords", "writes");
+  edge("flow:vocab-growth-range", "file:stats-page", "starts");
+  edge("file:stats-page", "file:vocab-growth-range", "uses");
   edge("file:stats-page", "route:stats-fluency", "http");
   edge("file:vocab-page", "route:stats-fluency", "http");
   edge("route:stats-fluency", "table:knownWords", "reads");
