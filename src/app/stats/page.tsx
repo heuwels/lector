@@ -60,6 +60,11 @@ export default function StatsPage() {
   const [loading, setLoading] = useState(true);
   const [range, setRange] = useState<VocabGrowthRange>(DEFAULT_VOCAB_GROWTH_RANGE);
 
+  // Browser storage is not available on the server, so read the saved range after mount.
+  useEffect(() => {
+    setRange(readVocabGrowthRange());
+  }, []);
+
   useEffect(() => {
     async function loadStats() {
       try {
@@ -171,7 +176,6 @@ export default function StatsPage() {
           endDate,
         );
 
-        setRange(readVocabGrowthRange());
         setStats({
           totalKnown: fluency.totalKnownWords,
           totalLearning: fluency.totalLearning,

@@ -58,10 +58,6 @@ and follow it to install Lector on this computer. Interview me before you write 
 
 The skill and the prompt use the same procedure, [`deploy/AGENT-SETUP.md`](deploy/AGENT-SETUP.md).
 
-## Stats
-
-Lector remembers your Vocabulary Growth time range in the same browser.
-
 ## Interface languages
 
 The interface is in English and in Spanish. Lector uses the language of the browser. To select a different language, open Settings, then Appearance.
