@@ -515,8 +515,28 @@ export default function JournalPage() {
   useLayoutEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
-    el.style.minHeight = '0px';
-    el.style.minHeight = `${el.scrollHeight}px`;
+    // scrollHeight includes the available space in the flex layout. Recompute
+    // it when the viewport shrinks or the text wraps onto a different line.
+    const resize = () => {
+      el.style.minHeight = '0px';
+      el.style.minHeight = `${el.scrollHeight}px`;
+    };
+    resize();
+    window.addEventListener('resize', resize);
+    // The sidebar can change the width of the editor without a window resize.
+    // Watch the width only: a change of minHeight changes the height, so a
+    // height check would start the observer again.
+    let width = el.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      resize();
+    });
+    observer.observe(el);
+    return () => {
+      window.removeEventListener('resize', resize);
+      observer.disconnect();
+    };
   }, [bodyText, showEditor, currentFace]);
 
   return (

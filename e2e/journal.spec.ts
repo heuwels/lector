@@ -30,6 +30,47 @@ test.describe('Journal', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Journal' })).toBeVisible();
   });
 
+  test('keeps an empty journal page free of scrollbars when the window shrinks', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 950 });
+    await page.goto('/journal');
+    const editor = page.getByPlaceholder(/journal entry in/i);
+    await expect(editor).toBeVisible();
+    const sheet = page.locator('.journal-lines').locator('..');
+    const initialHeight = await editor.evaluate((el) => el.clientHeight);
+
+    await page.setViewportSize({ width: 1280, height: 740 });
+    await expect.poll(() => editor.evaluate((el) => el.clientHeight)).toBeLessThan(initialHeight);
+    expect(await sheet.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+  });
+
+  test('fits a long draft to the editor width when the sidebar collapses and expands', async ({
+    page,
+  }) => {
+    // Keep the draft out of the database.
+    await page.route('**/api/journal**', (route) =>
+      route.request().method() === 'GET' ? route.fallback() : route.abort(),
+    );
+    await page.setViewportSize({ width: 1100, height: 730 });
+    await page.goto('/journal');
+    const editor = page.getByPlaceholder(/journal entry in/i);
+    await expect(editor).toBeVisible();
+    await editor.fill('Die hond loop elke oggend saam met my in die park. '.repeat(200));
+    const overflow = () => editor.evaluate((el) => el.scrollHeight - el.clientHeight);
+    await expect.poll(overflow).toBe(0);
+    const narrowHeight = await editor.evaluate((el) => el.clientHeight);
+
+    const sidebar = page.locator('aside');
+    // A wider editor needs fewer lines, so the editor gets shorter.
+    await sidebar.getByTestId('sidebar-collapse').click();
+    await expect.poll(() => editor.evaluate((el) => el.clientHeight)).toBeLessThan(narrowHeight);
+    // A narrower editor needs more lines. No text may go below the editor.
+    await sidebar.getByTestId('sidebar-collapse').click();
+    await expect.poll(() => editor.evaluate((el) => el.clientHeight)).toBe(narrowHeight);
+    expect(await overflow()).toBe(0);
+  });
+
   test('should show journal in navigation', async ({ page }) => {
     await page.goto('/');
     await page.waitForLoadState('load');
