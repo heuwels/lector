@@ -12,6 +12,7 @@ import TTSSettings from './components/TTSSettings';
 import LLMSettings from './components/LLMSettings';
 import PracticeSettings from './components/PracticeSettings';
 import ProseSettings from './components/ProseSettings';
+import WordLookupSettings from './components/WordLookupSettings';
 import LanguagesSettings from './components/LanguagesSettings';
 import VersionInfo from './components/VersionInfo';
 import DeleteAccount from './components/DeleteAccount';
@@ -30,6 +31,7 @@ export default function SettingsPage() {
         {lectorMode() === 'cloud' && <CloudPlanSettings />}
         <LanguagesSettings />
         <ProseSettings />
+        <WordLookupSettings />
         <PracticeSettings />
         {lectorMode() === 'cloud' ? <BYOKSettings /> : <LLMSettings />}
         <AnkiSettings />

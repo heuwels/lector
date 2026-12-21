@@ -50,6 +50,15 @@
     },
     "fontNotForLanguage": "{font} no tiene las letras de {language}. El lector mantiene la fuente de {language}. Para cambiarla, selecciona {language} arriba."
   },
+  "wordLookup": {
+    "heading": "Consulta de palabras",
+    "description": "Elige cómo muestra el lector una palabra en un teléfono o una tableta pequeña. En una pantalla más ancha, el lector siempre muestra el panel.",
+    "popup": "Ventana emergente",
+    "drawer": "Panel",
+    "popupHint": "La ventana emergente se abre junto a la palabra. Toca Todos los detalles para abrir el panel.",
+    "drawerHint": "El panel se abre en un lado de la pantalla. Muestra todos los detalles de la palabra.",
+    "deviceOnly": "Este ajuste se guarda solo en este dispositivo."
+  },
   "practice": {
     "heading": "Práctica",
     "clozeHeading": "Ajustes de cloze",

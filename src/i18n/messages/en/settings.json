@@ -50,6 +50,15 @@
     },
     "fontNotForLanguage": "{font} does not have the letters of {language}. The reader keeps the {language} font. To change it, select {language} above."
   },
+  "wordLookup": {
+    "heading": "Word lookup",
+    "description": "Choose how the reader shows a word on a phone or a small tablet. On a wider screen, the reader always shows the drawer.",
+    "popup": "Popup",
+    "drawer": "Drawer",
+    "popupHint": "The popup opens next to the word. Tap All details to open the drawer.",
+    "drawerHint": "The drawer opens at the side of the screen. It shows all the details of the word.",
+    "deviceOnly": "This setting stays on this device."
+  },
   "practice": {
     "heading": "Practice",
     "clozeHeading": "Cloze settings",

@@ -173,7 +173,9 @@
       "custom": "Your own",
       "customPlaceholder": "Write your own meaning",
       "customHeading": "Your own meaning"
-    }
+    },
+    "allDetails": "All details",
+    "allDetailsTitle": "Show all details in the drawer"
   },
   "completeLesson": {
     "action": "Complete lesson",

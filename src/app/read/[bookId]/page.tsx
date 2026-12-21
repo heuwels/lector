@@ -60,7 +60,7 @@ import { WordPanelState } from '../types';
 import { useActiveLanguage } from '@/utils/hooks';
 import { useTranslations } from '@/i18n';
 import { patchWordState } from '@/components/MarkdownReader/optimistic-word-state';
-import type { WordSource } from '@/components/MarkdownReader/types';
+import type { WordAnchor, WordSource } from '@/components/MarkdownReader/types';
 import {
   encounteredOnboardingTerms,
   getOnboardingSnapshot,
@@ -116,6 +116,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     isOpen: false,
     word: '',
     sentence: '',
+    anchor: null,
     translation: null,
     partOfSpeech: null,
     dictEntry: null,
@@ -447,7 +448,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
 
   // Handle word click from reader
   const handleWordClick = useCallback(
-    async (word: string, sentence: string, source?: WordSource) => {
+    async (word: string, sentence: string, anchor?: WordAnchor, source?: WordSource) => {
       // Remember (or clear) the transcript segment this word came from so a
       // subsequent Anki mine can attach the timestamped source link.
       currentWordSourceRef.current = source ?? null;
@@ -476,6 +477,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         isOpen: true,
         word,
         sentence,
+        anchor: anchor ?? null,
         translation: null,
         partOfSpeech: isPhrase ? 'phrase' : null,
         dictEntry: null,
@@ -621,15 +623,24 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     setWordPanel((prev) => ({ ...prev, isOpen: false }));
   }, []);
 
+  // An action closes the lookup that it started from. A word tapped while the
+  // action waits on the network must stay open.
+  const closeLookup = useCallback(
+    (requestId: number) => {
+      if (requestId === translationRequestId.current) closeWordPanel();
+    },
+    [closeWordPanel],
+  );
+
   // Nested lookup from inside the drawer (issue #106) — e.g. clicking "vrug"
   // in the gloss "plural of vrug". Re-targets the drawer like a reader word
   // click, keeping the sentence the user was reading so a save/known action
   // on the underlying word records where it was encountered.
   const handleNestedLookup = useCallback(
     (nestedWord: string) => {
-      void handleWordClick(nestedWord, wordPanel.sentence);
+      void handleWordClick(nestedWord, wordPanel.sentence, wordPanel.anchor ?? undefined);
     },
-    [handleWordClick, wordPanel.sentence],
+    [handleWordClick, wordPanel.sentence, wordPanel.anchor],
   );
 
   const requestContextTranslation = useCallback(async () => {
@@ -790,6 +801,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
   );
 
   const saveWordToVocab = useCallback(async () => {
+    const requestId = translationRequestId.current;
     const meaning = acceptedMeaning(wordPanel);
     if (!meaning) return;
 
@@ -821,6 +833,8 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     persistAcceptedTranslation();
     void trackOnboardingVocab(entry, entry.state);
 
+    // A word tapped during the save keeps its own entry.
+    if (requestId !== translationRequestId.current) return;
     setWordPanel((prev) => ({
       ...prev,
       existingEntry: entry,
@@ -837,6 +851,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
   ]);
 
   const markAsKnown = useCallback(async () => {
+    const requestId = translationRequestId.current;
     const rollbackReaderState = applyReaderWordState(wordPanel.word, 'known');
     let existing: VocabEntry | undefined;
     try {
@@ -881,14 +896,14 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     await incrementDailyStat('wordsMarkedKnown');
     persistAcceptedTranslation();
     void trackOnboardingVocab(trackedEntry, 'known');
-    closeWordPanel();
+    closeLookup(requestId);
   }, [
     t,
     wordPanel,
     lessonId,
     activeLang,
     applyReaderWordState,
-    closeWordPanel,
+    closeLookup,
     resolveExistingEntry,
     acceptExistingEntry,
     persistAcceptedTranslation,
@@ -896,6 +911,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
   ]);
 
   const ignoreWord = useCallback(async () => {
+    const requestId = translationRequestId.current;
     const rollbackReaderState = applyReaderWordState(wordPanel.word, 'ignored');
     let existing: VocabEntry | undefined;
     try {
@@ -942,20 +958,21 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     }
 
     void trackOnboardingVocab(trackedEntry, 'ignored');
-    closeWordPanel();
+    closeLookup(requestId);
   }, [
     t,
     wordPanel,
     lessonId,
     activeLang,
     applyReaderWordState,
-    closeWordPanel,
+    closeLookup,
     resolveExistingEntry,
     trackOnboardingVocab,
   ]);
 
   const setWordLevel = useCallback(
     async (level: 1 | 2 | 3 | 4) => {
+      const requestId = translationRequestId.current;
       const meaning = acceptedMeaning(wordPanel);
       if (!meaning) return;
 
@@ -991,7 +1008,9 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
           return;
         }
         await incrementDailyStat('newWordsSaved');
-        setWordPanel((prev) => ({ ...prev, existingEntry: entry }));
+        if (requestId === translationRequestId.current) {
+          setWordPanel((prev) => ({ ...prev, existingEntry: entry }));
+        }
         trackedEntry = entry;
       } else {
         const updated = await acceptExistingEntry(existing, state);
@@ -1000,7 +1019,9 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
           toast.error(t('setLevelFailed'));
           return;
         }
-        setWordPanel((prev) => ({ ...prev, existingEntry: updated }));
+        if (requestId === translationRequestId.current) {
+          setWordPanel((prev) => ({ ...prev, existingEntry: updated }));
+        }
         trackedEntry = updated;
       }
 
@@ -1015,7 +1036,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
             t('onboardingWordAdded', { word: wordPanel.word, ready: Math.min(savedAfter, 3) }),
             { id: `onboarding-saved-${trackedEntry.id}`, duration: 3500 },
           );
-          closeWordPanel();
+          closeLookup(requestId);
         }
       }
     },
@@ -1027,7 +1048,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       applyReaderWordState,
       onboarding,
       onboardingActive,
-      closeWordPanel,
+      closeLookup,
       resolveExistingEntry,
       acceptExistingEntry,
       persistAcceptedTranslation,
@@ -1391,12 +1412,24 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         e.preventDefault();
         e.stopPropagation();
         setWordLevel(parseInt(e.key) as 1 | 2 | 3 | 4);
+        // The level colour shows for 180 ms before the lookup closes.
+        const requestId = translationRequestId.current;
+        setTimeout(() => closeLookup(requestId), 180);
       }
     };
 
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [t, wordPanel, closeWordPanel, markAsKnown, ignoreWord, saveWordToVocab, setWordLevel]);
+  }, [
+    t,
+    wordPanel,
+    closeWordPanel,
+    closeLookup,
+    markAsKnown,
+    ignoreWord,
+    saveWordToVocab,
+    setWordLevel,
+  ]);
 
   if (isLoading) {
     return (
@@ -1554,6 +1587,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
           isOpen={wordPanel.isOpen}
           word={wordPanel.word}
           sentence={wordPanel.sentence}
+          anchor={wordPanel.anchor}
           // WordPanelState field names differ from TranslationDrawerProps; map them
           // explicitly. A spread silently dropped these (all props optional, so tsc
           // stayed green) and the drawer rendered "No definition found" for every word.

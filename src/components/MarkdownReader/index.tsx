@@ -23,7 +23,7 @@ import {
   splitSentences,
   tokenize,
 } from '@/lib/languages';
-import { parseSegmentWords, readableRangeText, readableText } from './utils';
+import { parseSegmentWords, readableRangeText, readableText, wordAnchor } from './utils';
 import { usePhraseTouchSelection } from './usePhraseTouchSelection';
 import { useActiveLanguage, useProseStyleSettings } from '@/utils/hooks';
 import { resolveProseStyle } from '@/lib/prose-style';
@@ -359,7 +359,11 @@ export default function MarkdownReader({
       setActiveWord(null);
       setHighlightedPhrase(words);
 
-      onWordClick(text, wordElement ? findSentence(wordElement) : '');
+      onWordClick(
+        text,
+        wordElement ? findSentence(wordElement) : '',
+        wordElement ? wordAnchor(wordElement) : undefined,
+      );
     },
     [onWordClick, phraseWords, findSentence],
   );
@@ -473,6 +477,7 @@ export default function MarkdownReader({
       {/* Content */}
       <div
         ref={containerRef}
+        data-reader-content=""
         data-testid="reader-scroll"
         onScroll={handleScroll}
         onMouseUp={handleMouseUp}

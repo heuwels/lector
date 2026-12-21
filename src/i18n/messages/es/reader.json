@@ -173,7 +173,9 @@
       "custom": "El tuyo",
       "customPlaceholder": "Escribe tu propio significado",
       "customHeading": "Tu propio significado"
-    }
+    },
+    "allDetails": "Todos los detalles",
+    "allDetailsTitle": "Mostrar todos los detalles en el panel"
   },
   "completeLesson": {
     "action": "Completar la lección",

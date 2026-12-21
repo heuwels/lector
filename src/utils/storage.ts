@@ -1,9 +1,14 @@
 import { SETTINGS_KEYS } from '@/app/settings/constants';
-import { LANGUAGE_CHANGE_EVENT, SIDEBAR_COLLAPSE_EVENT } from '@/constants/storage';
+import {
+  LANGUAGE_CHANGE_EVENT,
+  SIDEBAR_COLLAPSE_EVENT,
+  WORD_PANEL_STYLE_EVENT,
+} from '@/constants/storage';
 import { readLanguageCache, writeLanguageCache } from '@/lib/language-cache';
 import { DEFAULT_LANGUAGE, isValidLanguageCode, LANGUAGES } from '@/lib/languages';
 import { LanguageConfig } from '@/types/language';
 import { Theme } from '@/types/theme';
+import { parseWordPanelStyle, type WordPanelStyle } from '@/lib/word-panel-style';
 
 export function subscribeToStorage(callback: () => void) {
   window.addEventListener('storage', callback);
@@ -57,4 +62,24 @@ export function writeSidebarCollapsed(collapsed: boolean): void {
   if (typeof window === 'undefined') return;
   window.localStorage.setItem(SETTINGS_KEYS.SIDEBAR_COLLAPSED, collapsed ? '1' : '0');
   window.dispatchEvent(new Event(SIDEBAR_COLLAPSE_EVENT));
+}
+
+export function subscribeToWordPanelStyle(callback: () => void): () => void {
+  window.addEventListener('storage', callback);
+  window.addEventListener(WORD_PANEL_STYLE_EVENT, callback);
+  return () => {
+    window.removeEventListener('storage', callback);
+    window.removeEventListener(WORD_PANEL_STYLE_EVENT, callback);
+  };
+}
+
+export function readWordPanelStyle(): WordPanelStyle {
+  if (typeof window === 'undefined') return parseWordPanelStyle(null);
+  return parseWordPanelStyle(window.localStorage.getItem(SETTINGS_KEYS.WORD_PANEL_STYLE));
+}
+
+export function writeWordPanelStyle(style: WordPanelStyle): void {
+  if (typeof window === 'undefined') return;
+  window.localStorage.setItem(SETTINGS_KEYS.WORD_PANEL_STYLE, style);
+  window.dispatchEvent(new Event(WORD_PANEL_STYLE_EVENT));
 }

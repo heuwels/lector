@@ -8,6 +8,7 @@ import {
   type Token,
   type WordSegmentation,
 } from '@/lib/languages';
+import type { WordAnchor } from './types';
 
 /**
  * Read `lessons.segmentWords` (#289 4.2). A malformed value degrades to null
@@ -221,4 +222,9 @@ export function wordSpansBetween<T>(anchor: T, focus: T, spans: readonly T[]): T
   const end = spans.indexOf(focus);
   if (start < 0 || end < 0) return [];
   return start <= end ? spans.slice(start, end + 1) : spans.slice(end, start + 1);
+}
+
+export function wordAnchor(element: HTMLElement): WordAnchor {
+  const { top, left, bottom, right, width, height } = element.getBoundingClientRect();
+  return { top, left, bottom, right, width, height, element };
 }

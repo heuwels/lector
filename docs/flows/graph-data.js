@@ -186,7 +186,7 @@
   N("flow:translate-word", "flow", "Translate word", {
     domain: "translation",
     md: "translation.md#translate-word",
-    summary: "Tap a word. Drawer opens. Vocab row, then dictionary lookup, then a gloss stream on a miss.",
+    summary: "Tap a word. A popup opens at the word on a small screen, the drawer on a wide one. Vocab row, then dictionary lookup, then a gloss stream on a miss.",
     steps: [
       "fn:wordcell-activate",
       "fn:reader-onWordClick",
@@ -582,6 +582,7 @@
   N("file:lifecycle-email", "file", "lifecycle-email.ts", { path: "api/src/lib/lifecycle-email.ts", domain: "auth" });
   N("file:email", "file", "email.ts", { path: "api/src/lib/email.ts", domain: "auth" });
   N("file:settings-page", "file", "Settings page", { path: "src/app/settings/page.tsx", domain: "settings" });
+  N("file:word-lookup-settings", "file", "WordLookupSettings", { path: "src/app/settings/components/WordLookupSettings/index.tsx", domain: "settings" });
   N("file:language-selector", "file", "LanguageSelector", { path: "src/components/LanguageSelector/index.tsx", domain: "onboarding" });
   N("file:languages-settings", "file", "LanguagesSettings", { path: "src/app/settings/components/LanguagesSettings/index.tsx", domain: "settings" });
   N("file:llm-settings", "file", "LLMSettings", { path: "src/app/settings/components/LLMSettings/index.tsx", domain: "settings" });
@@ -1340,6 +1341,8 @@
   edge("file:language-selector", "fn:seedStarterContent", "calls");
   edge("file:languages-settings", "fn:setSetting", "calls");
   edge("file:settings-page", "file:languages-settings", "opens");
+  edge("file:settings-page", "file:word-lookup-settings", "opens");
+  edge("file:translation-drawer", "file:word-lookup-settings", "reads");
   edge("file:enabled-languages", "table:settings", "reads");
   edge("file:route-settings", "file:enabled-languages", "uses");
   edge("file:setup-guard", "file:setup-page", "then");

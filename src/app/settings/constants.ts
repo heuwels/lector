@@ -10,4 +10,5 @@ export const SETTINGS_KEYS = {
   ANNOTATION_MODE: 'lector-annotation-mode',
   PROSE_STYLE: 'lector-prose-style',
   SIDEBAR_COLLAPSED: 'lector-sidebar-collapsed',
+  WORD_PANEL_STYLE: 'lector-word-panel-style',
 } as const;

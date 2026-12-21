@@ -12,9 +12,21 @@ export interface WordSource {
   endMs: number;
 }
 
+/** Viewport position of the clicked word at click time. The popup opens next to it. */
+export interface WordAnchor {
+  top: number;
+  left: number;
+  bottom: number;
+  right: number;
+  width: number;
+  height: number;
+  /** The clicked word. The popup follows it on a scroll or a resize while it is in the DOM. */
+  element?: HTMLElement;
+}
+
 export interface MarkdownReaderProps {
   lesson: Lesson;
-  onWordClick: (word: string, sentence: string, source?: WordSource) => void;
+  onWordClick: (word: string, sentence: string, anchor?: WordAnchor, source?: WordSource) => void;
   /** Whether the word/phrase drawer this reader feeds is open. When it closes
    *  (Esc, the X, clicking away) the reader clears its word/phrase highlight. */
   wordPanelOpen?: boolean;
