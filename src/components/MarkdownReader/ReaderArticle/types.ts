@@ -10,8 +10,18 @@ export interface ActiveReaderWord {
   wordIndex: number;
 }
 
+/** One paragraph of a simplified lesson. */
+export interface ReaderSection {
+  text: string;
+  /** Null when both versions are the same, so there is nothing to swap. */
+  version: 'original' | 'simplified' | null;
+}
+
 export interface ReaderArticleProps {
   content: string;
+  /** Replaces `content` with paragraphs that the learner can swap one at a time. */
+  sections?: ReaderSection[];
+  onToggleSection?: (index: number) => void;
   pack: LanguageConfig;
   /** Resolved reader typography (#570). */
   prose: ProseStyle;

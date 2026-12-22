@@ -1,6 +1,6 @@
 import { db } from '../db';
 import { readKnownWordStates } from './known-words';
-import { lessonReadingWords } from '../routes/lessons';
+import { lessonReadingWords } from './lesson-words';
 import { foldWord, getLanguageConfig, type LanguageCode } from './languages';
 
 export interface WordCoverage {

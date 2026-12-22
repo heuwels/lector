@@ -5,8 +5,10 @@ LingQ and Clozemaster. Use [Lector Cloud](https://app.lector.dev), or self-host
 it with one Docker Compose file.
 
 Import the text that you want to read. See its CEFR level, or the percent of
-its words that you know. Tap a word for a translation. Save it.
-Practise it. Send it to Anki.
+its words that you know. If a text is too hard, an LLM can simplify it to your
+level.
+
+Tap a word for a translation. Save it. Practise it. Send it to Anki.
 
 A self-host stores data in one SQLite file.
 
@@ -71,8 +73,8 @@ The first version of each translation is a machine translation. A person then re
 
 | Language       | Messages | Translated   | Reviewed by a person |
 | -------------- | -------- | ------------ | -------------------- |
-| English (`en`) | 1,572    | Source text  | Source text          |
-| Spanish (`es`) | 1,572    | 1,572 (100%) | 0 (0%)               |
+| English (`en`) | 1,588    | Source text  | Source text          |
+| Spanish (`es`) | 1,588    | 1,588 (100%) | 0 (0%)               |
 
 <!-- i18n-status:end -->
 

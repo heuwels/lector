@@ -181,6 +181,29 @@ flowchart TD
 - An edit or a deletion of a lesson does not start a new rating. The user selects `Analyse again`.
 - The data takeout does not carry the rating.
 
+### Simplified text
+
+| Role | Path | Function |
+| --- | --- | --- |
+| Queue | `api/src/lib/simplify-queue.ts` | `queueSimplify`, `processLesson`, `describeSimplified` |
+| Rewrite | `api/src/lib/text-simplify.ts` | `splitParagraphs`, `simplifyBatch` |
+| API | `api/src/routes/lessons.ts` | `GET /:id/simplified`, `POST /:id/simplified` |
+| Reader state | `src/app/read/useSimplifiedLesson.ts` | `useSimplifiedLesson` |
+| Toggle | `src/components/SimplifyBar/index.tsx` | `SimplifyBar` |
+
+1. The learner selects `Simplify` in the reader. The API sets `lessons.simplifiedStatus` to `pending`.
+2. `selectRun` takes up to 15,000 characters, from the reading position on. An EPUB chapter is one lesson, so most chapters need one run. `Simplify more` takes the next part.
+3. `splitParagraphs` divides the lesson. Headings, code and images stay the same.
+4. Each LLM call rewrites up to 3,000 characters. The prompt gives the CEFR level of the learner and the unknown words of each paragraph. The LLM keeps one to five of them, about 2% of the words. The learner then has new words to learn.
+5. A second call rewrites the paragraphs that stay below 98% known words. The better version wins.
+6. The queue saves the progress after each batch. The reader polls every 2 seconds, then shows the simplified text.
+
+- Each call counts against `llmRequestsPerMonth`. A failure refunds it. The learner can continue a job that stopped.
+- If the learner knows less than half of the words, the prompt has no word list. There is no second call.
+- `lessons.simplified` holds a hash of the lesson text. After an edit, the hash is different and the reader ignores the old version.
+- The simplified version of a YouTube lesson has no timestamps. The original keeps them.
+- The data takeout does not carry the simplified text.
+
 ### EPUB
 
 | Role | Path | Function |

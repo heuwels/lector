@@ -26,10 +26,11 @@ import { wordReading, type AnnotationMode } from '../annotation';
 import { readerWrapClass } from '../wrap';
 import { proseStyleVars } from '@/lib/prose-style';
 import WordCell from '@/components/WordCell';
-import type { ActiveReaderWord, ReaderArticleProps } from './types';
+import type { ActiveReaderWord, ReaderArticleProps, ReaderSection } from './types';
+import { useTranslations } from '@/i18n';
 import type { WordAnchor } from '../types';
 
-export type { ActiveReaderWord } from './types';
+export type { ActiveReaderWord, ReaderSection } from './types';
 
 export interface ReaderBlockProps {
   as: 'p' | 'li';
@@ -217,12 +218,21 @@ type BlockContext = Omit<ReaderBlockProps, 'as' | 'children' | 'blockId'>;
 // scroll position when the focused word leaves the DOM (#777).
 const BlockPropsContext = createContext<BlockContext | null>(null);
 
+// Keeps the block ids of one section apart from those of the next.
+const SECTION_ID_STRIDE = 1_000_000;
+const SectionIndexContext = createContext(0);
+
 function markdownBlock(as: 'p' | 'li') {
   return function MarkdownBlock({ node, children }: { children?: ReactNode } & ExtraProps) {
     const props = useContext(BlockPropsContext);
+    const section = useContext(SectionIndexContext);
     if (!props) throw new Error('A reader block needs BlockPropsContext.');
     return (
-      <ReaderBlock as={as} blockId={node?.position?.start?.offset ?? 0} {...props}>
+      <ReaderBlock
+        as={as}
+        blockId={section * SECTION_ID_STRIDE + (node?.position?.start?.offset ?? 0)}
+        {...props}
+      >
         {children}
       </ReaderBlock>
     );
@@ -243,7 +253,11 @@ const MARKDOWN_COMPONENTS: Components = {
   ),
   p: markdownBlock('p'),
   ul: ({ children }) => <ul className="my-5 list-disc space-y-2 pl-6">{children}</ul>,
-  ol: ({ children }) => <ol className="my-5 list-decimal space-y-2 pl-6">{children}</ol>,
+  ol: ({ children, start }) => (
+    <ol start={start} className="my-5 list-decimal space-y-2 pl-6">
+      {children}
+    </ol>
+  ),
   li: markdownBlock('li'),
   blockquote: ({ children }) => (
     <blockquote className="my-6 border-l-4 border-border pl-4 text-foreground/75 italic">
@@ -265,8 +279,51 @@ const MARKDOWN_COMPONENTS: Components = {
   hr: () => <hr className="my-8 border-border" />,
 };
 
+function Section({
+  section,
+  index,
+  onToggle,
+}: {
+  section: ReaderSection;
+  index: number;
+  onToggle?: (index: number) => void;
+}) {
+  const t = useTranslations('reader.simplify');
+  const body = (
+    <SectionIndexContext.Provider value={index}>
+      <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={MARKDOWN_COMPONENTS}>
+        {section.text}
+      </ReactMarkdown>
+    </SectionIndexContext.Provider>
+  );
+  if (section.version === null) return body;
+
+  const isOriginal = section.version === 'original';
+  return (
+    <div
+      data-testid="reader-section"
+      data-version={section.version}
+      className={isOriginal ? '-ml-4 border-l-2 border-primary pl-3.5' : undefined}
+    >
+      {body}
+      <button
+        type="button"
+        data-reader-skip=""
+        data-testid="section-toggle"
+        aria-pressed={isOriginal}
+        onClick={() => onToggle?.(index)}
+        className="-mt-4 mb-2 block py-1 font-sans text-xs tracking-normal text-muted-foreground transition-colors select-none hover:text-foreground hover:underline print:hidden"
+      >
+        {t(isOriginal ? 'showSimplified' : 'showOriginal')}
+      </button>
+    </div>
+  );
+}
+
 function ReaderArticle({
   content,
+  sections,
+  onToggleSection,
   pack,
   prose,
   segmentation,
@@ -297,6 +354,7 @@ function ReaderArticle({
 
   return (
     <article
+      data-reader-text=""
       // The lesson's language, not the interface language. Han unification gives
       // one codepoint different glyph shapes per language: 直, 令, 骨 and 花 draw
       // differently under ja and zh-Hans. The document is lang="en", so a
@@ -316,9 +374,18 @@ function ReaderArticle({
       }}
     >
       <BlockPropsContext.Provider value={blockProps}>
-        <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={MARKDOWN_COMPONENTS}>
-          {content}
-        </ReactMarkdown>
+        {sections ? (
+          sections.map((section, index) => (
+            <Fragment key={index}>
+              <div data-section-start="" />
+              <Section section={section} index={index} onToggle={onToggleSection} />
+            </Fragment>
+          ))
+        ) : (
+          <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={MARKDOWN_COMPONENTS}>
+            {content}
+          </ReactMarkdown>
+        )}
       </BlockPropsContext.Provider>
     </article>
   );

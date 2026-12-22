@@ -58,7 +58,8 @@
     "learningDataImportFailed": "No se pudieron importar los datos de aprendizaje",
     "chatSendFailed": "No se pudo enviar el mensaje",
     "chatClearFailed": "No se pudo borrar el historial del chat",
-    "complexityFailed": "No se pudo iniciar el análisis"
+    "complexityFailed": "No se pudo iniciar el análisis",
+    "simplifyFailed": "No se pudo simplificar el texto"
   },
   "onboarding": {
     "loadFailed": "No se pudo cargar el progreso de la introducción",

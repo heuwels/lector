@@ -54,12 +54,15 @@ import { speak } from '@/lib/tts';
 import { isComposing } from '@/lib/keyboard';
 import { foldWord, getLanguageConfig, isValidLanguageCode } from '@/lib/languages';
 import { toast } from 'sonner';
-import { Headphones, LoaderCircle } from 'lucide-react';
+import { Headphones, LoaderCircle, WandSparkles } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { WordPanelState } from '../types';
 import { useActiveLanguage } from '@/utils/hooks';
 import { useTranslations } from '@/i18n';
 import { patchWordState } from '@/components/MarkdownReader/optimistic-word-state';
+import SimplifyBar from '@/components/SimplifyBar';
+import { hasSimplifiedText, isSimplifying } from '@/lib/simplified-lesson';
+import { useSimplifiedLesson } from '../useSimplifiedLesson';
 import type { WordAnchor, WordSource } from '@/components/MarkdownReader/types';
 import {
   encounteredOnboardingTerms,
@@ -77,6 +80,7 @@ const MARK_REMAINING_UNDO_MS = 8000;
 export default function ReadPage({ params }: { params: Promise<{ bookId: string }> }) {
   const { bookId: lessonId } = use(params);
   const t = useTranslations('reader.page');
+  const tSimplify = useTranslations('reader.simplify');
   const tTranscription = useTranslations('reader.transcription');
   const tMark = useTranslations('reader.markRemaining');
   const router = useRouter();
@@ -97,6 +101,12 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
   const [error, setError] = useState<{ key: 'notFound' | 'loadFailed' } | { text: string } | null>(
     null,
   );
+  const simplified = useSimplifiedLesson(lessonId);
+  const { reload: reloadSimplified } = simplified;
+  const readPosition = useRef(0);
+  const handleReadPosition = useCallback((position: number) => {
+    readPosition.current = position;
+  }, []);
   // Listen-along (#185): the audio lesson's transcript segments + mode toggle.
   const [segments, setSegments] = useState<AudioTranscriptSegment[]>([]);
   const [listenMode, setListenMode] = useState(false);
@@ -1346,8 +1356,9 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     async (newContent: string) => {
       await updateLesson(lessonId, { textContent: newContent });
       setLesson((prev) => (prev ? { ...prev, textContent: newContent } : prev));
+      void reloadSimplified();
     },
-    [lessonId],
+    [lessonId, reloadSimplified],
   );
 
   const handleEditingChange = useCallback((editing: boolean) => {
@@ -1431,7 +1442,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     setWordLevel,
   ]);
 
-  if (isLoading) {
+  if (isLoading || (lesson && !simplified.isReady)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-card">
         <div className="flex flex-col items-center gap-4">
@@ -1539,6 +1550,16 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     (savedWord) => savedWord.id === wordPanel.existingEntry?.id,
   );
 
+  const chooseVersion = (version: 'original' | 'simplified') => {
+    closeWordPanel();
+    simplified.choose(version);
+  };
+  const canStartSimplify =
+    Boolean(simplified.data?.canSimplify) &&
+    !simplified.data?.status &&
+    !hasSimplifiedText(simplified.data) &&
+    /\p{L}/u.test(lesson.textContent);
+
   return (
     <div className="flex h-dvh flex-col overflow-x-hidden bg-card 2xl:flex-row print:block print:h-auto print:overflow-visible">
       <div className="relative min-h-0 flex-1 overflow-hidden print:block print:h-auto print:overflow-visible">
@@ -1558,6 +1579,19 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
             lesson={lesson}
             onWordClick={handleWordClick}
             wordPanelOpen={wordPanel.isOpen}
+            simplified={simplified.version === 'simplified' ? simplified.data : null}
+            hasSimplified={hasSimplifiedText(simplified.data) || isSimplifying(simplified.data)}
+            onReadPosition={handleReadPosition}
+            toolbar={
+              simplified.data && (
+                <SimplifyBar
+                  simplified={simplified.data}
+                  version={simplified.version}
+                  onChoose={chooseVersion}
+                  onSimplify={() => void simplified.simplify(readPosition.current)}
+                />
+              )
+            }
             onClose={handleClose}
             onSaveText={handleSaveText}
             onEditingChange={handleEditingChange}
@@ -1567,17 +1601,31 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
             onMarkRemainingKnown={markRemainingKnown}
             onCompleteLesson={() => completeLesson(lesson.id)}
             headerAction={
-              segments.length > 0 ? (
-                <button
-                  onClick={() => setListenMode(true)}
-                  title={t('listenAlong')}
-                  aria-label={t('listenAlong')}
-                  data-testid="listen-along-toggle"
-                  className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent"
-                >
-                  <Headphones className="h-5 w-5" />
-                </button>
-              ) : undefined
+              <>
+                {canStartSimplify && (
+                  <button
+                    onClick={() => void simplified.simplify(readPosition.current)}
+                    title={tSimplify('actionHint')}
+                    aria-label={tSimplify('actionHint')}
+                    data-testid="simplify-button"
+                    className="flex items-center gap-1.5 rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent"
+                  >
+                    <WandSparkles className="h-5 w-5" />
+                    <span className="hidden text-sm sm:inline">{tSimplify('action')}</span>
+                  </button>
+                )}
+                {segments.length > 0 && (
+                  <button
+                    onClick={() => setListenMode(true)}
+                    title={t('listenAlong')}
+                    aria-label={t('listenAlong')}
+                    data-testid="listen-along-toggle"
+                    className="rounded-lg p-2 text-muted-foreground transition-colors hover:bg-accent"
+                  >
+                    <Headphones className="h-5 w-5" />
+                  </button>
+                )}
+              </>
             }
           />
         )}

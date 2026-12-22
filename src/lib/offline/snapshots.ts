@@ -8,6 +8,7 @@ import {
 
 export type SnapshotKind =
   | 'lesson'
+  | 'lesson-simplified'
   | 'collection'
   | 'collection-lessons'
   | 'collections'
@@ -50,7 +51,9 @@ export async function saveSnapshot<T>(key: SnapshotKey, value: T): Promise<void>
   };
   store.put(record);
   await transactionDone(tx);
-  if (key.kind === 'lesson') await pruneSnapshots(key.tenant, 'lesson', MAX_LESSON_SNAPSHOTS);
+  if (key.kind === 'lesson' || key.kind === 'lesson-simplified') {
+    await pruneSnapshots(key.tenant, key.kind, MAX_LESSON_SNAPSHOTS);
+  }
 }
 
 export async function loadSnapshot<T>(key: SnapshotKey): Promise<T | undefined> {

@@ -211,6 +211,7 @@ import type {
   CollectionGroup,
   Lesson,
   LessonSummary,
+  SimplifiedLesson,
   VocabEntry,
   KnownWord,
   ClozeSentence,
@@ -384,6 +385,32 @@ export async function getLesson(id: string): Promise<Lesson | undefined> {
       return undefined;
     },
   );
+}
+
+export async function getSimplifiedLesson(id: string): Promise<SimplifiedLesson | null> {
+  const simplified = await getWithSnapshot<SimplifiedLesson | null>(
+    snapshotKey('lesson-simplified', id),
+    `/api/lessons/${id}/simplified`,
+    () => null,
+  );
+  // The readings of a lesson also cover the words of its simplified version.
+  if (simplified?.status) invalidateActiveScope(READINGS_QUERY_SCOPE);
+  return simplified;
+}
+
+/**
+ * Starts the LLM job for the next part, or continues one that stopped.
+ * `position` is where the learner reads, from 0 to 1.
+ */
+export async function simplifyLesson(id: string, position: number): Promise<SimplifiedLesson> {
+  const res = await apiFetch(`/api/lessons/${id}/simplified`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ position }),
+  });
+  await requireOk(res, 'simplifyFailed');
+  invalidateActiveScope(READINGS_QUERY_SCOPE);
+  return res.json();
 }
 
 export async function addLessonToCollection(

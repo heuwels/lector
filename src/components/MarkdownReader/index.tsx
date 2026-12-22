@@ -29,7 +29,9 @@ import { useActiveLanguage, useProseStyleSettings } from '@/utils/hooks';
 import { resolveProseStyle } from '@/lib/prose-style';
 import { MarkdownReaderProps } from './types';
 import { Button } from '@/components/ui/button';
-import ReaderArticle, { type ActiveReaderWord } from './ReaderArticle';
+import ReaderArticle, { type ActiveReaderWord, type ReaderSection } from './ReaderArticle';
+import { readPosition, scrollToPosition } from './read-position';
+import { displayedText } from '@/lib/simplified-lesson';
 import { ANNOTATION_MODES, type AnnotationMode } from './annotation';
 import { SETTINGS_KEYS } from '@/app/settings/constants';
 import TranscriptReader from './TranscriptReader';
@@ -48,6 +50,10 @@ export default function MarkdownReader({
   lesson,
   onWordClick,
   wordPanelOpen = false,
+  simplified = null,
+  hasSimplified = false,
+  onReadPosition,
+  toolbar,
   onClose,
   onSaveText,
   onEditingChange,
@@ -59,6 +65,7 @@ export default function MarkdownReader({
   onCompleteLesson,
 }: MarkdownReaderProps) {
   const t = useTranslations('reader.markdown');
+  const tSimplify = useTranslations('reader.simplify');
   const tComplete = useTranslations('reader.completeLesson');
   const router = useRouter();
   const activeLang = useActiveLanguage();
@@ -75,9 +82,10 @@ export default function MarkdownReader({
   // block: every block matches against the same vocabulary. Null for spaced
   // languages and for CJK imported before 4.2, and the tokenizer then falls
   // back to Intl.Segmenter, so an absent value is never an error.
+  const segmentWords = simplified ? simplified.segmentWords : lesson.segmentWords;
   const segmentation = useMemo(
-    () => makeWordSegmentation(parseSegmentWords(lesson.segmentWords)),
-    [lesson.segmentWords],
+    () => makeWordSegmentation(parseSegmentWords(segmentWords)),
+    [segmentWords],
   );
   // Whether this language has pronunciations worth printing above the words
   // (#289 4.4). Opt-in per pack: a pack whose dictionary has sparse readings
@@ -118,16 +126,40 @@ export default function MarkdownReader({
     }
   }, [lesson.sourceType, lesson.segments, lesson.sourceMeta]);
 
+  const paragraphs = simplified?.paragraphs ?? null;
+  const [originals, setOriginals] = useState<ReadonlySet<number>>(new Set());
+  useEffect(() => setOriginals(new Set()), [paragraphs]);
+  const sections = useMemo(
+    () =>
+      paragraphs?.map((paragraph, index): ReaderSection => {
+        if (paragraph.text === paragraph.original) return { text: paragraph.text, version: null };
+        return originals.has(index)
+          ? { text: paragraph.original, version: 'original' }
+          : { text: paragraph.text, version: 'simplified' };
+      }),
+    [paragraphs, originals],
+  );
+  const toggleSection = useCallback((index: number) => {
+    setActiveWord(null);
+    setHighlightedPhrase([]);
+    setOriginals((current) => {
+      const next = new Set(current);
+      if (!next.delete(index)) next.add(index);
+      return next;
+    });
+  }, []);
+  const content = paragraphs ? displayedText(paragraphs, originals) : lesson.textContent;
+
   const wordTokens = useMemo(
     () =>
-      transcript
+      transcript && !paragraphs
         ? plainWordTokens(
             transcript.segments.map((segment) => segment.text),
             pack,
             segmentation,
           )
-        : markdownWordTokens(lesson.textContent, pack, segmentation),
-    [transcript, lesson.textContent, pack, segmentation],
+        : markdownWordTokens(content, pack, segmentation),
+    [transcript, paragraphs, content, pack, segmentation],
   );
   const remainingWords = useMemo(
     () => remainingNewWords(wordTokens, pack, knownWordsMap),
@@ -163,7 +195,7 @@ export default function MarkdownReader({
 
   // Editing rewrites the flattened text, which would desync the timestamped
   // segments — so transcript correction is disabled for MVP (#334 follow-up).
-  const canEdit = !transcript && !!onSaveText;
+  const canEdit = !transcript && !simplified && !!onSaveText;
 
   const startEdit = useCallback(() => {
     setDraftContent(lesson.textContent);
@@ -258,13 +290,21 @@ export default function MarkdownReader({
     // textContent is a dependency because an edit can introduce words the
     // cached set has no reading for. updateLesson drops the cache entry, so
     // this re-run fetches rather than reads the stale one.
-  }, [lesson.id, lesson.textContent, pack.code, supportsAnnotation]);
+  }, [lesson.id, lesson.textContent, paragraphs, pack.code, supportsAnnotation]);
 
   // Restore the last reading position from the lesson itself —
   // progress_scrollPosition is exactly what the scroll handler below saves.
   // (The old code read a `reading-position-*` settings key that nothing ever
   // wrote, so every partially-read lesson reopened at the top, #234.) The ref
   // guards re-runs so a prop refresh mid-read can't yank the viewport back.
+  const position = useRef(0);
+  const shownParagraphs = useRef(paragraphs);
+  useLayoutEffect(() => {
+    if (shownParagraphs.current === paragraphs) return;
+    shownParagraphs.current = paragraphs;
+    if (containerRef.current) scrollToPosition(containerRef.current, paragraphs, position.current);
+  }, [paragraphs]);
+
   const restoredForLesson = useRef<string | null>(null);
   useEffect(() => {
     if (restoredForLesson.current === lesson.id) return;
@@ -291,9 +331,11 @@ export default function MarkdownReader({
     if (!containerRef.current) return;
     const { scrollTop, scrollHeight, clientHeight } = containerRef.current;
     const percentage = Math.round((scrollTop / (scrollHeight - clientHeight)) * 100) || 0;
+    position.current = readPosition(containerRef.current, paragraphs);
+    onReadPosition?.(position.current);
     setScrollPercentage(percentage);
     progressWriter(scrollTop, percentage);
-  }, [progressWriter]);
+  }, [progressWriter, paragraphs, onReadPosition]);
 
   const findSentence = useCallback(
     (element: HTMLElement): string => {
@@ -400,6 +442,25 @@ export default function MarkdownReader({
 
   usePhraseTouchSelection(containerRef, handleTouchPhrase);
 
+  const article = (
+    <ReaderArticle
+      content={content}
+      sections={sections}
+      onToggleSection={toggleSection}
+      pack={pack}
+      prose={prose}
+      segmentation={segmentation}
+      knownWordsMap={knownWordsMap}
+      readings={readings}
+      annotationMode={annotationMode}
+      highlightedPhrase={highlightedPhrase}
+      activeWord={activeWord}
+      onWordClick={onWordClick}
+      onActivateWord={setActiveWord}
+      onClearPhrase={clearPhraseHighlight}
+    />
+  );
+
   return (
     <div className="flex h-full flex-col bg-card print:block print:h-auto">
       {/* Header */}
@@ -473,6 +534,7 @@ export default function MarkdownReader({
           </div>
         )}
       </header>
+      {!isEditing && toolbar}
 
       {/* Content */}
       <div
@@ -499,7 +561,9 @@ export default function MarkdownReader({
                 {saveError}
               </p>
             )}
-            <p className="mt-2 text-xs text-muted-foreground">{t('editHint')}</p>
+            <p className="mt-2 text-xs text-muted-foreground">
+              {t('editHint')} {hasSimplified && tSimplify('editHint')}
+            </p>
           </div>
         ) : transcript ? (
           <>
@@ -519,39 +583,29 @@ export default function MarkdownReader({
                   : t('captionSource', { kind: transcript.meta.captionKind })}
               </a>
             </div>
-            <TranscriptReader
-              segments={transcript.segments}
-              sourceUrl={transcript.meta.sourceUrl}
-              pack={pack}
-              prose={prose}
-              segmentation={segmentation}
-              knownWordsMap={knownWordsMap}
-              readings={readings}
-              annotationMode={annotationMode}
-              highlightedPhrase={highlightedPhrase}
-              activeWord={activeWord}
-              activeSegmentIndex={activeSegmentIndex}
-              onWordClick={onWordClick}
-              onActivateWord={setActiveWord}
-              onClearPhrase={clearPhraseHighlight}
-              onSeek={handleSeek}
-            />
+            {sections ? null : (
+              <TranscriptReader
+                segments={transcript.segments}
+                sourceUrl={transcript.meta.sourceUrl}
+                pack={pack}
+                prose={prose}
+                segmentation={segmentation}
+                knownWordsMap={knownWordsMap}
+                readings={readings}
+                annotationMode={annotationMode}
+                highlightedPhrase={highlightedPhrase}
+                activeWord={activeWord}
+                activeSegmentIndex={activeSegmentIndex}
+                onWordClick={onWordClick}
+                onActivateWord={setActiveWord}
+                onClearPhrase={clearPhraseHighlight}
+                onSeek={handleSeek}
+              />
+            )}
+            {sections && article}
           </>
         ) : (
-          <ReaderArticle
-            content={lesson.textContent}
-            pack={pack}
-            prose={prose}
-            segmentation={segmentation}
-            knownWordsMap={knownWordsMap}
-            readings={readings}
-            annotationMode={annotationMode}
-            highlightedPhrase={highlightedPhrase}
-            activeWord={activeWord}
-            onWordClick={onWordClick}
-            onActivateWord={setActiveWord}
-            onClearPhrase={clearPhraseHighlight}
-          />
+          article
         )}
 
         {!isEditing && onCompleteLesson && (

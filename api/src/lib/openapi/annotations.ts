@@ -237,6 +237,59 @@ export const schemas: Record<string, JsonSchema> = {
     required: ['wordTokens', 'knownTokens', 'knownPercent', 'newWords'],
   },
 
+  SimplifiedLesson: {
+    type: 'object',
+    properties: {
+      status: {
+        type: ['string', 'null'],
+        enum: ['pending', 'processing', 'error', 'limit', null],
+        description:
+          '`limit` means that the plan had no LLM requests left. Null when no job waits.',
+      },
+      canSimplify: { type: 'boolean', description: 'True when the account can use an LLM now.' },
+      done: { type: 'integer', description: 'Complete paragraphs of the current or last run.' },
+      total: { type: 'integer', description: 'Paragraphs in that run.' },
+      hasMore: {
+        type: 'boolean',
+        description: 'True when a part of the lesson is not simplified.',
+      },
+      createdAt: { type: ['string', 'null'], format: 'date-time' },
+      paragraphs: {
+        type: ['array', 'null'],
+        description: 'Null while the job runs, and when there is no simplified version.',
+        items: {
+          type: 'object',
+          properties: {
+            original: { type: 'string', description: 'The paragraph, as Markdown.' },
+            text: { type: 'string', description: 'Equal to `original` when it did not change.' },
+          },
+          required: ['original', 'text'],
+        },
+      },
+      segmentWords: {
+        type: ['string', 'null'],
+        description:
+          'Word list for both versions, as a JSON string. Set only for unspaced scripts.',
+      },
+      coverage: {
+        type: ['object', 'null'],
+        description: 'Percent of the words that the learner knows, in each version.',
+        properties: { original: { type: 'number' }, simplified: { type: 'number' } },
+        required: ['original', 'simplified'],
+      },
+    },
+    required: [
+      'status',
+      'canSimplify',
+      'done',
+      'total',
+      'hasMore',
+      'paragraphs',
+      'segmentWords',
+      'coverage',
+    ],
+  },
+
   CollectionListItem: {
     allOf: [
       { $ref: '#/components/schemas/Collection' },
@@ -1010,6 +1063,44 @@ const libraryOps: Record<string, OperationDoc> = {
     pathParams: { id: 'Lesson identifier.' },
     responses: {
       '200': { description: 'Segments in playback order.', schema: arrayOf('TranscriptSegment') },
+    },
+  },
+  'GET /api/lessons/{id}/simplified': {
+    notFound: true,
+    summary: 'Get the simplified version of a lesson',
+    description:
+      'Gives the progress while the job runs, and the paragraphs after it. An edit of the lesson text removes the simplified version.',
+    tag: 'Library',
+    sharedParams: LANG,
+    pathParams: { id: 'Lesson identifier.' },
+    responses: {
+      '200': { description: 'The simplified version.', schema: ref('SimplifiedLesson') },
+    },
+  },
+  'POST /api/lessons/{id}/simplified': {
+    notFound: true,
+    summary: 'Simplify a lesson to the level of the learner',
+    description:
+      'Queues a rewrite by the LLM of up to 15,000 characters, from the reading position on. The next request takes the next part. It continues a run that stopped, and starts again when the whole lesson is complete. One run uses one or two LLM requests for each 3,000 characters.',
+    tag: 'Library',
+    sharedParams: LANG,
+    pathParams: { id: 'Lesson identifier.' },
+    requestBody: {
+      schema: {
+        type: 'object',
+        properties: {
+          position: {
+            type: 'number',
+            minimum: 0,
+            maximum: 1,
+            description: 'Where the learner reads, as a part of the text. The default is 0.',
+          },
+        },
+      },
+    },
+    responses: {
+      '202': { description: 'The job is queued.', schema: ref('SimplifiedLesson') },
+      '409': { description: 'No LLM is configured.', schema: ref('Error') },
     },
   },
   'GET /api/lessons/{id}/readings': {

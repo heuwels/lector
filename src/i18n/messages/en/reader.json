@@ -55,6 +55,23 @@
     "captionSource": "{kind, select, asr {Auto-generated captions} other {Creator captions}} · Open on YouTube",
     "captionSourceWithChannel": "{kind, select, asr {Auto-generated captions} other {Creator captions}} · {channel} · Open on YouTube"
   },
+  "simplify": {
+    "action": "Simplify",
+    "actionHint": "Rewrite this text to your level",
+    "running": "The AI simplifies the text… {percent}%",
+    "version": "Text version",
+    "original": "Original",
+    "simplified": "Simplified",
+    "coverage": "{percent}% of words known",
+    "showOriginal": "Show original",
+    "showSimplified": "Show simplified",
+    "again": "Simplify again",
+    "more": "Simplify more",
+    "retry": "Continue",
+    "failed": "The AI could not simplify all of this text.",
+    "limitReached": "Your plan has no AI requests left this month.",
+    "editHint": "If you save a change, Lector removes the simplified version."
+  },
   "transcript": {
     "playFromHere": "Play from here",
     "playFrom": "Play from {time}"

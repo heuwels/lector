@@ -166,6 +166,12 @@
       "file:complexity-queue",
     ],
   });
+  N("flow:simplify-lesson", "flow", "Simplify a lesson", {
+    domain: "library",
+    md: "library.md#simplified-text",
+    summary: "The LLM rewrites a lesson to the level of the learner. The reader swaps the full text, or one paragraph, between the two versions.",
+    steps: ["file:read-page", "file:route-lessons", "file:simplify-queue", "table:lessons", "file:markdown-reader"],
+  });
   N("flow:lesson-progress", "flow", "Lesson progress", {
     domain: "library",
     md: "library.md#lesson-progress",
@@ -617,6 +623,7 @@
 
   N("file:registry", "file", "registry.ts", { path: "api/src/routes/registry.ts" });
   N("file:complexity-queue", "file", "complexity-queue.ts", { path: "api/src/lib/complexity-queue.ts", domain: "library" });
+  N("file:simplify-queue", "file", "simplify-queue.ts", { path: "api/src/lib/simplify-queue.ts", domain: "library" });
   N("file:route-collections", "file", "collections.ts", { path: "api/src/routes/collections.ts", domain: "library" });
   N("file:route-lessons", "file", "lessons.ts", { path: "api/src/routes/lessons.ts", domain: "library" });
   N("file:route-import", "file", "import.ts", { path: "api/src/routes/import.ts", domain: "library" });
@@ -930,7 +937,7 @@
     });
   }
 
-  domainFlows("library", ["flow:load-library-item", "flow:import", "flow:lesson-progress", "flow:collection-groups"]);
+  domainFlows("library", ["flow:load-library-item", "flow:import", "flow:simplify-lesson", "flow:lesson-progress", "flow:collection-groups"]);
   domainFlows("translation", [
     "flow:translate-word",
     "flow:in-context",
@@ -1041,6 +1048,9 @@
   edge("route:import-epub", "table:collections", "writes");
   edge("route:import-epub", "file:complexity-queue", "calls");
   edge("file:complexity-queue", "table:collections", "writes");
+  edge("flow:simplify-lesson", "file:read-page", "starts");
+  edge("file:route-lessons", "file:simplify-queue", "calls");
+  edge("file:simplify-queue", "table:lessons", "writes");
   edge("route:import-epub", "table:lessons", "writes");
   edge("flow:import", "fn:createStandaloneLesson", "calls");
   edge("fn:createStandaloneLesson", "file:data-layer", "in");

@@ -1,7 +1,7 @@
 import '../test-guard';
 import { describe, expect, test } from 'bun:test';
 import { getLanguageConfig } from '../lib/languages';
-import { lessonReadingWords } from './lessons';
+import { lessonReadingWords } from '../lib/lesson-words';
 
 // The word list GET /api/lessons/:id/readings asks the dictionary about
 // (#289 4.4). This is the route's own job, so it is tested as a pure function

@@ -124,6 +124,28 @@ export interface Lesson {
   transcriptionError?: string | null;
 }
 
+export interface SimplifiedParagraph {
+  original: string;
+  /** Equal to `original` when the LLM did not change it. */
+  text: string;
+}
+
+export interface SimplifiedLesson {
+  /** `limit` means that the plan had no LLM requests left. */
+  status: 'pending' | 'processing' | 'error' | 'limit' | null;
+  canSimplify: boolean;
+  /** Progress of the current or last run, in paragraphs. */
+  done: number;
+  total: number;
+  /** True when a part of the lesson is not simplified. */
+  hasMore: boolean;
+  createdAt: string | null;
+  paragraphs: SimplifiedParagraph[] | null;
+  /** Word list that covers both versions, in the format of `Lesson.segmentWords`. */
+  segmentWords: string | null;
+  coverage: { original: number; simplified: number } | null;
+}
+
 export interface LessonSummary {
   id: string;
   collectionId: string | null;
