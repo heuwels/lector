@@ -69,13 +69,22 @@ describe('registry pronunciation conformance', () => {
   // (elision) and af (plural, #430) declare it; fr/nl still split. Every
   // variant the fold maps must also join, or a curly-apostrophe word would
   // tokenize as two words and then key as one.
-  it('Afrikaans, English, Italian, Ukrainian and Scottish Gaelic join and fold the apostrophe; French and Dutch do not', () => {
+  it('Afrikaans, English, Italian, Tagalog, Ukrainian and Scottish Gaelic join and fold the apostrophe; French and Dutch do not', () => {
     const withJoiners = getAllLanguages().filter((lang) => lang.script.extraJoiners);
-    expect(withJoiners.map((lang) => lang.code)).toEqual(['af', 'en', 'gd', 'hbo', 'he', 'it', 'uk']);
+    expect(withJoiners.map((lang) => lang.code)).toEqual([
+      'af',
+      'en',
+      'gd',
+      'hbo',
+      'he',
+      'it',
+      'tl',
+      'uk',
+    ]);
     const withFold = getAllLanguages().filter((lang) => lang.script.foldApostrophes);
-    expect(withFold.map((lang) => lang.code)).toEqual(['af', 'en', 'gd', 'it', 'uk']);
+    expect(withFold.map((lang) => lang.code)).toEqual(['af', 'en', 'gd', 'it', 'tl', 'uk']);
 
-    for (const code of ['af', 'en', 'gd', 'it', 'uk'] as const) {
+    for (const code of ['af', 'en', 'gd', 'it', 'tl', 'uk'] as const) {
       const joiners = LANGUAGES[code].script.extraJoiners;
       expect(joiners).toContain("'");
       for (const variant of ['‘', '’', 'ʼ', 'ʹ', '`', '´']) {
@@ -216,6 +225,15 @@ describe('registry pronunciation conformance', () => {
     expect(pack.canGloss).toBe(true);
     expect(pack.morphology?.prefixes).toEqual(['h-', 't-', 'n-', "dh'", "d'", "b'", "m'"]);
     expect(pack.morphology?.mutations).toContainEqual({ from: 'bh', to: 'b', label: 'lenited' });
+  });
+
+  it('Tagalog uses the Filipino voice and Tatoeba code', () => {
+    const pack = LANGUAGES.tl;
+    expect(pack.ttsCode).toBe('fil-PH');
+    expect(pack.ttsVoice).toBe('fil-PH-Standard-A');
+    expect(pack.pronunciation.audio).toEqual(['google']);
+    expect(pack.tatoebaCode).toBe('tgl');
+    expect(pack.script.bcp47).toBe('tl');
   });
 
   it('esperanto is espeak-voiced with a rule-generated IPA gloss', () => {

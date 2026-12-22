@@ -135,6 +135,12 @@ interface LangProfile {
    *  kaikki Ancient Greek misses many Koine forms its Classical-leaning
    *  tables never enumerate). Rows whose lemma is not an entry are dropped. */
   supplementalInflectionsRel?: string | null;
+  /** List the senses of a proper name after the other senses of a key (tl: mali
+   *  is "wrong" before it is the country Mali). */
+  namesLast?: boolean;
+  /** List each sense whose gloss matches this after the other senses of a key
+   *  (tl: na is the linker before it is the name of the letter N). */
+  lastGlossPattern?: RegExp;
 
   // --- Unspaced-CJK levers (#213). Every one of these is measured against the
   // --- kaikki Chinese dump; see the comments on the `zh` profile.
@@ -888,6 +894,28 @@ const PROFILES: Record<string, LangProfile> = {
     // grave for secondary stress) on headwords and form-of rows.
     stripFromKeys: /[\u0300\u0301]/g,
     yoAliases: true,
+  },
+  tl: {
+    kaikkiUrls: ['https://kaikki.org/dictionary/Tagalog/kaikki.org-dictionary-Tagalog.jsonl'],
+    letterClass: "a-zñA-ZÑ'-",
+    // The pack's morphology slice peels the linker and the contracted particles.
+    prefixes: [],
+    suffixes: [],
+    vowels: 'aeiou',
+    rootsJsonRel: null,
+    coverageCorpusRel: 'scripts/languages/tl/coverage-corpus-tl.txt',
+    glossFilter: true,
+    foldApostrophes: true,
+    // The canonical rows carry stress marks (magandá, batà) that running text
+    // omits. The tilde of ñ is a letter and stays.
+    stripFromKeys: /[\u0300\u0301\u0302\u0304]/g,
+    extraSkipFormTags: ['Baybayin'],
+    namesLast: true,
+    lastGlossPattern: /^the name of the Latin[- ]script letter|^Honorific alternative letter-case/i,
+    supplementalInflectionsRel: 'scripts/languages/tl/linker-forms-tl.tsv',
+    // Measured 84.9% on 2026-12-22 against 3,914 wordfreq tokens. The misses are
+    // nouns with an affix on both sides (kapaligiran) and English names.
+    coverageThreshold: 0.83,
   },
   tr: {
     // Canonical /Turkish/ URL (kaikki has no /downloads/tr/ mirror).
@@ -2425,6 +2453,17 @@ async function main() {
   const { entries, inflectionMap } = await parseDump(dumpPath);
   mergeRanks(entries);
 
+  if (PROFILE.namesLast || PROFILE.lastGlossPattern) {
+    const isLast = (sense: { pos: string; gloss: string }) =>
+      Number(
+        (PROFILE.namesLast && sense.pos === 'name') ||
+          Boolean(PROFILE.lastGlossPattern?.test(sense.gloss)),
+      );
+    for (const entry of entries.values()) {
+      entry.senses.sort((a, b) => isLast(a) - isLast(b));
+    }
+  }
+
   if (PROFILE.yoAliases) {
     // Register the е-spelled variant of every ё key as an extra inflection row
     // pointing at the same lemma. Runs before the gloss filter builds nothing
@@ -2463,12 +2502,19 @@ async function main() {
       if (!line.trim() || line.startsWith('#')) continue;
       const [inflected, lemma, type] = line.split('\t');
       if (!inflected || !lemma) continue;
+      // `replaces` marks a form whose own entry is a rare homograph (tl: isang
+      // is "one" with a linker, and not the nickname).
+      const tags = (type || 'supplemental').split(',').filter((tag) => tag !== 'replaces');
+      if (type?.split(',').includes('replaces')) {
+        entries.delete(inflected);
+        inflectionMap.delete(inflected);
+      }
       let bucket = inflectionMap.get(inflected);
       if (!bucket) {
         bucket = new Set<string>();
         inflectionMap.set(inflected, bucket);
       }
-      bucket.add(`${lemma}::${type || 'supplemental'}`);
+      bucket.add(`${lemma}::${tags.join(',')}`);
       merged++;
     }
     console.log(

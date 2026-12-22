@@ -132,6 +132,20 @@ const CHECKS: Record<string, Check[]> = {
     { word: 'kirjan', entry: /kirja/i, senses: 'singular of kirja' },
     { word: 'PÄIVÄ', is: 'päivä' },
   ],
+  tl: [
+    { word: 'bahay', is: 'bahay', senses: 'house' },
+    {
+      word: 'magandang',
+      lemmaInfo: { stem: 'maganda', label: 'linker form of' },
+      senses: 'beautiful',
+    },
+    // Each of these forms is also a rare homograph, which must not answer first.
+    { word: 'isang', stem: 'isa', senses: 'one' },
+    { word: 'bagong', stem: 'bago', senses: 'new' },
+    { word: 'mali', senses: 'wrong' },
+    { word: 'nakikita', stem: 'makita' },
+    { word: 'batà', senses: 'child' },
+  ],
   tr: [
     // A capital İ folds to i, and a capital I folds to ı. The two letters stay
     // apart, so ılık and ilik are separate entries.

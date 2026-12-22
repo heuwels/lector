@@ -142,6 +142,11 @@ export const EXAMPLE_PROMPTS: Record<LanguageCode, string[]> = {
     'When do I use "en" vs "ett"?',
     'What is the difference between "är" and "blir"?',
   ],
+  tl: [
+    'When do I use "ang", "ng" and "sa"?',
+    'What is the difference between "kumain" and "kinain"?',
+    'When does a word take the linker "na", and when does it take "-ng"?',
+  ],
   tr: [
     'How does vowel harmony decide which suffix I use?',
     'In what order do suffixes stack on a word like "evlerimizden"?',

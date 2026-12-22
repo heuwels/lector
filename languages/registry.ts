@@ -41,6 +41,7 @@ import { pl } from './pl/manifest';
 import { pt } from './pt/manifest';
 import { ru } from './ru/manifest';
 import { sv } from './sv/manifest';
+import { tl } from './tl/manifest';
 import { tr } from './tr/manifest';
 import { uk } from './uk/manifest';
 import { zh } from './zh/manifest';
@@ -78,6 +79,7 @@ const MANIFESTS = {
   pt,
   ru,
   sv,
+  tl,
   tr,
   uk,
   zh,

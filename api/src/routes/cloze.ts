@@ -194,6 +194,7 @@ const SENTENCE_BANKS: Record<string, () => Promise<{ default: unknown }>> = {
   ru: () => import('../lib/sentence-bank-ru.json'),
   nb: () => import('../lib/sentence-bank-nb.json'),
   sv: () => import('../lib/sentence-bank-sv.json'),
+  tl: () => import('../lib/sentence-bank-tl.json'),
   tr: () => import('../lib/sentence-bank-tr.json'),
   uk: () => import('../lib/sentence-bank-uk.json'),
   // The first bank that ships `tokens` (#289 4.3). Mandarin has no whitespace,

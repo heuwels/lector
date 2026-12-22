@@ -267,6 +267,11 @@ export interface MorphologyConfig {
    */
   maxPrefixes?: number;
   /**
+   * Shortest stem a prefix peel may leave. Defaults to `minStem`. Tagalog sets
+   * 4, because a short stem is often a different word: pagiging is not igi.
+   */
+  minPrefixStem?: number;
+  /**
    * Order candidates by how many peels they take, and at equal depth try the
    * prefix-only peel first. Hebrew needs both: שאני is ש + אני and not a
    * clitic peel to שא, and שולחנו is שולחן + ו and not ש + ו + לחנו.
