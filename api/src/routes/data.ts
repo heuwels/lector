@@ -977,6 +977,17 @@ app.post(
         translation: row.translation || '',
       });
     }
+    // The link from a practice card to its word is optional, so a card whose
+    // word was deleted keeps everything but the link.
+    const clozeVocabReferences = (data.clozeSentences ?? [])
+      .map((row) => row.vocabEntryId)
+      .filter((value): value is string => typeof value === 'string' && value.length > 0);
+    const existingVocabIds = existingOwnedIds('vocab', userId, clozeVocabReferences);
+    for (const row of data.clozeSentences ?? []) {
+      if (!finalVocab.has(row.vocabEntryId) && !existingVocabIds.has(row.vocabEntryId)) {
+        row.vocabEntryId = null;
+      }
+    }
     const finalCloze = new Map<string, RestoreRow>();
     for (const row of data.clozeSentences ?? []) finalCloze.set(row.id as string, row);
     // A backup made before #616 has no title, revision or critique. An absent
@@ -1070,13 +1081,6 @@ app.post(
         rows: [...finalLessons.values()],
         field: 'collectionId',
         incomingTargets: new Set(finalCollections.keys()),
-      },
-      {
-        label: 'clozeSentences.vocabEntryId',
-        table: 'vocab' as const,
-        rows: [...finalCloze.values()],
-        field: 'vocabEntryId',
-        incomingTargets: new Set(finalVocab.keys()),
       },
     ];
     for (const check of referenceChecks) {
