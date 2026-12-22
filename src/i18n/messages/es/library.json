@@ -77,7 +77,7 @@
   "difficulty": {
     "heading": "Nivel de lectura",
     "levelHint": "Nivel de lectura: MCER {level}",
-    "coverage": "{percent} % conocidas · {count} nuevas",
+    "coverage": "{percent} % de palabras conocidas · {count} nuevas",
     "grammar": "Gramática",
     "vocabulary": "Vocabulario",
     "aspect": "{name}: {level}",

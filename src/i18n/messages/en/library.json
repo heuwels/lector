@@ -77,7 +77,7 @@
   "difficulty": {
     "heading": "Reading level",
     "levelHint": "Reading level: CEFR {level}",
-    "coverage": "{percent}% known · {count} new",
+    "coverage": "{percent}% of words known · {count} new",
     "grammar": "Grammar",
     "vocabulary": "Vocabulary",
     "aspect": "{name}: {level}",

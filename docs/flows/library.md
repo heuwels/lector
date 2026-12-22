@@ -177,7 +177,7 @@ flowchart TD
 5. The queue stores the result in `collections.complexity`. The pages poll every 4 seconds until then.
 
 - If no LLM is configured, or the plan has no requests left, the import queues nothing.
-- A collection with no rating shows the known-word coverage instead: `94% known · 41 new`. This needs no LLM.
+- A collection with no rating shows the known-word coverage instead: `94% of words known · 41 new`. This needs no LLM.
 - An edit or a deletion of a lesson does not start a new rating. The user selects `Analyse again`.
 - The data takeout does not carry the rating.
 

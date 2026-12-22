@@ -132,7 +132,12 @@ export function resetStaleComplexity(): void {
 /** Starts the queue. Call it in the API process only. */
 export function startComplexityQueue(): void {
   if (started) return;
-  resetStaleComplexity();
   started = true;
-  pump();
+  try {
+    resetStaleComplexity();
+    pump();
+  } catch (error) {
+    // The API must start with a data folder that it cannot use, so that /health can report it.
+    console.error('[complexity] queue start failed:', error);
+  }
 }

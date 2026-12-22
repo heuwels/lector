@@ -52,14 +52,14 @@ test.describe('Reading level', () => {
     expect((await setWords('new', words)).ok()).toBe(true);
 
     await importByPaste(page, TITLE);
-    await expect(card(page, TITLE)).toContainText('0% known · 4 new');
+    await expect(card(page, TITLE)).toContainText('0% of words known · 4 new');
 
     expect((await setWords('known', ['die', 'kat'])).ok()).toBe(true);
     await page.reload();
-    await expect(card(page, TITLE)).toContainText('50% known · 2 new');
+    await expect(card(page, TITLE)).toContainText('50% of words known · 2 new');
 
     await card(page, TITLE).click();
-    await expect(page.getByTestId('difficulty-panel')).toContainText('50% known · 2 new');
+    await expect(page.getByTestId('difficulty-panel')).toContainText('50% of words known · 2 new');
     await expect(page.getByTestId('analyse-level')).toHaveCount(0);
     await setWords('new', words);
   });
