@@ -16,7 +16,7 @@ Lector Sync
 
 ## Add-on file
 
-`dist/lector-anki-addon-1.3.0-ankiweb.ankiaddon`. Build it with the `--ankiweb`
+`dist/lector-anki-addon-1.3.1-ankiweb.ankiaddon`. Build it with the `--ankiweb`
 flag above. The plain `scripts/build-anki-addon.py` makes the sideload file,
 which has no `conflicts` key. Do not upload that one.
 

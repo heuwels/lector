@@ -292,9 +292,13 @@ class ReviewPayloadContract(unittest.TestCase):
             tags=["lector"],
         )
         state = review_state_for_card(note, FakeCard())
-        self.assertIsNone(state["lectorId"])
+        self.assertNotIn("lectorId", state)
         self.assertEqual(state["sentence"], "Die berge is hoog.")
         self.assertEqual(state["translation"], "The mountains are high.")
+
+    def test_empty_word_is_left_out(self):
+        note = FakeNote("Lector Cloze", {"LectorId": "", "Word": " "}, tags=["lector"])
+        self.assertNotIn("word", review_state_for_card(note, FakeCard()))
 
     def test_hand_made_cloze_note_strips_the_blank(self):
         note = FakeNote(
@@ -313,7 +317,7 @@ class ReviewPayloadContract(unittest.TestCase):
     def test_missing_fields_on_a_foreign_shaped_model_do_not_raise(self):
         note = FakeNote("Lector", {"LectorId": ""}, tags=["lector"])
         state = review_state_for_card(note, FakeCard())
-        self.assertEqual(state["word"], "")
+        self.assertNotIn("word", state)
         self.assertEqual(state["sentence"], "")
 
 
