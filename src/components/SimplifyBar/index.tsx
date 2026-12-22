@@ -65,6 +65,9 @@ export default function SimplifyBar({
           {t('coverage', { percent: Math.round(coverage[version]) })}
         </span>
       )}
+      {hasText && version === 'simplified' && (
+        <span data-testid="simplify-ai-note">{t('aiNote')}</span>
+      )}
       {stopped && (
         <p role="status" className="flex items-center gap-2 text-destructive">
           <TriangleAlert className="h-4 w-4 shrink-0" aria-hidden="true" />

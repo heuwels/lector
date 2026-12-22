@@ -219,6 +219,10 @@ export function getProvider(
               process.env.OPENAI_COMPAT_SIMPLE_CONTEXT_MODEL || MANAGED_TRANSLATION_MODEL,
           }
         : {};
+    // Never with a server from the Settings page: it may not have this model.
+    if (deploymentManaged && process.env.OPENAI_COMPAT_SIMPLIFY_MODEL) {
+      taskModels.simplify = process.env.OPENAI_COMPAT_SIMPLIFY_MODEL;
+    }
     const taskModelKey = Object.entries(taskModels)
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([task, taskModel]) => `${task}=${taskModel}`)

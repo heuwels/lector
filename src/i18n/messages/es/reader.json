@@ -63,6 +63,7 @@
     "original": "Original",
     "simplified": "Simplificado",
     "coverage": "{percent} % de palabras conocidas",
+    "aiNote": "Simplificado con IA. Puede contener errores.",
     "showOriginal": "Mostrar el original",
     "showSimplified": "Mostrar el simplificado",
     "again": "Simplificar de nuevo",

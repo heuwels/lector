@@ -97,6 +97,7 @@ describe('getProvider with no saved llmProvider', () => {
     'OPENAI_COMPAT_URL',
     'OPENAI_COMPAT_MODEL',
     'OPENAI_COMPAT_API_KEY',
+    'OPENAI_COMPAT_SIMPLIFY_MODEL',
     'OLLAMA_URL',
     'OLLAMA_MODEL',
     'APFEL_URL',
@@ -164,5 +165,53 @@ describe('getProvider with no saved llmProvider', () => {
     for (const [key, value] of Object.entries(openaiSettings)) saveSetting(key, value);
 
     expect(getProvider().name).toBe('anthropic');
+  });
+
+  describe('OPENAI_COMPAT_SIMPLIFY_MODEL', () => {
+    async function requestFor(task: 'simplify' | 'chat') {
+      const previousFetch = globalThis.fetch;
+      let body: Record<string, unknown> = {};
+      globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+        body = JSON.parse(init?.body as string);
+        return new Response(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }));
+      }) as unknown as typeof fetch;
+      try {
+        await getProvider().complete({
+          messages: [{ role: 'user', content: 'Hi' }],
+          maxTokens: 8192,
+          task,
+        });
+      } finally {
+        globalThis.fetch = previousFetch;
+      }
+      return body;
+    }
+
+    beforeEach(() => {
+      process.env.LLM_PROVIDER = 'openai';
+      process.env.OPENAI_COMPAT_URL = 'https://openrouter.ai/api';
+      process.env.OPENAI_COMPAT_MODEL = 'base-model';
+    });
+
+    test('changes the model for simplify only, and still asks for no thinking', async () => {
+      process.env.OPENAI_COMPAT_SIMPLIFY_MODEL = 'simplify-model';
+      expect(await requestFor('simplify')).toMatchObject({
+        model: 'simplify-model',
+        reasoning: { effort: 'none' },
+      });
+      expect((await requestFor('chat')).model).toBe('base-model');
+    });
+
+    test('uses the main model when it is empty', async () => {
+      process.env.OPENAI_COMPAT_SIMPLIFY_MODEL = '';
+      expect((await requestFor('simplify')).model).toBe('base-model');
+    });
+
+    test('does not go to a server from the Settings page', async () => {
+      process.env.OPENAI_COMPAT_SIMPLIFY_MODEL = 'simplify-model';
+      saveSetting('openaiUrl', 'http://localhost:11434');
+      saveSetting('openaiModel', 'llama3.1:8b');
+      expect((await requestFor('simplify')).model).toBe('llama3.1:8b');
+    });
   });
 });

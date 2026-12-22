@@ -202,6 +202,7 @@ flowchart TD
 - Each call counts against `llmRequestsPerMonth`. A failure refunds it. The learner can continue a job that stopped.
 - If the learner knows less than 60% of the words, the prompt has no word list. A second call then rewrites only the paragraphs that became too short.
 - Names and numbers count as known words here. The app does not find names in German, because German writes each noun with a capital.
+- `OPENAI_COMPAT_SIMPLIFY_MODEL` selects a different model for this task on a server from the environment. A user with their own key keeps their own model.
 - The call asks the model for no thinking. Some models use most of their time and tokens on it.
 - `lessons.simplified` holds a hash of the lesson text. After an edit, the hash is different and the reader ignores the old version.
 - The simplified version of a YouTube lesson has no timestamps. The original keeps them.

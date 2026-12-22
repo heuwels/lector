@@ -111,6 +111,7 @@ test.describe('Simplify a lesson', () => {
       await expect(reader).toContainText(SIMPLE[0], { timeout: 15_000 });
       await expect(reader).not.toContainText(PARAGRAPHS[0]);
       await expect(page.getByTestId('simplify-coverage')).toContainText('of words known');
+      await expect(page.getByTestId('simplify-ai-note')).toContainText('May contain mistakes');
 
       const sections = page.getByTestId('reader-section');
       await expect(sections).toHaveCount(2);
@@ -129,6 +130,7 @@ test.describe('Simplify a lesson', () => {
       await expect(reader).toContainText(PARAGRAPHS[1]);
       await expect(reader).not.toContainText(SIMPLE[0]);
       await expect(page.getByTestId('version-original')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('simplify-ai-note')).toHaveCount(0);
     });
 
     test('saves a word of the simplified text with its simplified sentence', async ({ page }) => {
