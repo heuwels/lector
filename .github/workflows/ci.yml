@@ -32,6 +32,10 @@ jobs:
           bash -n scripts/ci/retag-tree-image.sh
           bash -n scripts/ci/data-mount-check.sh
           bash scripts/ci/retag-tree-image.test.sh
+      - name: Test Spanish–Lithuanian dictionary conversion
+        run: python3 -m unittest scripts.languages.es.test_build_wikdict_es_lt -v
+      - name: Test English–Lithuanian dictionary conversion
+        run: python3 -m unittest scripts.languages.en.test_build_wikdict_en_lt -v
 
   # Anki addon (#241): aqt-free contract tests over anki-addon/lector — chunk
   # ceilings vs the API's batch caps, review-payload shape, ownership scoping.

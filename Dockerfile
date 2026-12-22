@@ -25,8 +25,8 @@ RUN npm run build
 # ── Dictionary fetch stage ──────────────────────────────────────────────────
 # On-device dictionaries are read-only application data. Pins live once in
 # dict.env (single source of truth, shared with the CI workflows and now with
-# the runtime): per language DICT_VERSION_<LANG> + DICT_SHA256_<LANG>, with
-# DICT_LANGS listing the published set.
+# the runtime): per language or pair DICT_VERSION_<KEY> + DICT_SHA256_<KEY>,
+# with DICT_LANGS and DICT_PAIRS listing the published sets.
 #
 # This stage bakes NOTHING by default (#438). The published image ships dict.env
 # and downloads the databases the box actually asks for, into a volume on
@@ -83,11 +83,11 @@ RUN set -e; \
         > /dict/README-slim.txt; \
     else \
       . /tmp/dict.env; \
-      if [ "${BAKE}" = "all" ]; then LANGS="${DICT_LANGS}"; else LANGS="${BAKE}"; fi; \
+      if [ "${BAKE}" = "all" ]; then LANGS="${DICT_LANGS} ${DICT_PAIRS:-}"; else LANGS="${BAKE}"; fi; \
       echo "Baking dictionaries for: ${LANGS}"; \
       ENTRIES=""; \
       for L in ${LANGS}; do \
-        U=$(echo "$L" | tr a-z A-Z); \
+        U=$(echo "$L" | tr '[:lower:]-' '[:upper:]_'); \
         eval "VER=\${DICT_VERSION_${U}:-}"; \
         eval "DSHA=\${DICT_SHA256_${U}:-}"; \
         if [ -z "${VER}" ]; then \

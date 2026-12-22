@@ -11,6 +11,8 @@
 #   scripts/release-dict.sh de dict-de-v2    # explicit tag
 #   scripts/release-dict.sh en-es            # English with Spanish meanings (#586),
 #                                            # tag dict-en-es-YYYY-MM-DD
+#   scripts/release-dict.sh es-lt            # Spanish with Lithuanian meanings, from WikDict
+#   scripts/release-dict.sh en-lt            # English with Lithuanian meanings, from WikDict
 #
 # A pair `<lang>-<gloss>` builds data/dictionary-<lang>-<gloss>.db. Its pin goes in
 # DICT_PAIRS, with DICT_VERSION_<LANG>_<GLOSS> and DICT_SHA256_<LANG>_<GLOSS>. It
@@ -39,8 +41,19 @@ case "$LANG_CODE" in
 esac
 
 echo ">> Building ${LANG_CODE} dictionary…"
-# de's in-memory maps need a larger heap; harmless for af.
-NODE_OPTIONS=--max-old-space-size=8192 npx tsx scripts/build-dictionary.ts "${BUILD_ARGS[@]}"
+# A WikDict pair has its own builder. Every other language or pair comes from
+# the kaikki.org dump through build-dictionary.ts.
+WIKDICT_BUILDER=""
+case "$LANG_CODE" in
+  es-lt) WIKDICT_BUILDER="scripts/languages/es/build-wikdict-es-lt.py" ;;
+  en-lt) WIKDICT_BUILDER="scripts/languages/en/build-wikdict-en-lt.py" ;;
+esac
+if [[ -n "$WIKDICT_BUILDER" ]]; then
+  python3 "$WIKDICT_BUILDER" --output "$DB_PATH"
+else
+  # de's in-memory maps need a larger heap; harmless for af.
+  NODE_OPTIONS=--max-old-space-size=8192 npx tsx scripts/build-dictionary.ts "${BUILD_ARGS[@]}"
+fi
 
 if [[ ! -f "$DB_PATH" ]]; then
   echo "!! Build did not produce $DB_PATH" >&2
@@ -62,7 +75,22 @@ if [[ "$LANG_CODE" == "af" ]]; then
   ROOTS_NOTE=" + curated roots in \`src/lib/dictionary-roots.json\`"
 fi
 
-NOTES=$(cat <<EOF
+if [[ -n "$WIKDICT_BUILDER" ]]; then
+  NOTES=$(cat <<EOF
+On-device ${LANG_CODE} dictionary adapted from [WikDict](https://www.wikdict.com/page/download), which extracts data from Wiktionary via DBnary.
+
+The source and this adapted database are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+- Entries: ${ENTRIES}
+- Senses: ${SENSES}
+- Size: ${SIZE_MB} MB
+- SHA-256: \`${SHA}\`
+
+Source snapshot: \`2_2026-11/${LANG_CODE}.sqlite3\`.
+EOF
+  )
+else
+  NOTES=$(cat <<EOF
 On-device ${LANG_CODE} dictionary built from the kaikki.org Wiktionary dump${ROOTS_NOTE}.
 
 - Entries: ${ENTRIES}
@@ -72,7 +100,8 @@ On-device ${LANG_CODE} dictionary built from the kaikki.org Wiktionary dump${ROO
 
 Pulled into the Docker image at build time — pinned per language in \`dict.env\`.
 EOF
-)
+  )
+fi
 
 echo ">> Creating GitHub release: $TAG"
 if gh release view "$TAG" >/dev/null 2>&1; then

@@ -85,7 +85,7 @@ When the gloss language of the study language is not English:
 - If the pair pack does not exist, only the user cache can hit. On a miss, the client asks the LLM.
 - `POST /api/dictionary/cache` stores the entry with that gloss language. The server sets the gloss language from the settings. It does not use a value from the client.
 
-The build writes a pair pack with `--lang en --gloss es`. The release does not publish a pair pack yet, and `dict.env` has no pin for one. To use a pair pack, put the file into `DICT_DIR`.
+The English-to-Spanish pair is built with `--lang en --gloss es`. The Spanish-to-Lithuanian and English-to-Lithuanian pairs are adapted from WikDict, with `python3 scripts/languages/es/build-wikdict-es-lt.py` and `python3 scripts/languages/en/build-wikdict-en-lt.py`. Publish a pair with `scripts/release-dict.sh <study>-<gloss>`; without its pin in `dict.env`, the app cannot install it automatically. For local testing, put the built file into `DICT_DIR`.
 
 ### Key files
 
