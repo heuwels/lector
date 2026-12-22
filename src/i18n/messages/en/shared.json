@@ -57,7 +57,8 @@
     "tokenRevokeFailed": "Could not revoke API token",
     "learningDataImportFailed": "Could not import learning data",
     "chatSendFailed": "Failed to send message",
-    "chatClearFailed": "Could not clear chat history"
+    "chatClearFailed": "Could not clear chat history",
+    "complexityFailed": "Could not start the analysis"
   },
   "onboarding": {
     "loadFailed": "Could not load onboarding progress",

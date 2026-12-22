@@ -3,13 +3,16 @@
 import { BookOpen, Clock } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from '@/i18n';
+import DifficultyLabel from '@/components/DifficultyLabel';
 import type { Collection } from '@/lib/data-layer';
+import type { WordCoverage } from '@/types';
 
 interface CollectionCardProps {
   collection: Collection;
+  coverage?: WordCoverage;
 }
 
-export default function CollectionCard({ collection }: CollectionCardProps) {
+export default function CollectionCard({ collection, coverage }: CollectionCardProps) {
   const t = useTranslations('library.collectionCard');
   const progressPercent = Math.round(collection.avgProgress || 0);
 
@@ -67,6 +70,11 @@ export default function CollectionCard({ collection }: CollectionCardProps) {
         <h3 className="line-clamp-2 text-base font-semibold text-foreground">{collection.title}</h3>
         {collection.author && (
           <p className="mt-1 truncate text-sm text-muted-foreground">{collection.author}</p>
+        )}
+        {(collection.complexity || coverage) && (
+          <div className="mt-2">
+            <DifficultyLabel complexity={collection.complexity} coverage={coverage} />
+          </div>
         )}
         <div className="mt-auto flex items-center justify-between pt-3">
           <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">

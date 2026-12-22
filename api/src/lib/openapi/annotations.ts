@@ -121,6 +121,7 @@ export const parameters: Record<string, JsonSchema> = {
 const ISO_DATE_TIME: JsonSchema = { type: 'string', format: 'date-time' };
 const ISO_DATE: JsonSchema = { type: 'string', description: 'Calendar date, `YYYY-MM-DD`.' };
 const NULLABLE_STRING: JsonSchema = { type: ['string', 'null'] };
+const CEFR_LEVEL: JsonSchema = { type: 'string', enum: ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] };
 
 const WORD_STATE: JsonSchema = {
   type: 'string',
@@ -185,9 +186,61 @@ export const schemas: Record<string, JsonSchema> = {
     required: ['id', 'title', 'author', 'sortOrder', 'createdAt', 'lastReadAt'],
   },
 
+  TextComplexity: {
+    type: 'object',
+    description: 'A CEFR rating by the LLM, from passages at several points of the text.',
+    properties: {
+      level: CEFR_LEVEL,
+      grammar: { $ref: '#/components/schemas/ComplexityAspect' },
+      vocabulary: { $ref: '#/components/schemas/ComplexityAspect' },
+      passages: {
+        type: 'array',
+        items: CEFR_LEVEL,
+        description: 'The level of each sampled passage, in reading order. Can be empty.',
+      },
+      analysedAt: ISO_DATE_TIME,
+    },
+    required: ['level', 'grammar', 'vocabulary', 'passages', 'analysedAt'],
+  },
+
+  ComplexityAspect: {
+    type: 'object',
+    properties: {
+      level: CEFR_LEVEL,
+      note: { type: 'string', description: 'The reason, in the language of meanings.' },
+    },
+    required: ['level', 'note'],
+  },
+
+  CollectionComplexity: {
+    type: 'object',
+    properties: {
+      complexity: {
+        oneOf: [{ $ref: '#/components/schemas/TextComplexity' }, { type: 'null' }],
+      },
+      complexityStatus: {
+        ...NULLABLE_STRING,
+        description: '`pending`, `processing` or `error`. Null when no rating runs.',
+      },
+    },
+  },
+
+  WordCoverage: {
+    type: 'object',
+    description: 'How much of a text the learner knows. Ignored words count as known.',
+    properties: {
+      wordTokens: { type: 'integer', description: 'Words in the text.' },
+      knownTokens: { type: 'integer' },
+      knownPercent: { type: 'number', description: 'From 0 to 100, with one decimal.' },
+      newWords: { type: 'integer', description: 'Distinct words that the learner does not know.' },
+    },
+    required: ['wordTokens', 'knownTokens', 'knownPercent', 'newWords'],
+  },
+
   CollectionListItem: {
     allOf: [
       { $ref: '#/components/schemas/Collection' },
+      { $ref: '#/components/schemas/CollectionComplexity' },
       {
         type: 'object',
         description: 'The list adds the group name and the lesson totals.',
@@ -206,10 +259,15 @@ export const schemas: Record<string, JsonSchema> = {
   CollectionDetail: {
     allOf: [
       { $ref: '#/components/schemas/Collection' },
+      { $ref: '#/components/schemas/CollectionComplexity' },
       {
         type: 'object',
         description: 'The single-collection read adds the lesson totals.',
         properties: {
+          canAnalyse: {
+            type: 'boolean',
+            description: 'True when the account has an LLM and has requests left.',
+          },
           lessonCount: { type: 'integer' },
           avgProgress: {
             type: 'number',
@@ -734,6 +792,63 @@ const libraryOps: Record<string, OperationDoc> = {
     sharedParams: LANG,
     pathParams: { id: 'Collection identifier.' },
     responses: { '200': { description: 'The collection is deleted.', schema: ref('Success') } },
+  },
+  'GET /api/collections/coverage': {
+    summary: 'Get the known-word coverage of each collection',
+    description: 'A collection with no words has no entry.',
+    tag: 'Library',
+    sharedParams: LANG,
+    responses: {
+      '200': {
+        description: 'Coverage by collection identifier.',
+        schema: {
+          type: 'object',
+          properties: {
+            collections: { type: 'object', additionalProperties: ref('WordCoverage') },
+          },
+          required: ['collections'],
+        },
+      },
+    },
+  },
+  'GET /api/collections/{id}/coverage': {
+    summary: 'Get the known-word coverage of a collection and its lessons',
+    tag: 'Library',
+    sharedParams: LANG,
+    pathParams: { id: 'Collection identifier.' },
+    responses: {
+      '200': {
+        description: 'Coverage of the collection, and of each lesson by its identifier.',
+        schema: {
+          type: 'object',
+          properties: {
+            collection: { oneOf: [ref('WordCoverage'), { type: 'null' }] },
+            lessons: { type: 'object', additionalProperties: ref('WordCoverage') },
+          },
+          required: ['collection', 'lessons'],
+        },
+      },
+    },
+  },
+  'POST /api/collections/{id}/complexity': {
+    notFound: 'No such collection, in this account and language.',
+    summary: 'Rate the CEFR level of a collection',
+    description:
+      'Queues a rating by the LLM. An import does this automatically. Read the collection again for the result. One rating uses one LLM request.',
+    tag: 'Library',
+    sharedParams: LANG,
+    pathParams: { id: 'Collection identifier.' },
+    responses: {
+      '202': {
+        description: 'The rating is queued.',
+        schema: {
+          type: 'object',
+          properties: { complexityStatus: { type: 'string', enum: ['pending'] } },
+          required: ['complexityStatus'],
+        },
+      },
+      '409': { description: 'No LLM is configured.', schema: ref('Error') },
+    },
   },
   'GET /api/collections/{id}/lessons': {
     summary: 'List the lessons of a collection',

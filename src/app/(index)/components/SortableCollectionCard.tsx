@@ -4,8 +4,15 @@ import { GripVertical } from 'lucide-react';
 import CollectionCard from '@/components/CollectionCard';
 import { useTranslations } from '@/i18n';
 import { type Collection } from '@/lib/data-layer';
+import type { WordCoverage } from '@/types';
 
-export default function SortableCollectionCard({ collection }: { collection: Collection }) {
+export default function SortableCollectionCard({
+  collection,
+  coverage,
+}: {
+  collection: Collection;
+  coverage?: WordCoverage;
+}) {
   const t = useTranslations('library');
   const {
     attributes,
@@ -29,7 +36,7 @@ export default function SortableCollectionCard({ collection }: { collection: Col
       style={style}
       className={`group relative ${isDragging ? 'opacity-60' : ''}`}
     >
-      <CollectionCard collection={collection} />
+      <CollectionCard collection={collection} coverage={coverage} />
       <button
         ref={setActivatorNodeRef}
         {...attributes}

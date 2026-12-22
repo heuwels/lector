@@ -218,6 +218,7 @@ import type {
   ClozeCollection,
   ClozeMasteryLevel,
   AudioTranscriptSegment,
+  WordCoverage,
 } from '@/types';
 
 // ============================================================================
@@ -233,6 +234,36 @@ export async function getAllCollections(): Promise<Collection[]> {
       () => [],
     );
   });
+}
+
+/** Reads the list from the API again, past the query cache. */
+export async function refreshCollections(): Promise<Collection[]> {
+  invalidateCollections();
+  return getAllCollections();
+}
+
+/** Known-word coverage by collection id. Empty when the API is out of reach. */
+export async function getLibraryCoverage(): Promise<Record<string, WordCoverage>> {
+  const res = await apiFetch(`/api/collections/coverage?language=${getActiveLanguage()}`);
+  if (!res.ok) return {};
+  return ((await res.json()) as { collections: Record<string, WordCoverage> }).collections;
+}
+
+export interface CollectionCoverage {
+  collection: WordCoverage | null;
+  lessons: Record<string, WordCoverage>;
+}
+
+export async function getCollectionCoverage(id: string): Promise<CollectionCoverage> {
+  const res = await apiFetch(`/api/collections/${id}/coverage`);
+  if (!res.ok) return { collection: null, lessons: {} };
+  return res.json();
+}
+
+export async function analyseCollection(id: string): Promise<void> {
+  const res = await apiFetch(`/api/collections/${id}/complexity`, { method: 'POST' });
+  await requireOk(res, 'complexityFailed');
+  invalidateCollections();
 }
 
 export async function getCollection(id: string): Promise<Collection | undefined> {

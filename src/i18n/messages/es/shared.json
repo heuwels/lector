@@ -57,7 +57,8 @@
     "tokenRevokeFailed": "No se pudo revocar el token de la API",
     "learningDataImportFailed": "No se pudieron importar los datos de aprendizaje",
     "chatSendFailed": "No se pudo enviar el mensaje",
-    "chatClearFailed": "No se pudo borrar el historial del chat"
+    "chatClearFailed": "No se pudo borrar el historial del chat",
+    "complexityFailed": "No se pudo iniciar el análisis"
   },
   "onboarding": {
     "loadFailed": "No se pudo cargar el progreso de la introducción",

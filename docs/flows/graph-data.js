@@ -163,6 +163,7 @@
       "fn:parseEpub",
       "table:collections",
       "table:lessons",
+      "file:complexity-queue",
     ],
   });
   N("flow:lesson-progress", "flow", "Lesson progress", {
@@ -615,6 +616,7 @@
   N("file:route-impersonation", "file", "impersonation.ts", { path: "api/src/routes/impersonation.ts", domain: "admin" });
 
   N("file:registry", "file", "registry.ts", { path: "api/src/routes/registry.ts" });
+  N("file:complexity-queue", "file", "complexity-queue.ts", { path: "api/src/lib/complexity-queue.ts", domain: "library" });
   N("file:route-collections", "file", "collections.ts", { path: "api/src/routes/collections.ts", domain: "library" });
   N("file:route-lessons", "file", "lessons.ts", { path: "api/src/routes/lessons.ts", domain: "library" });
   N("file:route-import", "file", "import.ts", { path: "api/src/routes/import.ts", domain: "library" });
@@ -1037,6 +1039,8 @@
   edge("route:import-epub", "fn:buildSegmentWords", "calls");
   edge("fn:buildSegmentWords", "file:html-to-markdown", "in");
   edge("route:import-epub", "table:collections", "writes");
+  edge("route:import-epub", "file:complexity-queue", "calls");
+  edge("file:complexity-queue", "table:collections", "writes");
   edge("route:import-epub", "table:lessons", "writes");
   edge("flow:import", "fn:createStandaloneLesson", "calls");
   edge("fn:createStandaloneLesson", "file:data-layer", "in");

@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import { db } from '../db';
 import { buildSegmentWords, countWords } from './html-to-markdown';
 import { getLanguageConfig, normalizeText, type LanguageCode } from './languages';
+import { queueComplexity } from './complexity-queue';
 import { entitlements, type LimitVerdict } from './entitlements';
 import { collectionMetadataBytes, lessonTextBytes } from './storage-limits';
 
@@ -70,5 +71,6 @@ export function createStandaloneTextLesson(
     },
   );
   if (!verdict.allowed) return { verdict };
+  queueComplexity(userId, collectionId);
   return { verdict, collectionId, lessonId, wordCount };
 }

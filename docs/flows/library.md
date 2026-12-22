@@ -153,7 +153,33 @@ flowchart TD
   resolve --> importYt["POST /api/import/youtube"]
   audio --> audioApi["POST /api/import/audio"]
   audioApi --> worker[transcribe-worker]
+  epubApi --> rating[complexity-queue]
+  lesson --> rating
+  importYt --> rating
+  worker --> rating
 ```
+
+### Reading level
+
+| Role | Path | Function |
+| --- | --- | --- |
+| Queue | `api/src/lib/complexity-queue.ts` | `queueComplexity`, `processCollection` |
+| Rating | `api/src/lib/text-complexity.ts` | `samplePassages`, `analyseComplexity` |
+| Coverage | `api/src/lib/word-coverage.ts` | `libraryCoverage`, `collectionCoverage` |
+| API | `api/src/routes/collections.ts` | `POST /:id/complexity`, `GET /coverage`, `GET /:id/coverage` |
+| Card | `src/components/DifficultyLabel/index.tsx` | `DifficultyLabel` |
+| Collection page | `src/app/collection/components/DifficultyPanel.tsx` | `DifficultyPanel` |
+
+1. Each import path calls `queueComplexity` after the lessons are stored. An audio import calls it after the transcription. A lesson that the user adds also queues its collection.
+2. The queue sets `collections.complexityStatus` to `pending`. The import does not wait for the LLM.
+3. `samplePassages` reads five passages of 900 characters, spread through all the lessons. It sends a short text whole.
+4. One LLM call returns the CEFR level, the grammar note and the vocabulary note. The call counts against `llmRequestsPerMonth`. A failure refunds it.
+5. The queue stores the result in `collections.complexity`. The pages poll every 4 seconds until then.
+
+- If no LLM is configured, or the plan has no requests left, the import queues nothing.
+- A collection with no rating shows the known-word coverage instead: `94% known · 41 new`. This needs no LLM.
+- An edit or a deletion of a lesson does not start a new rating. The user selects `Analyse again`.
+- The data takeout does not carry the rating.
 
 ### EPUB
 

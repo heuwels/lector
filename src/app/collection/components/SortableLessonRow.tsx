@@ -10,7 +10,8 @@ import {
   Trash2,
   TriangleAlert,
 } from 'lucide-react';
-import { LessonSummary } from '@/types';
+import { CoverageText } from '@/components/DifficultyLabel';
+import { LessonSummary, WordCoverage } from '@/types';
 import Link from 'next/link';
 import { useTranslations } from '@/i18n';
 import { isLessonComplete } from '@/lib/lesson-progress';
@@ -18,12 +19,14 @@ import { isLessonComplete } from '@/lib/lesson-progress';
 export default function SortableLessonRow({
   lesson,
   index,
+  coverage,
   onEdit,
   onDelete,
   onRetryTranscription,
 }: {
   lesson: LessonSummary;
   index: number;
+  coverage?: WordCoverage;
   onEdit: (id: string) => void;
   onDelete: (id: string, title: string) => void;
   onRetryTranscription?: (id: string) => void;
@@ -112,6 +115,12 @@ export default function SortableLessonRow({
                 {progress > 0 && !isComplete
                   ? t('lessonRow.wordsWithProgress', { count: lesson.wordCount, progress })
                   : t('fields.wordCount', { count: lesson.wordCount })}
+                {coverage && (
+                  <>
+                    {' · '}
+                    <CoverageText coverage={coverage} />
+                  </>
+                )}
               </p>
             )}
           </div>

@@ -32,11 +32,13 @@ import {
   getActiveLanguage,
   getAllCollections,
   getAllGroups,
+  getLibraryCoverage,
   getStarterStatus,
   createCollection,
   createGroup,
   updateGroup,
   deleteGroup,
+  refreshCollections,
   reorderCollections,
   createStandaloneLesson,
   importEpub,
@@ -50,11 +52,14 @@ import PageHeader from '@/components/PageHeader';
 import { getOnboardingSnapshot, type OnboardingSnapshot } from '@/lib/onboarding';
 import { toast } from 'sonner';
 import { useTranslations } from '@/i18n';
+import { isRatingInProgress } from '@/lib/text-complexity';
+import type { WordCoverage } from '@/types';
 
 export default function Home() {
   const router = useRouter();
   const t = useTranslations('library');
   const [collections, setCollections] = useState<Collection[]>([]);
+  const [coverage, setCoverage] = useState<Record<string, WordCoverage>>({});
   const [groups, setGroups] = useState<CollectionGroup[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isImporting, setIsImporting] = useState(false);
@@ -86,6 +91,35 @@ export default function Home() {
   useEffect(() => {
     loadData();
   }, []);
+
+  const unratedIds = collections
+    .filter((c) => !c.complexity)
+    .map((c) => c.id)
+    .sort()
+    .join(' ');
+  useEffect(() => {
+    if (!unratedIds) return;
+    let cancelled = false;
+    getLibraryCoverage()
+      .then((next) => {
+        if (!cancelled) setCoverage(next);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [unratedIds]);
+
+  const hasRatingInProgress = collections.some(isRatingInProgress);
+  useEffect(() => {
+    if (!hasRatingInProgress) return;
+    const timer = setInterval(() => {
+      refreshCollections()
+        .then(setCollections)
+        .catch(() => {});
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [hasRatingInProgress]);
 
   // Restore collapsed-group state client-side (avoids SSR/hydration mismatch).
   useEffect(() => {
@@ -605,7 +639,11 @@ export default function Home() {
                             strategy={rectSortingStrategy}
                           >
                             {items.map((collection) => (
-                              <SortableCollectionCard key={collection.id} collection={collection} />
+                              <SortableCollectionCard
+                                key={collection.id}
+                                collection={collection}
+                                coverage={coverage[collection.id]}
+                              />
                             ))}
                           </SortableContext>
                           {addingToGroupId === group.id ? (
@@ -651,7 +689,11 @@ export default function Home() {
                   )}
                   <div className="grid gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
                     {ungrouped.map((collection) => (
-                      <CollectionCard key={collection.id} collection={collection} />
+                      <CollectionCard
+                        key={collection.id}
+                        collection={collection}
+                        coverage={coverage[collection.id]}
+                      />
                     ))}
                   </div>
                 </div>

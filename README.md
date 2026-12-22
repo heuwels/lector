@@ -4,8 +4,11 @@ Lector is a language-learning reader. It is an open-source alternative to
 LingQ and Clozemaster. Use [Lector Cloud](https://app.lector.dev), or self-host
 it with one Docker Compose file.
 
-Import the text that you want to read. Tap a word for a translation. Save it.
-Practise it. Send it to Anki. A self-host stores data in one SQLite file.
+Import the text that you want to read. See its CEFR level, or the percent of
+its words that you know. Tap a word for a translation. Save it.
+Practise it. Send it to Anki.
+
+A self-host stores data in one SQLite file.
 
 [Try the hosted app](https://app.lector.dev) · [Docs](https://lector.dev) · [Discord](https://discord.gg/XBEnx2ZWd5)
 
@@ -68,8 +71,8 @@ The first version of each translation is a machine translation. A person then re
 
 | Language       | Messages | Translated   | Reviewed by a person |
 | -------------- | -------- | ------------ | -------------------- |
-| English (`en`) | 1,558    | Source text  | Source text          |
-| Spanish (`es`) | 1,558    | 1,558 (100%) | 0 (0%)               |
+| English (`en`) | 1,572    | Source text  | Source text          |
+| Spanish (`es`) | 1,572    | 1,572 (100%) | 0 (0%)               |
 
 <!-- i18n-status:end -->
 

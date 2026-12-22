@@ -4,6 +4,7 @@ import path from 'path';
 import { db } from '../db';
 import { resolveLanguage } from '../lib/active-language';
 import { getCurrentUserId } from '../lib/user';
+import { queueComplexity } from '../lib/complexity-queue';
 import { parseEpub, type ParsedEpub } from '../lib/epub-parser';
 import { buildSegmentWords } from '../lib/html-to-markdown';
 import { entitlements, planLimitResponse, type EntitlementsEngine } from '../lib/entitlements';
@@ -159,6 +160,7 @@ export function makeImportRoutes({
           },
         );
         if (!verdict.allowed) return planLimitResponse(c, verdict);
+        queueComplexity(userId, collectionId);
 
         return c.json({
           collectionId,

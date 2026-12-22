@@ -16,6 +16,10 @@ import {
 } from '../lib/storage-limits';
 import { validateOptionalLanguage, validateOwnedReference } from '../lib/persisted-input';
 import { deleteAudioFile } from '../lib/audio-files';
+import { canAnalyseComplexity, queueComplexity } from '../lib/complexity-queue';
+import { isProviderConfigured } from '../lib/llm';
+import { readStoredComplexity } from '../lib/text-complexity';
+import { collectionCoverage, libraryCoverage } from '../lib/word-coverage';
 
 const app = new Hono();
 
@@ -43,7 +47,16 @@ app.get('/', (c) => {
     avgProgress: number;
   })[];
 
-  return c.json(collections);
+  return c.json(
+    collections.map((row) => ({ ...row, complexity: readStoredComplexity(row.complexity) })),
+  );
+});
+
+// GET /api/collections/coverage
+app.get('/coverage', async (c) => {
+  const userId = getCurrentUserId(c);
+  const lang = resolveLanguage(c.req.query('language'), userId);
+  return c.json({ collections: await libraryCoverage(userId, lang) });
 });
 
 // POST /api/collections
@@ -145,7 +158,37 @@ app.get('/:id', (c) => {
     return c.json({ error: 'Collection not found' }, 404);
   }
 
-  return c.json(collection);
+  return c.json({
+    ...collection,
+    complexity: readStoredComplexity(collection.complexity),
+    canAnalyse: canAnalyseComplexity(userId),
+  });
+});
+
+// GET /api/collections/:id/coverage
+app.get('/:id/coverage', async (c) => {
+  const userId = getCurrentUserId(c);
+  const lang = resolveLanguage(c.req.query('language'), userId);
+  return c.json(await collectionCoverage(userId, lang, c.req.param('id')));
+});
+
+// POST /api/collections/:id/complexity
+app.post('/:id/complexity', (c) => {
+  const userId = getCurrentUserId(c);
+  const id = c.req.param('id');
+  const lang = resolveLanguage(c.req.query('language'), userId);
+  const owned = db
+    .prepare('SELECT 1 FROM collections WHERE id = ? AND userId = ? AND language = ?')
+    .get(id, userId, lang);
+  if (!owned) return c.json({ error: 'Collection not found' }, 404);
+
+  if (!isProviderConfigured(entitlements.resolveEntitlements(userId).byok)) {
+    return c.json({ error: 'No AI provider is configured', code: 'NO_LLM' }, 409);
+  }
+  const verdict = entitlements.checkLimit(userId, 'llmRequestsPerMonth');
+  if (!verdict.allowed) return planLimitResponse(c, verdict);
+  queueComplexity(userId, id);
+  return c.json({ complexityStatus: 'pending' }, 202);
 });
 
 // PUT /api/collections/:id
@@ -391,6 +434,7 @@ app.post('/:id/lessons', async (c) => {
     },
   );
   if (!verdict.allowed) return planLimitResponse(c, verdict);
+  if (textContent) queueComplexity(userId, collectionId);
 
   return c.json({ id });
 });

@@ -23,6 +23,7 @@ import {
   type TranscribeOptions,
   type TranscriptionResult,
 } from './transcription';
+import { queueComplexity } from './complexity-queue';
 import { Sentry } from './sentry';
 
 /** Lesson rows a drain tick operates on. */
@@ -195,6 +196,7 @@ export async function transcribeNextPending(
   database: Database,
   transcribe: (audio: Blob, options: TranscribeOptions) => Promise<TranscriptionResult>,
   maxBytes?: number,
+  onTranscribed?: (row: PendingTranscription) => void,
 ): Promise<DrainOutcome> {
   const row = selectNextPending(database);
   if (!row) return { state: 'idle' };
@@ -229,6 +231,7 @@ export async function transcribeNextPending(
       filename: row.audioPath.split('/').pop() || 'audio',
     });
     applyTranscript(database, row, result);
+    onTranscribed?.(row);
     return { state: 'done', lessonId: row.id, segments: result.segments.length };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
@@ -243,6 +246,13 @@ export async function transcribeNextPending(
       .run(message.slice(0, 500), row.userId, row.id);
     return { state: 'retrying', lessonId: row.id, error: message };
   }
+}
+
+function queueLessonComplexity(row: PendingTranscription): void {
+  const lesson = db
+    .prepare('SELECT collectionId FROM lessons WHERE userId = ? AND id = ?')
+    .get(row.userId, row.id) as { collectionId: string | null } | null;
+  if (lesson?.collectionId) queueComplexity(row.userId, lesson.collectionId);
 }
 
 /** True when this process is configured to run the transcription loop. */
@@ -288,6 +298,7 @@ export function startTranscribeWorker(): boolean {
           db,
           (audio, options) => provider.transcribe(audio, options),
           provider.maxBytes,
+          queueLessonComplexity,
         );
         if (outcome.state === 'done') {
           console.log(
