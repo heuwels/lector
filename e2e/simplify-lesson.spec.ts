@@ -17,7 +17,14 @@ async function cleanUp(page: Page) {
       await page.request.delete(apiUrl(`/api/collections/${collection.id}?language=af`));
     }
   }
-  for (const key of ['llmProvider', 'openaiUrl', 'openaiModel']) {
+  for (const key of [
+    'llmProvider',
+    'openaiUrl',
+    'openaiModel',
+    'anthropicApiKey',
+    'claudeOauthToken',
+    'anthropicAuthMode',
+  ]) {
     await page.request.delete(apiUrl(`/api/settings/${key}`));
   }
   await page.request.post(apiUrl('/api/llm-status/reset'));
