@@ -3571,6 +3571,228 @@
         "x-token-scope": "collections:write"
       }
     },
+    "/api/collections/{id}/complexity": {
+      "post": {
+        "operationId": "postApiCollectionsByIdComplexity",
+        "summary": "Rate the CEFR level of a collection",
+        "description": "Queues a rating by the LLM. An import does this automatically. Read the collection again for the result. One rating uses one LLM request.",
+        "tags": [
+          "Library"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Collection identifier.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/LanguageQuery"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "The rating is queued.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "complexityStatus": {
+                      "type": "string",
+                      "enum": [
+                        "pending"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "complexityStatus"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The credential is missing, invalid or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not carry the scope this endpoint needs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such collection, in this account and language.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "No LLM is configured.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A plan limit or a rate limit stopped the call.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanLimitError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The API failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "PersonalAccessToken": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-token-scope": "collections:write"
+      }
+    },
+    "/api/collections/{id}/coverage": {
+      "get": {
+        "operationId": "getApiCollectionsByIdCoverage",
+        "summary": "Get the known-word coverage of a collection and its lessons",
+        "tags": [
+          "Library"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Collection identifier.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/LanguageQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Coverage of the collection, and of each lesson by its identifier.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "collection": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/WordCoverage"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "lessons": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "$ref": "#/components/schemas/WordCoverage"
+                      }
+                    }
+                  },
+                  "required": [
+                    "collection",
+                    "lessons"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The credential is missing, invalid or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not carry the scope this endpoint needs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A plan limit or a rate limit stopped the call.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanLimitError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The API failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "PersonalAccessToken": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-token-scope": "collections:read"
+      }
+    },
     "/api/collections/{id}/lessons": {
       "get": {
         "operationId": "getApiCollectionsByIdLessons",
@@ -3889,6 +4111,93 @@
           }
         ],
         "x-token-scope": "collections:write"
+      }
+    },
+    "/api/collections/coverage": {
+      "get": {
+        "operationId": "getApiCollectionsCoverage",
+        "summary": "Get the known-word coverage of each collection",
+        "description": "A collection with no words has no entry.",
+        "tags": [
+          "Library"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/LanguageQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Coverage by collection identifier.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "collections": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "$ref": "#/components/schemas/WordCoverage"
+                      }
+                    }
+                  },
+                  "required": [
+                    "collections"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The credential is missing, invalid or expired.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The token does not carry the scope this endpoint needs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "A plan limit or a rate limit stopped the call.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanLimitError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The API failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "PersonalAccessToken": []
+          },
+          {
+            "SessionCookie": []
+          }
+        ],
+        "x-token-scope": "collections:read"
       }
     },
     "/api/collections/reorder": {
@@ -12024,10 +12333,135 @@
           "lastReadAt"
         ]
       },
+      "TextComplexity": {
+        "type": "object",
+        "description": "A CEFR rating by the LLM, from passages at several points of the text.",
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "A1",
+              "A2",
+              "B1",
+              "B2",
+              "C1",
+              "C2"
+            ]
+          },
+          "grammar": {
+            "$ref": "#/components/schemas/ComplexityAspect"
+          },
+          "vocabulary": {
+            "$ref": "#/components/schemas/ComplexityAspect"
+          },
+          "passages": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "A1",
+                "A2",
+                "B1",
+                "B2",
+                "C1",
+                "C2"
+              ]
+            },
+            "description": "The level of each sampled passage, in reading order. Can be empty."
+          },
+          "analysedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "level",
+          "grammar",
+          "vocabulary",
+          "passages",
+          "analysedAt"
+        ]
+      },
+      "ComplexityAspect": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "A1",
+              "A2",
+              "B1",
+              "B2",
+              "C1",
+              "C2"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "description": "The reason, in the language of meanings."
+          }
+        },
+        "required": [
+          "level",
+          "note"
+        ]
+      },
+      "CollectionComplexity": {
+        "type": "object",
+        "properties": {
+          "complexity": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/TextComplexity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "complexityStatus": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`pending`, `processing` or `error`. Null when no rating runs."
+          }
+        }
+      },
+      "WordCoverage": {
+        "type": "object",
+        "description": "How much of a text the learner knows. Ignored words count as known.",
+        "properties": {
+          "wordTokens": {
+            "type": "integer",
+            "description": "Words in the text."
+          },
+          "knownTokens": {
+            "type": "integer"
+          },
+          "knownPercent": {
+            "type": "number",
+            "description": "From 0 to 100, with one decimal."
+          },
+          "newWords": {
+            "type": "integer",
+            "description": "Distinct words that the learner does not know."
+          }
+        },
+        "required": [
+          "wordTokens",
+          "knownTokens",
+          "knownPercent",
+          "newWords"
+        ]
+      },
       "CollectionListItem": {
         "allOf": [
           {
             "$ref": "#/components/schemas/Collection"
+          },
+          {
+            "$ref": "#/components/schemas/CollectionComplexity"
           },
           {
             "type": "object",
@@ -12057,9 +12491,16 @@
             "$ref": "#/components/schemas/Collection"
           },
           {
+            "$ref": "#/components/schemas/CollectionComplexity"
+          },
+          {
             "type": "object",
             "description": "The single-collection read adds the lesson totals.",
             "properties": {
+              "canAnalyse": {
+                "type": "boolean",
+                "description": "True when the account has an LLM and has requests left."
+              },
               "lessonCount": {
                 "type": "integer"
               },

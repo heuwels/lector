@@ -653,6 +653,15 @@ function getDb(): Database {
     _db.exec('ALTER TABLE lessons ADD COLUMN transcriptionAttempts INTEGER NOT NULL DEFAULT 0');
   }
 
+  // `complexity` holds a TextComplexity as JSON. `complexityStatus` is NULL when no rating runs.
+  const complexityCols = _db.prepare('PRAGMA table_info(collections)').all() as { name: string }[];
+  if (!complexityCols.some((c) => c.name === 'complexity')) {
+    _db.exec('ALTER TABLE collections ADD COLUMN complexity TEXT');
+  }
+  if (!complexityCols.some((c) => c.name === 'complexityStatus')) {
+    _db.exec('ALTER TABLE collections ADD COLUMN complexityStatus TEXT');
+  }
+
   // Cloze display tokens (#289 4.3). `clozeIndex` indexes into this array. A
   // NULL means "derive it", which for every spaced pack is the whitespace split
   // the index was written against, so legacy rows keep their exact behaviour;
@@ -1923,6 +1932,8 @@ export interface CollectionRow {
   sortOrder: number;
   createdAt: string;
   lastReadAt: string;
+  complexity: string | null;
+  complexityStatus: string | null;
 }
 
 export interface CollectionGroupRow {

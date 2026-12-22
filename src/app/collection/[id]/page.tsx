@@ -22,7 +22,9 @@ import {
   sortableKeyboardCoordinates,
 } from '@dnd-kit/sortable';
 import {
+  analyseCollection,
   getCollection,
+  getCollectionCoverage,
   getLessonsForCollection,
   getLesson,
   addLessonToCollection,
@@ -35,15 +37,18 @@ import {
   createGroup,
   retryTranscription,
   type Collection,
+  type CollectionCoverage,
   type CollectionGroup,
   type LessonSummary,
 } from '@/lib/data-layer';
 import SortableLessonRow from '../components/SortableLessonRow';
+import DifficultyPanel from '../components/DifficultyPanel';
 import CollectionFormModal, { type CollectionFormData } from '../components/CollectionFormModal';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { useTranslations } from '@/i18n';
 import { isLessonComplete } from '@/lib/lesson-progress';
+import { isRatingInProgress } from '@/lib/text-complexity';
 
 export default function CollectionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -51,6 +56,7 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
   const t = useTranslations('library.collection');
   const [collection, setCollection] = useState<Collection | null>(null);
   const [lessons, setLessons] = useState<LessonSummary[]>([]);
+  const [coverage, setCoverage] = useState<CollectionCoverage | null>(null);
   const [groups, setGroups] = useState<CollectionGroup[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -150,6 +156,44 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
     return () => clearInterval(timer);
   }, [hasTranscribing, id]);
 
+  const hasRating = Boolean(collection?.complexity);
+  const isLoaded = collection !== null;
+  useEffect(() => {
+    if (!isLoaded || hasRating) return;
+    let cancelled = false;
+    getCollectionCoverage(id)
+      .then((next) => {
+        if (!cancelled) setCoverage(next);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [id, isLoaded, hasRating, lessons]);
+
+  const isRating = collection !== null && isRatingInProgress(collection);
+  useEffect(() => {
+    if (!isRating) return;
+    const timer = setInterval(() => {
+      getCollection(id)
+        .then((next) => {
+          if (next) setCollection(next);
+        })
+        .catch(() => {});
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [isRating, id]);
+
+  async function handleAnalyse() {
+    try {
+      await analyseCollection(id);
+      const updated = await getCollection(id);
+      if (updated) setCollection(updated);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t('analyseFailed'));
+    }
+  }
+
   async function handleRetryTranscription(lessonId: string) {
     try {
       await retryTranscription(lessonId);
@@ -162,6 +206,8 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
   async function handleAddLesson(data: { title: string; textContent: string }) {
     await addLessonToCollection(id, data);
     await refreshLessons();
+    const updated = await getCollection(id);
+    if (updated) setCollection(updated);
   }
 
   async function openEditLesson(lessonId: string) {
@@ -298,6 +344,12 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
           </select>
         </div>
 
+        <DifficultyPanel
+          collection={collection}
+          coverage={coverage?.collection ?? null}
+          onAnalyse={handleAnalyse}
+        />
+
         <div className="mt-4 flex items-center gap-3">
           {continueLesson && (
             <Link
@@ -329,6 +381,7 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
                 key={lesson.id}
                 lesson={lesson}
                 index={i}
+                coverage={hasRating ? undefined : coverage?.lessons[lesson.id]}
                 onEdit={openEditLesson}
                 onDelete={handleDeleteLesson}
                 onRetryTranscription={handleRetryTranscription}

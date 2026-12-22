@@ -74,6 +74,20 @@
     "weeksAgo": "{count, plural, other {# weeks ago}}",
     "monthsAgo": "{count, plural, other {# months ago}}"
   },
+  "difficulty": {
+    "heading": "Reading level",
+    "levelHint": "Reading level: CEFR {level}",
+    "coverage": "{percent}% of words known · {count} new",
+    "grammar": "Grammar",
+    "vocabulary": "Vocabulary",
+    "aspect": "{name}: {level}",
+    "range": "Passages range from {lowest} to {highest}",
+    "analyse": "Analyse level",
+    "analyseAgain": "Analyse again",
+    "retry": "Try again",
+    "analysing": "The AI reads passages from the text…",
+    "failed": "The AI could not rate this text."
+  },
   "importDropdown": {
     "label": "Import",
     "importing": "Importing...",
@@ -147,7 +161,8 @@
     "deleteLessonFailed": "Could not delete lesson",
     "updateLessonFailed": "Could not update lesson",
     "retryFailed": "Could not retry transcription",
-    "reorderFailed": "Could not reorder lessons"
+    "reorderFailed": "Could not reorder lessons",
+    "analyseFailed": "Could not start the analysis"
   },
   "collectionForm": {
     "heading": "Edit collection",

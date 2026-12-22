@@ -74,6 +74,20 @@
     "weeksAgo": "{count, plural, one {Hace # semana} other {Hace # semanas}}",
     "monthsAgo": "{count, plural, one {Hace # mes} other {Hace # meses}}"
   },
+  "difficulty": {
+    "heading": "Nivel de lectura",
+    "levelHint": "Nivel de lectura: MCER {level}",
+    "coverage": "{percent} % de palabras conocidas · {count} nuevas",
+    "grammar": "Gramática",
+    "vocabulary": "Vocabulario",
+    "aspect": "{name}: {level}",
+    "range": "Los fragmentos van de {lowest} a {highest}",
+    "analyse": "Analizar nivel",
+    "analyseAgain": "Analizar de nuevo",
+    "retry": "Reintentar",
+    "analysing": "La IA lee fragmentos del texto…",
+    "failed": "La IA no pudo evaluar este texto."
+  },
   "importDropdown": {
     "label": "Importar",
     "importing": "Importando...",
@@ -147,7 +161,8 @@
     "deleteLessonFailed": "No se pudo eliminar la lección",
     "updateLessonFailed": "No se pudo actualizar la lección",
     "retryFailed": "No se pudo reintentar la transcripción",
-    "reorderFailed": "No se pudieron reordenar las lecciones"
+    "reorderFailed": "No se pudieron reordenar las lecciones",
+    "analyseFailed": "No se pudo iniciar el análisis"
   },
   "collectionForm": {
     "heading": "Editar la colección",

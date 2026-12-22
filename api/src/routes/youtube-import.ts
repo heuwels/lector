@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { db } from '../db';
+import { queueComplexity } from '../lib/complexity-queue';
 import { resolveLanguage } from '../lib/active-language';
 import { getCurrentUserId } from '../lib/user';
 import { buildSegmentWords, countWords } from '../lib/html-to-markdown';
@@ -465,6 +466,7 @@ export function makeYoutubeImportRoutes({
       },
     );
     if (!verdict.allowed) return planLimitResponse(c, verdict);
+    queueComplexity(userId, collectionId);
 
     return c.json({
       collectionId,

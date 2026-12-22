@@ -28,7 +28,7 @@ import {
   type WordState,
 } from '../known-words';
 import { createStandaloneTextLesson } from '../text-lessons';
-import { lessonReadingWords } from '../../routes/lessons';
+import { lessonCoverage } from '../word-coverage';
 
 export type JsonSchema = Record<string, unknown>;
 
@@ -217,20 +217,11 @@ function wordCoverage(
   lang: LanguageCode,
   lesson: { textContent: string; segmentWords: string | null },
 ) {
-  const pack = getLanguageConfig(lang);
-  const tokens = lessonReadingWords(lesson, pack).map((word) => foldWord(word, pack));
-  const states = readKnownWordStates(userId, lang, tokens);
-  let known = 0;
-  const unknown = new Set<string>();
-  for (const token of tokens) {
-    const state = states.get(token);
-    if (state === 'known' || state === 'ignored') known += 1;
-    else unknown.add(token);
-  }
+  const { wordTokens, knownTokens, knownPercent, unknown } = lessonCoverage(userId, lang, lesson);
   return {
-    wordTokens: tokens.length,
-    knownTokens: known,
-    knownPercent: tokens.length === 0 ? 0 : Math.round((known / tokens.length) * 1000) / 10,
+    wordTokens,
+    knownTokens,
+    knownPercent,
     wordsNotKnown: [...unknown].slice(0, COVERAGE_UNKNOWN_SAMPLE),
   };
 }

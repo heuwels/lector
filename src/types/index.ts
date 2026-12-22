@@ -10,6 +10,29 @@ export type ClozeMasteryLevel = 0 | 25 | 50 | 75 | 100;
 export type ClozeSource = 'tatoeba' | 'mined';
 export type ClozeCollection = 'top500' | 'top1000' | 'top2000' | 'mined' | 'random';
 
+export type CefrCode = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
+
+export interface ComplexityAspect {
+  level: CefrCode;
+  note: string;
+}
+
+/** A CEFR rating by the LLM. Mirrors api/src/lib/text-complexity.ts. */
+export interface TextComplexity {
+  level: CefrCode;
+  grammar: ComplexityAspect;
+  vocabulary: ComplexityAspect;
+  passages: CefrCode[];
+  analysedAt: string;
+}
+
+export interface WordCoverage {
+  wordTokens: number;
+  knownTokens: number;
+  knownPercent: number;
+  newWords: number;
+}
+
 export interface Collection {
   id: string;
   title: string;
@@ -23,6 +46,10 @@ export interface Collection {
   avgProgress: number;
   createdAt: string;
   lastReadAt: string;
+  complexity?: TextComplexity | null;
+  complexityStatus?: 'pending' | 'processing' | 'error' | null;
+  /** Only on a single collection. True when the account can ask for a rating. */
+  canAnalyse?: boolean;
 }
 
 export interface CollectionGroup {

@@ -83,6 +83,17 @@ export function resolveProviderName(
   return hasOpenaiConfig ? 'openai' : 'anthropic';
 }
 
+/** False on an install where no LLM credential, URL or model was ever set. */
+export function isProviderConfigured(byok: boolean): boolean {
+  if (byok) return true;
+  const setting = hostedFreeUsesDeploymentConfig() ? () => null : getSetting;
+  if (resolveProviderName(setting) === 'openai') return true;
+  return (
+    ANTHROPIC_CREDENTIAL_SETTINGS.some((key) => setting(key)) ||
+    ANTHROPIC_CREDENTIAL_ENV.some((key) => process.env[key])
+  );
+}
+
 function hostedFreeUsesDeploymentConfig(): boolean {
   return process.env.LECTOR_MODE === 'cloud' && process.env.LECTOR_FREE_TIER === 'true';
 }
