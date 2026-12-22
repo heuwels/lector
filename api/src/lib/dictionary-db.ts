@@ -1069,8 +1069,8 @@ export function lookupReadings(words: readonly string[], language: string): Map<
 const OPAQUE_INFLECTION_TAGS = new Set(['form', 'error-unrecognized-form']);
 
 function inflectionLabel(type: string | null): string {
-  if (!type || OPAQUE_INFLECTION_TAGS.has(type)) return 'inflected form of';
-  return `${type.replace(/,/g, ' ')} form of`;
+  const tags = (type ?? '').split(',').filter((tag) => tag && !OPAQUE_INFLECTION_TAGS.has(tag));
+  return tags.length > 0 ? `${tags.join(' ')} form of` : 'inflected form of';
 }
 
 function resolveWord(
@@ -1136,7 +1136,10 @@ function resolveWord(
     // ("deliberation"), and برئ ("to be innocent") by برية ("wild"). ar has its
     // own fallback in step 3-ar, over alias rows built for the two letter pairs
     // Arabic actually confuses.
-    if (language === 'grc' || language === 'el') {
+    //
+    // tl needs no alias rows, because its build strips the stress marks from
+    // every key. A textbook prints batà, and the key is bata.
+    if (language === 'grc' || language === 'el' || language === 'tl') {
       const stripped = stripMarks(lower);
       if (stripped !== lower) {
         const exactStripped = stmts.selectEntry.get(stripped) as EntryRow | undefined;

@@ -55,6 +55,7 @@ const CORPUS: Record<
     | 'grc'
     | 'hbo'
     | 'hi'
+    | 'tl'
     | 'tr'
     | 'uk'
     | 'ko'
@@ -189,7 +190,7 @@ describe('tokenize — byte-identical with the legacy reader for shipped languag
   for (const [code, texts] of Object.entries(CORPUS) as [
     Exclude<
       LanguageCode,
-      'ar' | 'bn' | 'el' | 'ru' | 'grc' | 'gd' | 'hbo' | 'hi' | 'tr' | 'uk' | 'zh' | 'ja'
+      'ar' | 'bn' | 'el' | 'ru' | 'grc' | 'gd' | 'hbo' | 'hi' | 'tl' | 'tr' | 'uk' | 'zh' | 'ja'
     >,
     string[],
   ][]) {

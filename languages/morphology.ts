@@ -102,6 +102,7 @@ export function stemCandidates(word: string, config: MorphologyConfig): StemCand
     // Stacking is opt-in, and one pass is what id and it want. Arabic sets 3:
     // وبالقلم needs و, then ب, then ال before it reaches a key.
     const maxPrefixes = config.maxPrefixes ?? 1;
+    const minPrefixStem = config.minPrefixStem ?? config.minStem;
     const root: StemCandidate = { key: word, peeled: [] };
     let prefixFrontier: StemCandidate[] = [root, ...out];
     for (let depth = 0; depth < maxPrefixes; depth++) {
@@ -110,7 +111,7 @@ export function stemCandidates(word: string, config: MorphologyConfig): StemCand
         for (const prefix of prefixes) {
           if (!base.key.startsWith(prefix)) continue;
           const key = base.key.slice(prefix.length);
-          if (key.length < config.minStem) continue;
+          if (key.length < minPrefixStem) continue;
           if (seen.has(key)) continue;
           seen.add(key);
           const candidate = { key, peeled: [...base.peeled, prefix] };

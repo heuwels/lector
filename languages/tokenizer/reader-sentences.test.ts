@@ -46,6 +46,12 @@ const CASES: ReaderCase[] = [
     words: ['ĝardeno'],
   },
   {
+    language: 'tl',
+    text: "Ako'y kumakain ng pagkain sa Biñan. Ang ganda-ganda ng bata’t aso.",
+    words: ["Ako'y", 'kumakain', 'Biñan', 'ganda-ganda', 'bata’t'],
+    absent: ['y', 't'],
+  },
+  {
     language: 'nb',
     text: 'Jeg kjøpte en ny bok. Her er en rød bjørn ved sjøen.',
     words: ['bjørn', 'sjøen', 'bok'],
@@ -141,6 +147,7 @@ describe('reader tokens of the language packs', () => {
     ['uk', 'Українська'],
     ['hu', 'Magyar'],
     ['id', 'Bahasa Indonesia'],
+    ['tl', 'Tagalog'],
     ['la', 'Latina'],
     ['hi', 'हिन्दी'],
     ['hbo', 'עברית מקראית'],

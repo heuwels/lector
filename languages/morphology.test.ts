@@ -116,6 +116,29 @@ describe('Indonesian stemCandidates', () => {
   });
 });
 
+const tl = LANGUAGES.tl.morphology as MorphologyConfig;
+
+describe('Tagalog stemCandidates', () => {
+  it('removes the linker after n and after a vowel', () => {
+    expect(keys('bayang', tl)[0]).toBe('bayan');
+    expect(keys('magandang', tl)).toContain('maganda');
+  });
+
+  it('peels a contracted particle', () => {
+    expect(keys("ako'y", tl)).toContain('ako');
+    expect(keys("bata't", tl)).toContain('bata');
+  });
+
+  it('peels an affix that keeps the root whole', () => {
+    expect(keys('pinakamalapit', tl)).toContain('malapit');
+    expect(keys('paglipat', tl)).toContain('lipat');
+  });
+
+  it('leaves no prefix stem below minPrefixStem', () => {
+    expect(keys('pagiging', tl)).not.toContain('igi');
+  });
+});
+
 const italianMorph = LANGUAGES.it.morphology as MorphologyConfig;
 
 describe('Italian stemCandidates', () => {

@@ -47,6 +47,7 @@ export const LANGUAGE_WRITING_SYSTEMS: Record<LanguageCode, WritingSystem> = {
   pt: 'latin',
   ru: 'cyrillic',
   sv: 'latin',
+  tl: 'latin',
   tr: 'latin',
   uk: 'cyrillic',
   zh: 'chinese-simplified',
