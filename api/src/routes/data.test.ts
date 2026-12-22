@@ -270,6 +270,32 @@ describe('data import/restore — language partitioning', () => {
     expect(exported.knownWords.find((row) => row.word === 'huis')?.domain).toBe('daily_life');
   });
 
+  test('round-trips the completed mark of a lesson', async () => {
+    const completedAt = () =>
+      (
+        db.prepare("SELECT completedAt FROM lessons WHERE id = 'l1'").get() as {
+          completedAt: string | null;
+        }
+      ).completedAt;
+    const lesson = { id: 'l1', title: 'Lesson', collectionId: 'c1', textContent: '' };
+    await importData({
+      collections: [{ id: 'c1', title: 'Collection' }],
+      lessons: [{ ...lesson, completedAt: TS }],
+    });
+    const exported = (await (await app.request('/')).json()) as { lessons: { id: string }[] };
+
+    db.prepare("DELETE FROM lessons WHERE id = 'l1'").run();
+    expect((await importData(exported)).status).toBe(200);
+    expect(completedAt()).toBe(TS);
+
+    // A backup from before the export held the mark.
+    await importData({ lessons: [lesson] });
+    expect(completedAt()).toBe(TS);
+
+    await importData({ lessons: [{ ...lesson, completedAt: null }] });
+    expect(completedAt()).toBeNull();
+  });
+
   test('round-trips a legacy dangling vocab bookId by clearing only the pointer', async () => {
     db.prepare(
       `INSERT INTO vocab

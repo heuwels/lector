@@ -150,7 +150,7 @@ export function buildUserExport(userId: string): UserExport {
       db
         .prepare(
           `SELECT id, collectionId, title, sortOrder, textContent,
-                  progress_scrollPosition, progress_percentComplete, wordCount,
+                  progress_scrollPosition, progress_percentComplete, completedAt, wordCount,
                   language, createdAt, lastReadAt
            FROM lessons WHERE userId = ?`,
         )

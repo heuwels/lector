@@ -1306,7 +1306,8 @@ app.post(
       ON CONFLICT(userId, id) DO UPDATE SET
         collectionId = excluded.collectionId, title = excluded.title, sortOrder = excluded.sortOrder,
         textContent = excluded.textContent, progress_scrollPosition = excluded.progress_scrollPosition,
-        progress_percentComplete = excluded.progress_percentComplete, completedAt = excluded.completedAt,
+        progress_percentComplete = excluded.progress_percentComplete,
+        completedAt = CASE WHEN ? THEN excluded.completedAt ELSE completedAt END,
         wordCount = excluded.wordCount,
         segmentWords = excluded.segmentWords,
         language = excluded.language, createdAt = excluded.createdAt, lastReadAt = excluded.lastReadAt
@@ -1331,6 +1332,8 @@ app.post(
             l.createdAt || new Date().toISOString(),
             l.lastReadAt || new Date().toISOString(),
             userId,
+            // An older backup has no completedAt key, so the stored value stays.
+            l.completedAt === undefined ? 0 : 1,
           );
           results.lessons++;
         }
