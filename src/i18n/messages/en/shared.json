@@ -58,7 +58,8 @@
     "learningDataImportFailed": "Could not import learning data",
     "chatSendFailed": "Failed to send message",
     "chatClearFailed": "Could not clear chat history",
-    "complexityFailed": "Could not start the analysis"
+    "complexityFailed": "Could not start the analysis",
+    "simplifyFailed": "Could not simplify the text"
   },
   "onboarding": {
     "loadFailed": "Could not load onboarding progress",

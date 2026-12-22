@@ -80,6 +80,7 @@ function TranscriptReader({
   const t = useTranslations('reader.transcript');
   return (
     <div
+      data-reader-text=""
       // See the note on the reader article: the glyph shapes follow the
       // lesson's language, not the interface language.
       lang={pack.script.bcp47}

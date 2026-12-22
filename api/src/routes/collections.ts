@@ -16,7 +16,8 @@ import {
 } from '../lib/storage-limits';
 import { validateOptionalLanguage, validateOwnedReference } from '../lib/persisted-input';
 import { deleteAudioFile } from '../lib/audio-files';
-import { canAnalyseComplexity, queueComplexity } from '../lib/complexity-queue';
+import { queueComplexity } from '../lib/complexity-queue';
+import { canRunLlmJob } from '../lib/llm-jobs';
 import { isProviderConfigured } from '../lib/llm';
 import { readStoredComplexity } from '../lib/text-complexity';
 import { collectionCoverage, libraryCoverage } from '../lib/word-coverage';
@@ -161,7 +162,7 @@ app.get('/:id', (c) => {
   return c.json({
     ...collection,
     complexity: readStoredComplexity(collection.complexity),
-    canAnalyse: canAnalyseComplexity(userId),
+    canAnalyse: canRunLlmJob(userId),
   });
 });
 

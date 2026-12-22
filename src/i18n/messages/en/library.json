@@ -85,7 +85,7 @@
     "analyse": "Analyse level",
     "analyseAgain": "Analyse again",
     "retry": "Try again",
-    "analysing": "The AI reads passages from the text…",
+    "analysing": "Text analysis in progress…",
     "failed": "The AI could not rate this text."
   },
   "importDropdown": {

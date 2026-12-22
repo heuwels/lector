@@ -24,6 +24,7 @@ BYOK_ENCRYPTION_KEY byok-encryption-key
 OPENAI_COMPAT_WORD_GLOSS_MODEL openai-compat-word-gloss-model
 OPENAI_COMPAT_SIMPLE_PHRASE_MODEL openai-compat-simple-phrase-model
 OPENAI_COMPAT_SIMPLE_CONTEXT_MODEL openai-compat-simple-context-model
+OPENAI_COMPAT_SIMPLIFY_MODEL openai-compat-simplify-model
 CLASSIFY_LLM_URL classify-llm-url
 CLASSIFY_LLM_MODEL classify-llm-model
 CLASSIFY_LLM_API_KEY openrouter-api-key
@@ -110,6 +111,7 @@ BYOK_ENCRYPTION_KEY byok-encryption-key
 OPENAI_COMPAT_WORD_GLOSS_MODEL openai-compat-word-gloss-model
 OPENAI_COMPAT_SIMPLE_PHRASE_MODEL openai-compat-simple-phrase-model
 OPENAI_COMPAT_SIMPLE_CONTEXT_MODEL openai-compat-simple-context-model
+OPENAI_COMPAT_SIMPLIFY_MODEL openai-compat-simplify-model
 CLASSIFY_LLM_URL classify-llm-url
 CLASSIFY_LLM_MODEL classify-llm-model
 CLASSIFY_LLM_API_KEY openrouter-api-key

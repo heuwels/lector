@@ -1,15 +1,10 @@
 import '../test-guard';
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { db } from '../db';
-import {
-  canAnalyseComplexity,
-  processCollection,
-  queueComplexity,
-  resetStaleComplexity,
-  type ComplexityDeps,
-} from './complexity-queue';
+import { processCollection, queueComplexity, resetStaleComplexity } from './complexity-queue';
 import type { EntitlementsEngine, UsageReservation } from './entitlements';
 import type { CompletionOptions, LLMProvider } from './llm';
+import { canRunLlmJob, type LlmJobDeps } from './llm-jobs';
 import { buildComplexityPrompt, parseComplexity, samplePassages } from './text-complexity';
 
 const TS = '2026-01-01T00:00:00Z';
@@ -48,7 +43,7 @@ function stubDeps(options: {
       return complete(request);
     },
   } as unknown as LLMProvider;
-  const deps: ComplexityDeps = {
+  const deps: LlmJobDeps = {
     engine,
     providerForUser: () => provider,
     isConfigured: () => configured,
@@ -185,7 +180,7 @@ describe('complexity queue', () => {
   test('an import queues nothing without an LLM or without requests left', () => {
     seed(['Die kat slaap.']);
     expect(queueComplexity('local', 'c1', stubDeps({ configured: false }).deps)).toBe(false);
-    expect(canAnalyseComplexity('local', stubDeps({ allowed: false }).deps)).toBe(false);
+    expect(canRunLlmJob('local', stubDeps({ allowed: false }).deps)).toBe(false);
     expect(stored().complexityStatus).toBeNull();
     expect(queueComplexity('local', 'c1', stubDeps({}).deps)).toBe(true);
     expect(stored().complexityStatus).toBe('pending');

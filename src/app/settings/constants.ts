@@ -8,6 +8,7 @@ export const SETTINGS_KEYS = {
   HIDE_TRANSLATION: 'lector-hide-translation',
   VOCAB_PAGE_SIZE: 'lector-vocab-page-size',
   ANNOTATION_MODE: 'lector-annotation-mode',
+  READER_VERSION: 'lector-reader-version',
   PROSE_STYLE: 'lector-prose-style',
   SIDEBAR_COLLAPSED: 'lector-sidebar-collapsed',
   WORD_PANEL_STYLE: 'lector-word-panel-style',

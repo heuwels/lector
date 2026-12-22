@@ -71,6 +71,7 @@ Design notes:
    | `openai-compat-word-gloss-model`     | String       | `OPENAI_COMPAT_WORD_GLOSS_MODEL` — production Free requires `google/gemini-2.5-flash-lite`                                                                                                                                                                |
    | `openai-compat-simple-phrase-model`  | String       | `OPENAI_COMPAT_SIMPLE_PHRASE_MODEL` — production Free requires `google/gemini-2.5-flash-lite`                                                                                                                                                             |
    | `openai-compat-simple-context-model` | String       | `OPENAI_COMPAT_SIMPLE_CONTEXT_MODEL` — production Free requires `google/gemini-2.5-flash-lite`                                                                                                                                                            |
+   | `openai-compat-simplify-model`       | String       | `OPENAI_COMPAT_SIMPLIFY_MODEL` — optional, for `Simplify` only. If it is absent, `Simplify` uses `openai-compat-model`.                                                                                                                                   |
    | `classify-llm-url`                   | String       | `CLASSIFY_LLM_URL` — dedicated classifier endpoint required when production Free runs `CLASSIFY_WORKER=1`                                                                                                                                                 |
    | `classify-llm-model`                 | String       | `CLASSIFY_LLM_MODEL` — dedicated classifier model required when production Free runs `CLASSIFY_WORKER=1`; the deployment-scoped `openrouter-api-key` is reused as `CLASSIFY_LLM_API_KEY`                                                                  |
    | `resend-api-key`                     | SecureString | `RESEND_API_KEY` (account verification/reset emails, #218 — the sending domain must be verified at resend.com/domains or sends 403)                                                                                                                       |
@@ -145,6 +146,9 @@ Design notes:
      --type String --value 'google/gemini-2.5-flash-lite'
    aws ssm put-parameter --name /lector/canary/openai-compat-simple-context-model \
      --type String --value 'google/gemini-2.5-flash-lite'
+   # Optional: a stronger model for `Simplify` only.
+   aws ssm put-parameter --name /lector/canary/openai-compat-simplify-model \
+     --type String --value 'google/gemini-3.8-flash'
    aws ssm put-parameter --name /lector/canary/classify-llm-url \
      --type String --value 'https://openrouter.ai/api'
    aws ssm put-parameter --name /lector/canary/classify-llm-model \
@@ -164,7 +168,8 @@ Design notes:
 
    `openai-compat-model` remains the base for rich translation/chat work. The
    three task-specific parameters pin the bounded managed Free paths to Gemini
-   2.5 Flash-Lite; BYOK always uses the user's selected model instead. Use
+   2.5 Flash-Lite; BYOK always uses the user's selected model instead.
+   `openai-compat-simplify-model` changes the model for `Simplify` only. Use
    `--overwrite` when changing an existing value.
 
 3. **Deploy the stack:**

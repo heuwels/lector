@@ -67,6 +67,8 @@ services:
       # OpenAI-compatible backend — points at the bundled ollama service by default.
       - OPENAI_COMPAT_URL=${OPENAI_COMPAT_URL:-http://ollama:11434}
       - OPENAI_COMPAT_MODEL=${OPENAI_COMPAT_MODEL:-llama3.1:8b}
+      # Optional model for Simplify only. Empty: the model above.
+      - OPENAI_COMPAT_SIMPLIFY_MODEL=${OPENAI_COMPAT_SIMPLIFY_MODEL:-}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
       - CLAUDE_OAUTH_TOKEN=${CLAUDE_OAUTH_TOKEN:-}
       # Background word→domain classifier that feeds the fluency radar. The

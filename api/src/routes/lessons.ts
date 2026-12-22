@@ -2,14 +2,10 @@ import type { SQLQueryBindings } from 'bun:sqlite';
 import { Hono } from 'hono';
 import { db, LessonRow, TranscriptSegmentRow } from '../db';
 import { buildSegmentWords, countWords } from '../lib/html-to-markdown';
-import {
-  getLanguageConfig,
-  makeWordSegmentation,
-  normalizeText,
-  parseStoredSegmentWords,
-  tokenizeWords,
-  type LanguageConfig,
-} from '../lib/languages';
+import { getLanguageConfig, normalizeText } from '../lib/languages';
+import { lessonReadingWords } from '../lib/lesson-words';
+import { isProviderConfigured } from '../lib/llm';
+import { describeSimplified, queueSimplify, textWithSimplified } from '../lib/simplify-queue';
 import { lookupReadings } from '../lib/dictionary-db';
 import { analyserReadings } from '../lib/ja-morphology';
 import { resolveLanguage } from '../lib/active-language';
@@ -28,6 +24,14 @@ const app = new Hono();
 /** Reading progress at which a lesson counts as complete. The UI uses the same value. */
 const COMPLETE_PERCENT = 95;
 
+function ownsLesson(userId: string, id: string, lang: string): boolean {
+  return Boolean(
+    db
+      .prepare('SELECT 1 FROM lessons WHERE id = ? AND userId = ? AND language = ?')
+      .get(id, userId, lang),
+  );
+}
+
 // GET /api/lessons/:id
 // By-id routes scope to the active language (defense-in-depth): a stale
 // cross-language id 404s rather than reading/mutating another language's lesson.
@@ -43,7 +47,36 @@ app.get('/:id', (c) => {
     return c.json({ error: 'Lesson not found' }, 404);
   }
 
-  return c.json(lesson);
+  const { simplified: _simplified, simplifiedStatus: _status, ...rest } = lesson;
+  return c.json(rest);
+});
+
+// GET /api/lessons/:id/simplified
+app.get('/:id/simplified', (c) => {
+  const userId = getCurrentUserId(c);
+  const id = c.req.param('id');
+  const lang = resolveLanguage(c.req.query('language'), userId);
+  if (!ownsLesson(userId, id, lang)) return c.json({ error: 'Lesson not found' }, 404);
+  return c.json(describeSimplified(userId, id, lang));
+});
+
+// POST /api/lessons/:id/simplified
+app.post('/:id/simplified', async (c) => {
+  const userId = getCurrentUserId(c);
+  const id = c.req.param('id');
+  const lang = resolveLanguage(c.req.query('language'), userId);
+  if (!ownsLesson(userId, id, lang)) return c.json({ error: 'Lesson not found' }, 404);
+  const body = (await c.req.json().catch(() => null)) as { position?: number } | null;
+  const positionError = validateFiniteNumber(body?.position, 'position', { min: 0, max: 1 });
+  if (positionError) return c.json({ error: positionError }, 400);
+
+  if (!isProviderConfigured(entitlements.resolveEntitlements(userId).byok)) {
+    return c.json({ error: 'No AI provider is configured', code: 'NO_LLM' }, 409);
+  }
+  const verdict = entitlements.checkLimit(userId, 'llmRequestsPerMonth');
+  if (!verdict.allowed) return planLimitResponse(c, verdict);
+  queueSimplify(userId, id, body?.position ?? 0);
+  return c.json(describeSimplified(userId, id, lang), 202);
 });
 
 // GET /api/lessons/:id/segments (#185)
@@ -66,27 +99,6 @@ app.get('/:id/segments', (c) => {
     .all(userId, id) as Pick<TranscriptSegmentRow, 'idx' | 'startMs' | 'endMs' | 'text'>[];
   return c.json(segments);
 });
-
-/**
- * The words of a lesson, in document order, for the annotation layer (#289 4.4).
- *
- * Splits with the lesson's STORED segmentation, so the words asked about are the
- * words the reader draws (#289 4.2). A lesson with none falls back to the pack's
- * default engine, which is what the reader falls back to as well.
- *
- * Exported for its own test. Splitting any other way keys the readings to words
- * that no reader span carries, and the reader then prints nothing.
- */
-export function lessonReadingWords(
-  lesson: Pick<LessonRow, 'textContent' | 'segmentWords'>,
-  pack: LanguageConfig,
-): string[] {
-  return tokenizeWords(
-    lesson.textContent,
-    pack,
-    makeWordSegmentation(parseStoredSegmentWords(lesson.segmentWords)),
-  ).map((token) => token.text);
-}
 
 // GET /api/lessons/:id/readings (#289 4.4)
 // Per-word readings for the reader's annotation layer, keyed by the FOLDED word
@@ -114,6 +126,12 @@ app.get('/:id/readings', (c) => {
   const pack = getLanguageConfig(lang);
   const source = pack.pronunciation.annotation;
   if (!source) return c.json({});
+
+  const withSimplified = textWithSimplified(userId, id);
+  if (withSimplified) {
+    lesson.textContent = withSimplified;
+    lesson.segmentWords = buildSegmentWords(withSimplified, pack);
+  }
 
   // 'analyser' reads the sentence, so it answers what a dictionary cannot: a
   // reading that follows the context, and a reading for an inflected form that

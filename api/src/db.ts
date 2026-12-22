@@ -662,6 +662,15 @@ function getDb(): Database {
     _db.exec('ALTER TABLE collections ADD COLUMN complexityStatus TEXT');
   }
 
+  // `simplified` holds a SimplifiedText as JSON. `simplifiedStatus` holds a SimplifyStatus.
+  const simplifiedCols = _db.prepare('PRAGMA table_info(lessons)').all() as { name: string }[];
+  if (!simplifiedCols.some((c) => c.name === 'simplified')) {
+    _db.exec('ALTER TABLE lessons ADD COLUMN simplified TEXT');
+  }
+  if (!simplifiedCols.some((c) => c.name === 'simplifiedStatus')) {
+    _db.exec('ALTER TABLE lessons ADD COLUMN simplifiedStatus TEXT');
+  }
+
   // Cloze display tokens (#289 4.3). `clozeIndex` indexes into this array. A
   // NULL means "derive it", which for every spaced pack is the whitespace split
   // the index was written against, so legacy rows keep their exact behaviour;
@@ -1997,6 +2006,8 @@ export interface LessonRow {
   transcriptionAttempts: number;
   /** When the lesson was first completed (#779). Null until then. */
   completedAt: string | null;
+  simplified: string | null;
+  simplifiedStatus: string | null;
 }
 
 export interface TranscriptSegmentRow {

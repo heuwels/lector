@@ -55,6 +55,24 @@
     "captionSource": "{kind, select, asr {Subtítulos automáticos} other {Subtítulos del creador}} · Abrir en YouTube",
     "captionSourceWithChannel": "{kind, select, asr {Subtítulos automáticos} other {Subtítulos del creador}} · {channel} · Abrir en YouTube"
   },
+  "simplify": {
+    "action": "Simplificar",
+    "actionHint": "Reescribir este texto a tu nivel",
+    "running": "La IA simplifica el texto… {percent} %",
+    "version": "Versión del texto",
+    "original": "Original",
+    "simplified": "Simplificado",
+    "coverage": "{percent} % de palabras conocidas",
+    "aiNote": "Simplificado con IA. Puede contener errores.",
+    "showOriginal": "Mostrar el original",
+    "showSimplified": "Mostrar el simplificado",
+    "again": "Simplificar de nuevo",
+    "more": "Simplificar más",
+    "retry": "Continuar",
+    "failed": "La IA no pudo simplificar todo el texto.",
+    "limitReached": "Tu plan no tiene más solicitudes de IA este mes.",
+    "editHint": "Si guardas un cambio, Lector elimina la versión simplificada."
+  },
   "transcript": {
     "playFromHere": "Reproducir desde aquí",
     "playFrom": "Reproducir desde {time}"

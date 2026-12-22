@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Lesson, LessonSummary, WordState } from '@/types';
+import type { Lesson, LessonSummary, SimplifiedLesson, WordState } from '@/types';
 
 /** Where a clicked word came from, when the lesson is a video transcript
  *  (#334). Threaded to the reader page so a mined card can carry the segment's
@@ -30,6 +30,14 @@ export interface MarkdownReaderProps {
   /** Whether the word/phrase drawer this reader feeds is open. When it closes
    *  (Esc, the X, clicking away) the reader clears its word/phrase highlight. */
   wordPanelOpen?: boolean;
+  /** The version to show in place of the lesson text. Null shows the lesson text. */
+  simplified?: SimplifiedLesson | null;
+  /** True when a save of the lesson text removes a simplified version. */
+  hasSimplified?: boolean;
+  /** Receives where the learner reads, as a part of the original text from 0 to 1. */
+  onReadPosition?: (position: number) => void;
+  /** A row below the header, such as the version toggle. */
+  toolbar?: ReactNode;
   onClose: () => void;
   onSaveText?: (textContent: string) => Promise<void>;
   onEditingChange?: (isEditing: boolean) => void;

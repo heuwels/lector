@@ -25,6 +25,7 @@ const QUICK_TASKS: ReadonlySet<LLMTask> = new Set([
   'word-gloss',
   'phrase-simple',
   'context-simple',
+  'simplify',
 ]);
 
 type RequestFields = Record<string, unknown>;
@@ -155,9 +156,18 @@ export class OpenAICompatibleProvider implements LLMProvider {
     return (task && this.taskModels[task]) || this.model;
   }
 
+  /**
+   * A pinned task runs on a model that we verified with our plain request. The
+   * simplify model is a free choice of the operator, and it can be a model that
+   * thinks by default. So that task still asks for the least thinking.
+   */
+  private isPinned(task?: LLMTask): boolean {
+    return Boolean(task && task !== 'simplify' && this.taskModels[task]);
+  }
+
   /** The max_tokens value to send. See MIN_UNPINNED_OUTPUT_TOKENS. */
   private outputBudget(options: CompletionOptions): number {
-    if (options.task && this.taskModels[options.task]) return options.maxTokens;
+    if (this.isPinned(options.task)) return options.maxTokens;
     return Math.max(options.maxTokens, MIN_UNPINNED_OUTPUT_TOKENS);
   }
 
@@ -257,8 +267,7 @@ export class OpenAICompatibleProvider implements LLMProvider {
     options: CompletionOptions,
     model: string,
   ): Promise<Response> {
-    const pinned = Boolean(options.task && this.taskModels[options.task]);
-    if (pinned || !options.task || !QUICK_TASKS.has(options.task)) {
+    if (this.isPinned(options.task) || !options.task || !QUICK_TASKS.has(options.task)) {
       return this.postCompletion(body);
     }
     const steps = quickReasoningSteps(this.baseUrl, this.profile);

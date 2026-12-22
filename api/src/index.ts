@@ -12,6 +12,7 @@ import { impersonationMiddleware } from './lib/impersonation';
 import { getAuthEngine, runAuthMigrations, resolveTrustedOrigins } from './lib/accounts';
 import { HTTPException } from 'hono/http-exception';
 import { startComplexityQueue } from './lib/complexity-queue';
+import { startSimplifyQueue } from './lib/simplify-queue';
 import { startClassifyWorker } from './lib/classify-worker';
 import { startTranscribeWorker } from './lib/transcribe-worker';
 import { startDictWorker } from './lib/dict-worker';
@@ -200,6 +201,7 @@ startClassifyWorker();
 startTranscribeWorker();
 
 startComplexityQueue();
+startSimplifyQueue();
 
 // Runtime dictionary fetch (#438). The image ships no databases, so this loop
 // downloads the ones DICT_LANGS and the opted-in accounts ask for. It runs
