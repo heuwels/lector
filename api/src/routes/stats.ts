@@ -28,8 +28,11 @@ app.get('/', (c) => {
     query += ' AND date BETWEEN ? AND ?';
     params.push(startDate, endDate);
   } else if (days) {
+    const parsedDays = Number(days);
+    const daysError = validateSafeInteger(parsedDays, 'days', { optional: false, min: 1 });
+    if (daysError) return c.json({ error: daysError }, 400);
     const end = getTodayDate(userId, requestTimeZone(c));
-    const start = addDaysToDateString(end, -(parseInt(days) - 1));
+    const start = addDaysToDateString(end, -(parsedDays - 1));
     query += ' AND date BETWEEN ? AND ?';
     params.push(start, end);
   }
