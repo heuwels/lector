@@ -1,0 +1,109 @@
+{
+  "offlineSync": {
+    "offline": "Neprisijungta: pakeitimai bus sinchronizuoti",
+    "rejected": "Serveris nepriėmė {count, plural, one {1 žodžio pakeitimo} few {# žodžių pakeitimų} many {# žodžio pakeitimo} other {# žodžių pakeitimų}}: {words}.",
+    "dismiss": "Atmesti"
+  },
+  "signOut": {
+    "unsyncedWords": "{words, plural, one {1 žodžio pakeitimas} few {# žodžių pakeitimai} many {# žodžio pakeitimo} other {# žodžių pakeitimų}} nebuvo sinchronizuoti. Jei atsijungsite, Lector juos ištrins iš šio įrenginio. Atsijungti?",
+    "unsyncedPages": "{pages, plural, one {1 žurnalo puslapis} few {# žurnalo puslapiai} many {# žurnalo puslapio} other {# žurnalo puslapių}} nebuvo sinchronizuoti. Jei atsijungsite, Lector juos ištrins iš šio įrenginio. Atsijungti?",
+    "unsyncedWordsAndPages": "{words, plural, one {1 žodžio pakeitimas} few {# žodžių pakeitimai} many {# žodžio pakeitimo} other {# žodžių pakeitimų}} ir {pages, plural, one {1 žurnalo puslapis} few {# žurnalo puslapiai} many {# žurnalo puslapio} other {# žurnalo puslapių}} nebuvo sinchronizuoti. Jei atsijungsite, Lector juos ištrins iš šio įrenginio. Atsijungti?"
+  },
+  "cefr": {
+    "beginner": "Pradedantysis",
+    "elementary": "Pradinis",
+    "intermediate": "Vidutinis",
+    "upperIntermediate": "Aukštesnis nei vidutinis",
+    "advanced": "Pažengęs",
+    "proficiency": "Meistriškumas"
+  },
+  "api": {
+    "unavailable": "API šiuo metu nepasiekiamas. Bandykite dar kartą po akimirkos."
+  },
+  "dataLayer": {
+    "offlinePage": "Esate neprisijungę, ir šis puslapis neišsaugotas šiame įrenginyje.",
+    "offlineLesson": "Esate neprisijungę, ir ši pamoka neišsaugota šiame įrenginyje.",
+    "collectionCreateFailed": "Nepavyko sukurti rinkinio",
+    "collectionsReorderFailed": "Nepavyko pertvarkyti rinkinių",
+    "collectionDeleteFailed": "Nepavyko ištrinti rinkinio",
+    "collectionUpdateFailed": "Nepavyko atnaujinti rinkinio",
+    "groupCreateFailed": "Nepavyko sukurti grupės",
+    "groupUpdateFailed": "Nepavyko atnaujinti grupės",
+    "groupDeleteFailed": "Nepavyko ištrinti grupės",
+    "lessonCreateFailed": "Nepavyko sukurti pamokos",
+    "lessonUpdateFailed": "Nepavyko atnaujinti pamokos",
+    "lessonDeleteFailed": "Nepavyko ištrinti pamokos",
+    "lessonsReorderFailed": "Nepavyko pertvarkyti pamokų",
+    "epubImportFailed": "Nepavyko importuoti EPUB",
+    "audioImportFailed": "Nepavyko importuoti garso",
+    "transcriptionRetryFailed": "Nepavyko pakartoti transkribavimo",
+    "importedLessonCreateFailed": "Nepavyko sukurti importuotos pamokos",
+    "youtubeResolveFailed": "Nepavyko rasti to YouTube vaizdo įrašo.",
+    "transcriptImportFailed": "Nepavyko importuoti nuorašo",
+    "readingsLoadFailed": "Nepavyko įkelti skaitinių",
+    "vocabUpdateFailed": "Nepavyko atnaujinti žodyno įrašo",
+    "vocabDeleteFailed": "Nepavyko ištrinti žodyno įrašo",
+    "knownWordsUpdateFailed": "Nepavyko atnaujinti žinomų žodžių",
+    "practiceSentenceSaveFailed": "Nepavyko išsaugoti praktikos sakinio",
+    "practiceSentencesSaveFailed": "Nepavyko išsaugoti praktikos sakinių",
+    "practiceSentenceHideFailed": "Nepavyko paslėpti praktikos sakinio",
+    "practiceSentenceRestoreFailed": "Nepavyko atkurti praktikos sakinio",
+    "wordCountsLoadFailed": "Nepavyko įkelti žodžių skaičių",
+    "correctionFailed": "Pataisymai nepavyko",
+    "journalEntryDeleteFailed": "Nepavyko ištrinti žurnalo įrašo",
+    "settingSaveFailed": "Nepavyko išsaugoti nustatymo",
+    "settingDeleteFailed": "Nepavyko ištrinti nustatymo",
+    "tokenCreateFailed": "Nepavyko sukurti prieigos rakto",
+    "tokenRevokeFailed": "Nepavyko atšaukti API prieigos rakto",
+    "learningDataImportFailed": "Nepavyko importuoti mokymosi duomenų",
+    "chatSendFailed": "Nepavyko išsiųsti pranešimo",
+    "chatClearFailed": "Nepavyko išvalyti pokalbio istorijos",
+    "complexityFailed": "Nepavyko pradėti analizės",
+    "simplifyFailed": "Nepavyko supaprastinti teksto"
+  },
+  "onboarding": {
+    "loadFailed": "Nepavyko įkelti pradžios eigos",
+    "startFailed": "Nepavyko pradėti vedamos sesijos",
+    "skipFailed": "Nepavyko praleisti vedamos sesijos",
+    "updateFailed": "Nepavyko atnaujinti pradžios eigos",
+    "completeFailed": "Nepavyko užbaigti pradžios",
+    "activityFailed": "Nepavyko užregistruoti mokymosi veiklos"
+  },
+  "translation": {
+    "failed": "Vertimas nepavyko",
+    "enrichFailed": "Papildymas nepavyko"
+  },
+  "anki": {
+    "connectError": "AnkiConnect klaida: {detail}",
+    "basicNoteFailed": "Nepavyko pridėti kortelės – patikrinkite, ar yra „Basic“ kortelės tipas su laukais „Front“ ir „Back“",
+    "wordNoteFailed": "Nepavyko pridėti kortelės — patikrinkite, ar yra „Basic“ kortelės tipas su laukais „Front“ ir „Back“",
+    "clozeNoteFailed": "Nepavyko pridėti kortelės – patikrinkite, ar yra „Cloze“ kortelės tipas su laukais „Text“ ir „Extra“",
+    "clozeBuildFailed": "Nepavyko sudaryti cloze: „{word}“ nerastas sakinyje",
+    "queueFailed": "Nepavyko įtraukti kortelių į Anki eilę"
+  },
+  "admin": {
+    "suspendFailed": "sustabdymas nepavyko ({status})",
+    "restoreFailed": "atkūrimas nepavyko ({status})",
+    "compFailed": "kompensavimas nepavyko ({status})",
+    "uncompFailed": "kompensavimo atšaukimas nepavyko ({status})",
+    "impersonateFailed": "apsimetimas nepavyko ({status})",
+    "exportFailed": "eksportavimas nepavyko ({status})",
+    "mfaResetFailed": "MFA atkūrimas nepavyko ({status})",
+    "passwordResetFailed": "Slaptažodžio atkūrimas nepavyko ({status})",
+    "resendVerificationFailed": "Patvirtinimo siuntimas iš naujo nepavyko ({status})",
+    "verifyFailed": "Patvirtinimas nepavyko ({status})",
+    "revokeSessionsFailed": "Sesijų atšaukimas nepavyko ({status})",
+    "paddleResyncFailed": "Paddle sinchronizavimas iš naujo nepavyko ({status})"
+  },
+  "whatsNew": {
+    "title": "Kas naujo",
+    "close": "Uždaryti",
+    "unavailable": "Lector negali įkelti leidimo pastabų. Skaitykite jas GitHub.",
+    "allReleases": "Visi leidimai GitHub",
+    "updated": "Jūsų Lector dabar veikia versija {version}.",
+    "show": "Kas naujo",
+    "updateAvailable": "Galima Lector {version}.",
+    "updateAvailableHint": "Atnaujinkite atsisiųsdami naują atvaizdą.",
+    "releaseNotes": "Leidimo pastabos"
+  }
+}

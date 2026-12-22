@@ -1,0 +1,204 @@
+{
+  "page": {
+    "loading": "Įkeliama pamoka...",
+    "notFound": "Pamoka nerasta",
+    "loadFailed": "Nepavyko įkelti pamokos",
+    "goToLibrary": "Eiti į biblioteką",
+    "backToLibrary": "Grįžti į biblioteką",
+    "listenAlong": "Klausytis kartu",
+    "copied": "Nukopijuota",
+    "wordSaveFailed": "Nepavyko išsaugoti žodžio — patikrinkite ryšį ir bandykite dar kartą.",
+    "markKnownFailed": "Nepavyko pažymėti žodžio kaip žinomo — patikrinkite ryšį.",
+    "ignoreFailed": "Nepavyko ignoruoti žodžio — patikrinkite ryšį.",
+    "setLevelFailed": "Nepavyko nustatyti žodžio lygio — patikrinkite ryšį.",
+    "onboardingWordAdded": "„{word}“ pridėtas — {ready} iš 3 peržiūros žodžių paruošta",
+    "miniReviewFailed": "Nepavyko pradėti mini peržiūros. Bandykite dar kartą.",
+    "phraseTranslationFailed": "Nepavyko išversti frazės. Patikrinkite AI teikėją nustatymuose.",
+    "wordTranslationFailed": "Nepavyko išversti žodžio. Patikrinkite AI teikėją nustatymuose.",
+    "contextTranslationFailed": "Nepavyko gauti kontekstinio vertimo.",
+    "retranslateFailed": "Vertimas iš naujo nepavyko"
+  },
+  "transcription": {
+    "pendingHeading": "Transkribuojamas garsas…",
+    "pendingBody": "„{title}“ transkribuojamas fone. Paprastai tai trunka kelias minutes; pamoka atsidarys automatiškai, kai bus paruošta.",
+    "failedHeading": "Transkribavimas nepavyko",
+    "retry": "Bandyti dar kartą",
+    "retryFailed": "Nepavyko pakartoti transkribavimo"
+  },
+  "markRemaining": {
+    "action": "Pažymėti likusius kaip žinomus",
+    "saving": "Saugomi žinomi žodžiai",
+    "noneRemain": "Neliko naujų žodžių",
+    "description": "Lector pažymės <words>{count, plural, one {{count} naują žodį} few {{count} naujus žodžius} many {{count} naujo žodžio} other {{count} naujų žodžių}}</words> šioje pamokoje kaip žinomus. Žodžiai su lygiu, žinomi žodžiai ir ignoruojami žodžiai nesikeičia.",
+    "cancel": "Atšaukti",
+    "confirm": "Pažymėti kaip žinomus",
+    "marked": "Lector pažymėjo {count, plural, one {{count} naują žodį} few {{count} naujus žodžius} many {{count} naujo žodžio} other {{count} naujų žodžių}} kaip žinomus.",
+    "undo": "Anuliuoti",
+    "saveFailed": "Lector negali išsaugoti žinomų žodžių. Patikrinkite ryšį ir bandykite dar kartą.",
+    "undoFailed": "Lector negali anuliuoti pakeitimo. Patikrinkite ryšį ir bandykite dar kartą.",
+    "wrongLanguage": "Ši pamoka yra {language} kalba. Nustatykite {language} kaip aktyvią kalbą, kad galėtumėte naudoti šį valdiklį."
+  },
+  "markdown": {
+    "back": "Atgal",
+    "cancel": "Atšaukti",
+    "saving": "Saugoma…",
+    "save": "Išsaugoti pakeitimus",
+    "saveFailed": "Nepavyko išsaugoti",
+    "editText": "Redaguoti tekstą",
+    "editHint": "Palaikomas Markdown. Žodyno būsena siejama su žodžiu, todėl pakeitimai neatstato jūsų pažangos.",
+    "pronunciation": "Tarimas: {mode}",
+    "annotationMode": {
+      "off": "Išjungta",
+      "learning": "Mokomi žodžiai",
+      "all": "Visi žodžiai"
+    },
+    "captionSource": "{kind, select, asr {Automatiškai sugeneruoti subtitrai} other {Autoriaus subtitrai}} · Atidaryti YouTube",
+    "captionSourceWithChannel": "{kind, select, asr {Automatiškai sugeneruoti subtitrai} other {Autoriaus subtitrai}} · {channel} · Atidaryti YouTube"
+  },
+  "simplify": {
+    "action": "Supaprastinti",
+    "actionHint": "Perrašyti šį tekstą pagal jūsų lygį",
+    "running": "Vyksta teksto supaprastinimas… {percent}%",
+    "version": "Teksto versija",
+    "original": "Originalas",
+    "simplified": "Supaprastinta",
+    "coverage": "{percent}% žinomų žodžių",
+    "aiNote": "Supaprastinta AI. Gali būti klaidų.",
+    "showOriginal": "Rodyti originalą",
+    "showSimplified": "Rodyti supaprastintą",
+    "again": "Supaprastinti dar kartą",
+    "more": "Supaprastinti labiau",
+    "retry": "Tęsti",
+    "failed": "AI negalėjo supaprastinti viso šio teksto.",
+    "limitReached": "Jūsų planas šį mėnesį nebeturi AI užklausų.",
+    "editHint": "Jei išsaugosite pakeitimą, Lector pašalins supaprastintą versiją."
+  },
+  "transcript": {
+    "playFromHere": "Leisti nuo čia",
+    "playFrom": "Leisti nuo {time}"
+  },
+  "youtube": {
+    "playerTitle": "YouTube vaizdo įrašo leistuvas"
+  },
+  "word": {
+    "lookUp": "Ieškoti {word}"
+  },
+  "listen": {
+    "back": "Atgal",
+    "readAsText": "Skaityti kaip tekstą",
+    "mode": {
+      "continuous": "nuoseklus",
+      "shadow": "kartojimas"
+    },
+    "sentenceProgress": "{current} sakinys iš {total}",
+    "seek": "Slinkti",
+    "speed": "Atkūrimo greitis",
+    "previousSentence": "Ankstesnis sakinys",
+    "nextSentence": "Kitas sakinys",
+    "repeatSentence": "Kartoti sakinį",
+    "skipBack": "Atgal {seconds} sek.",
+    "skipForward": "Pirmyn {seconds} sek.",
+    "play": "Leisti",
+    "pause": "Pristabdyti"
+  },
+  "stateIndicator": {
+    "new": "Naujas – dar nesimokytas",
+    "level1": "1 lygis – ką tik pradėta mokytis",
+    "level2": "2 lygis – mokomasi",
+    "level3": "3 lygis – pažįstamas",
+    "level4": "4 lygis – beveik žinomas",
+    "known": "Žinomas – visiškai išmoktas",
+    "knownLabel": "Žinomas",
+    "ignored": "Ignoruojamas – paslėptas nuo mokymosi"
+  },
+  "drawer": {
+    "label": "{word} apibrėžimas",
+    "idleLabel": "Žodžio apibrėžimas",
+    "empty": "Spustelėkite žodį, kad jį paieškotumėte.",
+    "wordState": {
+      "new": "Naujas",
+      "level1": "1 lygis",
+      "level2": "2 lygis",
+      "level3": "3 lygis",
+      "level4": "4 lygis",
+      "known": "Žinomas",
+      "ignored": "Ignoruojamas"
+    },
+    "source": {
+      "aiInContext": "AI · kontekste",
+      "learned": "išmokta",
+      "onDevice": "įrenginyje",
+      "ai": "AI"
+    },
+    "announcement": {
+      "lookingUp": "Ieškoma {word}.",
+      "failed": "Nepavyko rasti {word}. {error}",
+      "loaded": "Įkeltas {word} apibrėžimas.",
+      "notFound": "Nerastas {word} apibrėžimas."
+    },
+    "hearPronunciation": "Išgirsti tarimą",
+    "hearSentence": "Išgirsti sakinį",
+    "close": "Uždaryti",
+    "closeTitle": "Uždaryti (Esc)",
+    "lookingUp": "Ieškoma…",
+    "showDictionary": "Rodyti žodyną ({count})",
+    "noDefinition": "Apibrėžimas nerastas.",
+    "inContext": "Kontekste",
+    "inContextTitle": "Versti naudojant AI su sakinio kontekstu",
+    "askingAi": "Klausiama AI…",
+    "enrich": "Papildyti",
+    "enrichTitle": "Pridėti IPA, etimologiją, visas reikšmes ir susijusias formas",
+    "enriching": "Papildoma…",
+    "idiomaticMeaning": "Idiomatinė reikšmė",
+    "literally": "Pažodžiui",
+    "usage": "Vartojimas",
+    "etymology": "Etimologija",
+    "relatedForms": "Susijusios formos",
+    "showFewer": "Rodyti mažiau",
+    "showAll": "Rodyti viską ({count})",
+    "onboarding": {
+      "saved": "Pridėta į jūsų pirmąją peržiūrą",
+      "chooseLevel": "Pasirinkite 1–4 lygį, kad pridėtumėte šį žodį",
+      "ready": "{saved}/{target} paruošta"
+    },
+    "saveAtLevel": "Išsaugoti {level} mokymosi lygiu",
+    "levelTitle": "{level} lygis",
+    "markKnown": "✓ Žinomas",
+    "markKnownTitle": "Pažymėti kaip žinomą (K)",
+    "ignore": "✕ Ignoruoti",
+    "ignoreTitle": "Ignoruoti (X)",
+    "retranslate": "Versti iš naujo su AI",
+    "retranslateTitle": "Priverstinai atlikti naują AI paiešką (nepaisant žodyno)",
+    "anki": {
+      "add": "Pridėti į Anki",
+      "adding": "Pridedama…",
+      "added": "✓ Pridėta į Anki",
+      "error": "Anki klaida — bandykite dar kartą"
+    },
+    "cloze": {
+      "add": "Pridėti į Anki kaip Cloze",
+      "pickWord": "Pasirinkite žodį, kurį paslėpti:",
+      "send": "Siųsti į Anki",
+      "sending": "Siunčiama…",
+      "sent": "✓ Išsiųsta į Anki",
+      "error": "Klaida — bandykite dar kartą",
+      "cancel": "Atšaukti"
+    },
+    "meaning": {
+      "heading": "Reikšmė, kurią išsaugoti",
+      "dictionary": "Žodynas",
+      "ai": "AI",
+      "custom": "Jūsų sava",
+      "customPlaceholder": "Parašykite savo reikšmę",
+      "customHeading": "Jūsų sava reikšmė"
+    },
+    "allDetails": "Visa informacija",
+    "allDetailsTitle": "Rodyti visą informaciją skydelyje"
+  },
+  "completeLesson": {
+    "action": "Baigti pamoką",
+    "hint": "Lector taip pat pažymės {count, plural, one {{count} naują žodį} few {{count} naujus žodžius} many {{count} naujo žodžio} other {{count} naujų žodžių}} kaip žinomus.",
+    "completing": "Baigiama pamoka",
+    "failed": "Lector negali baigti pamokos. Patikrinkite ryšį ir bandykite dar kartą."
+  }
+}

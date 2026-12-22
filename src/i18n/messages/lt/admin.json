@@ -1,0 +1,135 @@
+{
+  "page": {
+    "title": "Administravimas",
+    "loading": "Įkeliama…",
+    "forbidden": "Neturite prieigos prie šios sekcijos.",
+    "returnHome": "Grįžti į pradžią",
+    "loadFailed": "Nepavyko įkelti administravimo skydelio.",
+    "retry": "Bandyti dar kartą",
+    "period": "{period} · šiandien {dayPeriod}"
+  },
+  "units": {
+    "bytes": "{value} B",
+    "kilobytes": "{value} KB",
+    "megabytes": "{value} MB"
+  },
+  "plan": {
+    "suspended": "sustabdyta",
+    "plus": "Plus",
+    "cloud": "Cloud",
+    "free": "Nemokamas",
+    "comped": "kompensuota · {plan, select, plus {Plus} other {Cloud}}"
+  },
+  "stats": {
+    "accounts": "Paskyros",
+    "accountsHint": "{verified} patvirtintos · {suspended} sustabdytos",
+    "subscribers": "Prenumeratoriai",
+    "planCount": "{count} {plan}",
+    "freeAccounts": "Nemokamos paskyros",
+    "managedGlosses": "Valdomos reikšmės (mėn.)",
+    "fromFree": "{count, number} iš nemokamų",
+    "meteringMissing": "apskaita neįdiegta",
+    "phraseContext": "Frazė / kontekstas (diena)",
+    "phraseContextFromFree": "{phrases, number} / {contexts, number} iš nemokamų · {dayPeriod}",
+    "richAi": "Išplėstinis AI (mėn.)",
+    "ttsChars": "TTS simboliai (mėn.)",
+    "active7Days": "Aktyvūs (7 dienos)",
+    "active30Days": "{count} per pastarąsias 30 dienų",
+    "withLibrary": "Su biblioteka",
+    "withoutLessons": "{count} be pamokų",
+    "onboardingDone": "Pradžia baigta",
+    "onboardingHint": "{inProgress} vykdoma · {skipped} praleista"
+  },
+  "languages": {
+    "heading": "Kalbos",
+    "language": "Kalba",
+    "target": "Tikslinė",
+    "optedIn": "Pasirinkta",
+    "withContent": "Su turiniu",
+    "lessons": "Pamokos",
+    "vocab": "Žodynas",
+    "known": "Žinomi",
+    "wordsRead": "Perskaityti žodžiai"
+  },
+  "users": {
+    "searchPlaceholder": "Ieškoti el. pašto, vardo, plano, kalbos…",
+    "shown": "{shown} iš {total}",
+    "account": "Paskyra",
+    "plan": "Planas",
+    "languages": "Kalbos",
+    "signedUp": "Užsiregistravo",
+    "lastActive": "Paskutinį kartą aktyvus",
+    "library": "Biblioteka",
+    "managedUsage": "Valdomas naudojimas",
+    "actions": "Veiksmai",
+    "unverified": "nepatvirtinta",
+    "targetBadge": "tikslinė",
+    "languageCounts": "{lessons} P · {vocab} Ž",
+    "libraryCounts": "{lessons} pamokos · {vocab} žodyno",
+    "usageTranslations": "{glosses, number} reikšmės/mėn. · {phrases, number} frazė/dieną · {contexts, number} kontekstas/dieną",
+    "usageAi": "{requests, number} išplėstinis AI/mėn. · {chars, number} TTS simboliai/mėn.",
+    "export": "Eksportuoti",
+    "compTitle": "Kompensuoti Cloud/Plus narystę (apeina atsiskaitymą)",
+    "comp": "Kompensuoti",
+    "uncomp": "Atšaukti kompensavimą",
+    "restore": "Atkurti",
+    "suspend": "Sustabdyti",
+    "moreActions": "Daugiau veiksmų"
+  },
+  "menu": {
+    "impersonate": "Peržiūrėti kaip naudotojas (tik skaitymui)",
+    "resyncPaddle": "Sinchronizuoti iš Paddle iš naujo",
+    "resetMfa": "Atkurti MFA",
+    "passwordReset": "Siųsti slaptažodžio atkūrimą",
+    "resendVerification": "Siųsti patvirtinimą iš naujo",
+    "forceVerify": "Pažymėti kaip patvirtintą",
+    "revokeSessions": "Atšaukti sesijas"
+  },
+  "actions": {
+    "suspendPrompt": "Sustabdyti {email}? Neprivaloma priežastis:",
+    "suspended": "Sustabdyta {email}",
+    "suspendFailed": "Sustabdymas nepavyko",
+    "restored": "Atkurta {email}",
+    "restoreFailed": "Atkūrimas nepavyko",
+    "exported": "Eksportuota {email}",
+    "exportFailed": "Eksportavimas nepavyko",
+    "compRevoked": "Atšauktas kompensavimas {email}",
+    "compFailed": "Kompensavimo pakeitimas nepavyko",
+    "compPrompt": "Kompensuoti {email} narystę — įveskite „cloud“ arba „plus“:",
+    "compInvalid": "Įveskite „cloud“ arba „plus“.",
+    "comped": "Kompensuota {email} → {plan, select, plus {Plus} other {Cloud}}",
+    "impersonateConfirm": "Peržiūrėti Lector kaip {email}? Tai tik skaitymui skirta palaikymo sesija (30 min.); kiekvienas pradėjimas ir pabaigimas registruojamas audito žurnale.",
+    "impersonateFailed": "Apsimetimas nepavyko",
+    "resetMfaConfirm": "Atkurti 2FA {email}? Jis prisijungs be jo ir galės užsiregistruoti iš naujo.",
+    "revokeSessionsConfirm": "Atsijungti {email} iš visų sesijų?",
+    "resyncPaddle": {
+      "done": "Atsiskaitymas sinchronizuotas iš Paddle iš naujo — {email}",
+      "failed": "Atsiskaitymo sinchronizavimas iš Paddle iš naujo nepavyko"
+    },
+    "resetMfa": {
+      "done": "MFA atkurtas — {email}",
+      "failed": "MFA atkūrimas nepavyko"
+    },
+    "passwordReset": {
+      "done": "Slaptažodžio atkūrimas išsiųstas — {email}",
+      "failed": "Slaptažodžio atkūrimo siuntimas nepavyko"
+    },
+    "resendVerification": {
+      "done": "Patvirtinimas išsiųstas — {email}",
+      "failed": "Patvirtinimo siuntimas nepavyko"
+    },
+    "forceVerify": {
+      "done": "Pažymėta kaip patvirtinta — {email}",
+      "failed": "Žymėjimas kaip patvirtinta nepavyko"
+    },
+    "revokeSessions": {
+      "done": "Sesijos atšauktos — {email}",
+      "failed": "Sesijų atšaukimas nepavyko"
+    }
+  },
+  "audit": {
+    "heading": "Naujausia administratoriaus veikla",
+    "empty": "Administratoriaus veiksmų dar nėra.",
+    "operator": "operatorius"
+  }
+}

@@ -138,7 +138,7 @@ The server accepts `en` and each pack with `canGloss: true`. The preview variabl
 
 **App domain:** Settings
 
-The interface language is the language of the app text. It is not the gloss language. The interface languages are English and Spanish. Spanish is a partial locale: a screen with no translation shows English.
+The interface language is the language of the app text. It is not the gloss language. The interface languages are English, Spanish and Lithuanian. Each holds every message of the English catalogue, and a test keeps it complete.
 
 `InterfaceLanguageSettings` is the control, in the Appearance block. It saves the selection on the device with `setLocale()`, not in the account. Read [`docs/i18n.md`](../i18n.md) for the catalogue and the locale rules.
 

@@ -1,0 +1,143 @@
+{
+  "setup": {
+    "titleCloze": "Cloze praktika",
+    "titleDictation": "Diktanto praktika",
+    "formatCloze": "Cloze",
+    "formatClozeHint": "Įrašykite trūkstamą žodį",
+    "formatDictation": "Diktantas",
+    "formatDictationHint": "Rašykite, ką girdite",
+    "reviewDue": "Peržiūra ({count})",
+    "dueCount": "{count} laukia",
+    "learnNew": "Mokytis naujų",
+    "masteredCount": "{mastered}/{total} įvaldyta",
+    "sentences": "Sakiniai",
+    "mode": "Režimas",
+    "modeType": "Rašyti",
+    "modeMultipleChoice": "Pasirinkimas",
+    "start": "Pradėti",
+    "loading": "Įkeliama..."
+  },
+  "collections": {
+    "top500": "Top 500",
+    "top1000": "500–1000",
+    "top2000": "1000–2000"
+  },
+  "round": {
+    "back": "← Atgal",
+    "loading": "Įkeliami sakiniai...",
+    "mastery": "Įvaldymas:"
+  },
+  "cloze": {
+    "promptChoose": "Pasirinkite teisingą žodį",
+    "promptFill": "Įrašykite trūkstamą žodį",
+    "lookUpWord": "Ieškoti {word}",
+    "lookUpFailed": "Bandykite dar kartą.",
+    "showTranslation": "Rodyti vertimą",
+    "shortcutChoose": "Pasirinkti",
+    "shortcutListen": "Klausytis",
+    "shortcutTranslation": "Vertimas",
+    "multipleChoice": "Keli variantai",
+    "multipleChoiceTitle": "Perjungti į kelis variantus šiam klausimui",
+    "hint": "Užuomina ({count, plural, =0 {?} one {# raidė} few {# raidės} many {# raidės} other {# raidžių}})",
+    "hintTitle": "Atskleisti kitą raidę",
+    "submit": "Pateikti",
+    "check": "Tikrinti"
+  },
+  "complete": {
+    "heading": "Ratas baigtas!",
+    "score": "{correct}/{answered} teisingai",
+    "totalPoints": "{points, number} taškų iš viso",
+    "changeSettings": "Keisti nustatymus",
+    "playAgain": "Žaisti dar kartą"
+  },
+  "empty": {
+    "reviewHeading": "Nėra ko peržiūrėti",
+    "reviewBody": "Šiuo metu nė vienas sakinys nėra skirtas peržiūrai. Pabandykite mokytis naujų arba užsukite vėliau.",
+    "newHeading": "Nėra naujų sakinių",
+    "newBody": "Peržiūrėjote visus šio rinkinio sakinius. Pabandykite kitą rinkinį arba peržiūrėkite esamus.",
+    "back": "Atgal",
+    "learnNew": "Mokytis naujų"
+  },
+  "onboarding": {
+    "eyebrow": "Vedama pirmoji pamoka",
+    "heading": "Jūsų pirmasis mokymosi ciklas",
+    "roundLabel": "3 žodžių peržiūra",
+    "collection": "Žodžiai iš jūsų pradinės pamokos",
+    "starterLesson": "Pradinė pamoka",
+    "completeHeading": "Pirmasis mokymosi ciklas baigtas",
+    "completeBody": "Pavertėte žodžius iš tikro skaitymo į praktiką. Tai ciklas, kurį Lector ir toliau kurs kartu su jumis.",
+    "encountered": "Sutikta",
+    "saved": "Išsaugota",
+    "score": "Rezultatas",
+    "upNext": "Toliau",
+    "tomorrow": "Rytoj",
+    "comeBack": "Grįžkite dar vienam trumpam skaitymui ir peržiūrai.",
+    "saving": "Saugoma jūsų eiga…",
+    "saveFailed": "Jūsų ratas saugus, bet nepavyko pažymėti pradžios kaip baigtos.",
+    "saveRetry": "Bandyti išsaugoti dar kartą",
+    "openLibrary": "Atidaryti biblioteką",
+    "readNextLesson": "Skaityti kitą pamoką",
+    "recoveryHeading": "Jūsų praktikos žodžiai dar neparuošti",
+    "recoveryMissingWords": "Jūsų mini peržiūrai reikia trijų žodžių, išsaugotų iš pradinės pamokos. Grįžkite į pamoką ir išsaugokite trūkstamus žodžius, tada bandykite dar kartą.",
+    "recoveryLoadFailed": "Nepavyko įkelti jūsų išsaugotų praktikos žodžių. Grįžkite į pradinę pamoką ir bandykite mini peržiūrą dar kartą.",
+    "backToLesson": "Grįžti į pradinę pamoką"
+  },
+  "blacklist": {
+    "title": "Praleisti ir paslėpti šį sakinį",
+    "hidden": "Sakinys paslėptas",
+    "undo": "Anuliuoti",
+    "hideFailed": "Nepavyko paslėpti sakinio",
+    "undoFailed": "Nepavyko anuliuoti paslėpimo"
+  },
+  "dictation": {
+    "prompt": "Rašykite sakinį, kurį girdite",
+    "replay": "Kartoti garsą",
+    "speed": "Greitis",
+    "speedOption": "{speed}x",
+    "listenAgain": "Klausytis dar kartą",
+    "listenAgainRemaining": "Klausytis dar kartą (liko {count})",
+    "noReplaysLeft": "Nebėra pakartojimų",
+    "placeholder": "Rašykite, ką girdite…",
+    "surrender": "Pasiduoti",
+    "surrenderTitle": "Atskleisti sakinį ir eiti toliau (skaičiuojama kaip klaida)",
+    "check": "Tikrinti",
+    "revealed": "Atsakymas atskleistas",
+    "perfect": "Puiku!",
+    "accuracy": "{percent}% teisingai ({correct}/{total} žodžių)",
+    "accuracyWithPoints": "{percent}% teisingai ({correct}/{total} žodžių)<gold> · +{points} taškų</gold>",
+    "nothingTyped": "(nieko neįrašyta)",
+    "youTyped": "Jūs įrašėte",
+    "sentence": "Sakinys"
+  },
+  "feedback": {
+    "correct": "Teisingai!",
+    "incorrect": "Neteisingai",
+    "points": "+{points} taškų",
+    "listenAgain": "Klausytis dar kartą",
+    "yourAnswer": "Jūsų atsakymas:",
+    "correctAnswer": "Teisingas atsakymas:",
+    "translation": "Vertimas",
+    "masteryLevel": "Įvaldymo lygis",
+    "addToAnki": "Pridėti į Anki",
+    "addedToAnki": "Jau pridėta į Anki",
+    "addingToAnki": "Pridedama...",
+    "addToAnkiFailed": "Nepavyko pridėti į Anki",
+    "vocabSaveFailed": "Nepavyko išsaugoti žodžio į žodyną",
+    "explain": "Paaiškinti",
+    "explaining": "Aiškinama...",
+    "explainFailed": "Nepavyko gauti paaiškinimo",
+    "nextSentence": "Kitas sakinys",
+    "nextSentenceShortcut": "Kitas sakinys"
+  },
+  "mastery": {
+    "new": "Naujas",
+    "learning": "Mokomasi",
+    "familiar": "Pažįstamas",
+    "almostThere": "Beveik įvaldyta",
+    "mastered": "Įvaldyta"
+  },
+  "persist": {
+    "saveFailed": "Nepavyko išsaugoti jūsų atsakymo — patikrinkite ryšį ir bandykite dar kartą.",
+    "statsFailed": "Jūsų atsakymas išsaugotas, bet nepavyko atnaujinti statistikos."
+  }
+}

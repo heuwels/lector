@@ -1,0 +1,140 @@
+{
+  "page": {
+    "title": "Statistika",
+    "loadFailed": "Nepavyko įkelti statistikos",
+    "returnHome": "Grįžti į pradžią",
+    "wordsKnown": "Žinomi žodžiai",
+    "learning": "Mokomasi (1–4 lygiai)",
+    "learningHint": "Žodžiai, kuriuos mokotės",
+    "wordsRead": "Perskaityti žodžiai",
+    "wordsReadHint": "Apskaičiuota pagal skaitymo poziciją",
+    "currentStreak": "Dabartinė serija",
+    "streakDays": "{count} dienos",
+    "longestStreak": "Ilgiausia: {count} dienos",
+    "journalMonth": "Žurnalo žodžiai šį mėnesį",
+    "journalYear": "Žurnalo žodžiai šiais metais",
+    "journalLifetime": "Žurnalo žodžiai iš viso",
+    "journalHint": "Tik baigti puslapiai"
+  },
+  "range": {
+    "days30": "30 d.",
+    "days90": "90 d.",
+    "year": "1 m.",
+    "all": "Visi"
+  },
+  "fluency": {
+    "level": "{code} — {label}",
+    "estimatedLevel": "Apytikslis CEFR lygis",
+    "weeklyChange": "{count} palyginti su praėjusia savaite",
+    "weeklySame": "{count} šią savaitę (tiek pat, kiek praėjusią)",
+    "progressTo": "Pažanga iki {level}",
+    "topLevel": "Pasiektas aukščiausias lygis",
+    "wordsTo": "{count, number} žodžių iki {level}",
+    "known": "Žinomi",
+    "learning": "Mokomasi"
+  },
+  "wordStates": {
+    "heading": "Žodžiai pagal būseną",
+    "states": {
+      "known": "Žinomi",
+      "level4": "4 lygis",
+      "level3": "3 lygis",
+      "level2": "2 lygis",
+      "level1": "1 lygis",
+      "ignored": "Ignoruojami"
+    }
+  },
+  "cloze": {
+    "heading": "Cloze praktika",
+    "practiced": "Praktikuoti sakiniai",
+    "accuracy": "Tikslumas",
+    "points": "Taškai iš viso"
+  },
+  "sentenceMastery": {
+    "heading": "Sakinių įvaldymas",
+    "overall": "{percentage}% bendrai",
+    "mastered": "{mastered, number} / {total, number} įvaldyta",
+    "due": "{count} laukia peržiūros",
+    "collections": {
+      "top500": "Top 500",
+      "top1000": "Top 1000",
+      "top2000": "Top 2000",
+      "mined": "Išgauti",
+      "random": "Atsitiktiniai"
+    }
+  },
+  "heatmap": {
+    "heading": "Veikla",
+    "total": "{unit, select, lookups {{count, number} paieškų per pastaruosius metus} other {{count, number} veiksmų per pastaruosius metus}}",
+    "dayTotal": "{unit, select, lookups {{count, number} paieškų} other {{count, number} veiksmų}}",
+    "noActivity": "Nėra veiklos",
+    "less": "Mažiau",
+    "more": "Daugiau",
+    "activeDays": "<label>Aktyvios dienos: </label><value>{count}</value>",
+    "average": "<label>Vid. per aktyvią dieną: </label><value>{count, number}</value>",
+    "minutes": "{count, number} min.",
+    "types": {
+      "dictionaryLookups": "Paieškos",
+      "clozePracticed": "Cloze",
+      "minutesRead": "Skaitymas",
+      "ankiReviews": "Anki"
+    },
+    "weekdays": {
+      "sun": "Sek",
+      "mon": "Pir",
+      "tue": "Ant",
+      "wed": "Tre",
+      "thu": "Ket",
+      "fri": "Pen",
+      "sat": "Šeš"
+    },
+    "months": {
+      "jan": "Sau",
+      "feb": "Vas",
+      "mar": "Kov",
+      "apr": "Bal",
+      "may": "Geg",
+      "jun": "Bir",
+      "jul": "Lie",
+      "aug": "Rgp",
+      "sep": "Rgs",
+      "oct": "Spa",
+      "nov": "Lap",
+      "dec": "Gru"
+    }
+  },
+  "ankiReviews": {
+    "heading": "Anki peržiūros",
+    "window": "Pastarosios 90 dienų",
+    "series": "Peržiūros",
+    "reviews": "Peržiūros",
+    "reviewDays": "Peržiūros dienos",
+    "average": "Vid. / peržiūros dieną",
+    "connectPrompt": "Prijunkite savo Anki, kad matytumėte peržiūrų istoriją",
+    "connectHint": "Peržiūros sinchronizuojamos automatiškai ir įskaičiuojamos į jūsų seriją.",
+    "connect": "Prijungti Anki"
+  },
+  "domains": {
+    "heading": "Kalbinio pasirengimo sritys",
+    "description": "Kur jūsų žodynas stipriausias",
+    "pending": "{count, plural, one {# žodis} few {# žodžiai} many {# žodžio} other {# žodžių}} laukia klasifikavimo",
+    "emptyHeading": "Sritys dar nesudarytos",
+    "emptyPending": "Jūsų žinomi žodžiai dar skirstomi į temines sritis — užsukite netrukus.",
+    "emptyIdle": "Skaitykite ir mokykitės žodžių, kad pamatytumėte, kuriose temose esate stipriausi.",
+    "mastery": "Įvaldymas",
+    "tooltip": "{band} · {count, plural, one {# žinomas žodis} few {# žinomi žodžiai} many {# žinomo žodžio} other {# žinomų žodžių}}",
+    "bandCount": "{band} · {count, number}"
+  },
+  "vocabGrowth": {
+    "heading": "Žodyno augimas",
+    "knownWords": "Žinomi žodžiai",
+    "learning": "Mokomasi",
+    "total": "Iš viso",
+    "tooltipRow": "<label>{series}: </label><value>{count, number}</value>",
+    "series": {
+      "total": "Iš viso",
+      "known": "Žinomi",
+      "learning": "Mokomasi"
+    }
+  }
+}

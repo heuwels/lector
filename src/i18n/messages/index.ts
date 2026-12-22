@@ -33,6 +33,7 @@ export function mergeMessages<T extends MessageTree>(base: T, overlay: MessageTr
 const loaders: Record<Locale, () => Promise<Messages>> = {
   en: async () => en,
   es: async () => mergeMessages(en, (await import('./es')).default),
+  lt: async () => mergeMessages(en, (await import('./lt')).default),
 };
 
 export async function loadCatalogue(locale: Locale): Promise<Catalogue> {

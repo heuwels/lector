@@ -35,6 +35,7 @@ import { it } from './it/manifest';
 import { ja } from './ja/manifest';
 import { ko } from './ko/manifest';
 import { la } from './la/manifest';
+import { lt } from './lt/manifest';
 import { nb } from './nb/manifest';
 import { nl } from './nl/manifest';
 import { pl } from './pl/manifest';
@@ -74,6 +75,7 @@ const MANIFESTS = {
   ja,
   ko,
   la,
+  lt,
   nb,
   nl,
   pl,

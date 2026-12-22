@@ -1,0 +1,136 @@
+{
+  "page": {
+    "title": "Žodynas",
+    "loadFailed": "Nepavyko įkelti žodyno duomenų",
+    "entryUpdated": "Įrašas sėkmingai atnaujintas",
+    "entryUpdateFailed": "Nepavyko atnaujinti įrašo",
+    "entryDeleted": "Įrašas ištrintas",
+    "entryDeleteFailed": "Nepavyko ištrinti įrašo",
+    "markedKnown": "{count} įrašai pažymėti kaip žinomi",
+    "markKnownFailed": "Nepavyko pažymėti įrašų kaip žinomų"
+  },
+  "ankiConnection": {
+    "openSetup": "Atidaryti Anki nustatymus",
+    "addon": "Anki sinchronizuojasi per priedą",
+    "checking": "Tikrinamas Anki ryšys...",
+    "connected": "Anki prijungtas",
+    "disconnected": "Anki atjungtas"
+  },
+  "ankiTip": {
+    "title": "Anki nustatymai",
+    "body": "Spustelėkite čia, jei reikia pagalbos nustatant Anki."
+  },
+  "ankiExport": {
+    "alreadySynced": "Visi pasirinkti įrašai jau sinchronizuoti su Anki.",
+    "queued": "Į eilę įtraukta {cardType, select, cloze {{count, plural, one {{count} cloze kortelė} few {{count} cloze kortelės} many {{count} cloze kortelės} other {{count} cloze kortelių}}} other {{count, plural, one {{count} paprasta kortelė} few {{count} paprastos kortelės} many {{count} paprastos kortelės} other {{count} paprastų kortelių}}}} — jos pasirodys kitą kartą, kai Anki sinchronizuosis",
+    "queuedWithFailures": "Į eilę įtraukta {queued, plural, one {{queued} kortelė} few {{queued} kortelės} many {{queued} kortelės} other {{queued} kortelių}}, {failed} nepavyko ({error})",
+    "queueFailed": "Nepavyko įtraukti kortelių į Anki eilę",
+    "notConnected": "Anki neprijungtas. Įsitikinkite, kad Anki veikia su AnkiConnect.",
+    "exported": "Eksportuota {cardType, select, cloze {{count, plural, one {{count} cloze kortelė} few {{count} cloze kortelės} many {{count} cloze kortelės} other {{count} cloze kortelių}}} other {{count, plural, one {{count} paprasta kortelė} few {{count} paprastos kortelės} many {{count} paprastos kortelės} other {{count} paprastų kortelių}}}} į „{deck}“",
+    "exportedWithFailures": "Eksportuota {count} {cardType, select, cloze {cloze} other {paprastų}} kortelių, {failed} nepavyko"
+  },
+  "ankiSync": {
+    "done": "Sinchronizuota {count, plural, one {{count} Anki kortelė} few {{count} Anki kortelės} many {{count} Anki kortelės} other {{count} Anki kortelių}} — atnaujinta {upgraded}{imported, plural, =0 {} other {, importuota {imported} iš Anki}}.",
+    "failed": "Nepavyko sinchronizuoti su Anki"
+  },
+  "ankiStatus": {
+    "noteId": "Anki kortelės ID: {noteId}",
+    "pushed": "Nusiųsta į Anki",
+    "synced": "Sinchronizuota",
+    "notSynced": "Nesinchronizuota"
+  },
+  "states": {
+    "new": "Naujas",
+    "level1": "1 lygis",
+    "level2": "2 lygis",
+    "level3": "3 lygis",
+    "level4": "4 lygis",
+    "known": "Žinomas",
+    "ignored": "Ignoruojamas"
+  },
+  "stats": {
+    "saved": "Išsaugoti įrašai",
+    "learning": "Mokomasi",
+    "known": "Žinomi",
+    "ignored": "Ignoruojami",
+    "knownGapNote": "{known, plural, one {{known} žinomas žodis} few {{known} žinomi žodžiai} many {{known} žinomo žodžio} other {{known} žinomų žodžių}}. Iš jų {savedKnown, plural, one {{savedKnown} yra išsaugotas įrašas} few {{savedKnown} yra išsaugoti įrašai} many {{savedKnown} yra išsaugoto įrašo} other {{savedKnown} yra išsaugotų įrašų}}. Sąrašas ir jo filtras „Žinomi“ rodo tik išsaugotus įrašus."
+  },
+  "detail": {
+    "confirmDelete": "Ar tikrai norite ištrinti šį žodyno įrašą?",
+    "phrase": "Frazė",
+    "word": "Žodis",
+    "close": "Uždaryti",
+    "translation": "Vertimas",
+    "contextSentence": "Konteksto sakinys",
+    "learningState": "Mokymosi būsena",
+    "added": "<label>Pridėta: </label><value>{date}</value>",
+    "reviewCount": "<label>Peržiūrų skaičius: </label><value>{count}</value>",
+    "syncedToAnki": "Sinchronizuota su Anki",
+    "syncedToAnkiNote": "Sinchronizuota su Anki (kortelė #{noteId})",
+    "deleting": "Trinama...",
+    "delete": "Ištrinti",
+    "cancel": "Atšaukti",
+    "saving": "Saugoma...",
+    "save": "Išsaugoti",
+    "edit": "Redaguoti"
+  },
+  "filters": {
+    "searchPlaceholder": "Ieškoti žodžių, vertimų ar sakinių...",
+    "allCollections": "Visi rinkiniai",
+    "savedByAssistant": "Išsaugota AI asistento",
+    "ankiLabel": "Anki sinchronizavimo būsena",
+    "state": {
+      "all": "Visi",
+      "learning": "Mokomasi"
+    },
+    "anki": {
+      "all": "Anki: visi",
+      "inAnki": "Anki",
+      "notInAnki": "Ne Anki"
+    }
+  },
+  "actions": {
+    "exporting": "Eksportuojama...",
+    "exportToAnki": "Eksportuoti į Anki ({count})",
+    "updating": "Atnaujinama...",
+    "markAsKnown": "Pažymėti kaip žinomus ({count})",
+    "deleting": "Trinama...",
+    "delete": "Ištrinti ({count})",
+    "confirmDelete": "Ar tikrai norite ištrinti {count} žodyno įrašų?",
+    "syncing": "Sinchronizuojama...",
+    "syncWithAnki": "Sinchronizuoti su Anki"
+  },
+  "list": {
+    "resultCount": "{shown} iš {total} įrašų{selected, plural, =0 {} other { (pasirinkta {selected})}}",
+    "selectAll": "Pasirinkti visus šiame puslapyje",
+    "wordPhrase": "Žodis / frazė",
+    "translation": "Vertimas",
+    "state": "Būsena",
+    "source": "Šaltinis",
+    "aiAssistant": "AI asistentas",
+    "dateAdded": "Pridėjimo data",
+    "anki": "Anki",
+    "loading": "Įkeliamas žodynas...",
+    "empty": "Žodyno įrašų dar nėra. Pradėkite skaityti, kad pridėtumėte žodžių!",
+    "noMatch": "Nė vienas įrašas neatitinka jūsų filtrų.",
+    "phrase": "frazė"
+  },
+  "exportModal": {
+    "title": "Eksportuoti į Anki",
+    "description": "Pasirinkta {count, plural, one {{count} žodis} few {{count} žodžiai} many {{count} žodžio} other {{count} žodžių}}. Pasirinkite kortelės tipą.",
+    "basic": "Paprasta",
+    "basicDescription": "Priekis / nugarėlė. Sakinys priekyje, vertimas nugarėlėje.",
+    "cloze": "Cloze",
+    "clozeDescription": "Žodis paslėptas sakinyje; prisiminkite jį iš konteksto.",
+    "cancel": "Atšaukti",
+    "confirm": "Eksportuoti {count, plural, one {{count} kortelę} few {{count} korteles} many {{count} kortelės} other {{count} kortelių}}"
+  },
+  "pagination": {
+    "label": "Žodyno puslapiavimas",
+    "rowsPerPage": "Eilučių per puslapį",
+    "range": "{from}–{to} iš {total}",
+    "page": "{page} puslapis iš {pageCount}",
+    "previous": "Ankstesnis puslapis",
+    "next": "Kitas puslapis"
+  }
+}

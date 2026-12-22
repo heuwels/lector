@@ -65,16 +65,17 @@ The skill and the prompt use the same procedure, [`deploy/AGENT-SETUP.md`](deplo
 
 ## Interface languages
 
-The interface is in English and in Spanish. Lector uses the language of the browser. To select a different language, open Settings, then Appearance.
+The interface is in English, Spanish and Lithuanian. Lector uses the language of the browser. To select a different language, open Settings, then Appearance.
 
 The first version of each translation is a machine translation. A person then reviews it. The table shows the progress. Run `npm run i18n:status` to update it. Read [docs/i18n.md](docs/i18n.md#review-a-translation) to record a review.
 
 <!-- i18n-status:start -->
 
-| Language       | Messages | Translated   | Reviewed by a person |
-| -------------- | -------- | ------------ | -------------------- |
-| English (`en`) | 1,589    | Source text  | Source text          |
-| Spanish (`es`) | 1,589    | 1,589 (100%) | 0 (0%)               |
+| Language          | Messages | Translated   | Reviewed by a person |
+| ----------------- | -------- | ------------ | -------------------- |
+| English (`en`)    | 1,593    | Source text  | Source text          |
+| Spanish (`es`)    | 1,593    | 1,593 (100%) | 0 (0%)               |
+| Lithuanian (`lt`) | 1,593    | 1,593 (100%) | 0 (0%)               |
 
 <!-- i18n-status:end -->
 

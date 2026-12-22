@@ -1,0 +1,101 @@
+{
+  "page": {
+    "heading": "Žurnalas",
+    "newEntry": "Naujas įrašas",
+    "newPageTitle": "Naujas puslapis",
+    "untitled": "Žurnalo puslapis",
+    "restoredNotice": "Lector rado šiame įrenginyje teksto, kurio serveris neturėjo. Tekstas grąžintas į redaktorių, ir Lector jį dabar išsaugo.",
+    "restoredNewNotice": "Lector rado šiame įrenginyje teksto puslapiui, kuris jau baigtas ar ištrintas. Tekstas dabar yra naujame puslapyje.",
+    "closeNotice": "Uždaryti",
+    "bodyPlaceholder": "Rašykite šios dienos žurnalo įrašą {language} kalba...",
+    "wordCount": "{count, plural, one {{count} žodis} few {{count} žodžiai} many {{count} žodžio} other {{count} žodžių}}",
+    "finish": "Baigti puslapį",
+    "finishing": "Baigiama...",
+    "finishAndCorrect": "Baigti ir gauti pataisymus",
+    "correcting": "Taisoma...",
+    "finishedHint": "Baigta. Pataisymai neprivalomi.",
+    "getCorrection": "Gauti AI pataisymus",
+    "correctedDraftNote": "Šis juodraštis turi pataisymų. Tekstas lieka toks pat, todėl pataisymai vis dar tinka.",
+    "saveFailed": "Nepavyko išsaugoti",
+    "correctionFailed": "Pataisymai nepavyko",
+    "revisionSaved": "Pataisyta versija išsaugota",
+    "deleteConfirm": "Ištrinti šį žurnalo įrašą?",
+    "deleteFailed": "Nepavyko ištrinti žurnalo įrašo"
+  },
+  "sidebar": {
+    "heading": "Ankstesni įrašai",
+    "emptyPage": "Tuščias puslapis",
+    "wordCount": "{count, plural, one {{count} žodis} few {{count} žodžiai} many {{count} žodžio} other {{count} žodžių}}",
+    "deleteEntry": "Ištrinti įrašą",
+    "today": "Šiandien",
+    "newPage": "Naujas puslapis",
+    "empty": "Įrašų dar nėra."
+  },
+  "status": {
+    "draft": "Juodraštis",
+    "finished": "Baigta",
+    "perfect": "Tobula",
+    "corrections": "{count, plural, one {{count} pataisymas} few {{count} pataisymai} many {{count} pataisymo} other {{count} pataisymų}}"
+  },
+  "correctionTypes": {
+    "grammar": "Gramatika",
+    "spelling": "Rašyba",
+    "wordChoice": "Žodžio pasirinkimas",
+    "wordOrder": "Žodžių tvarka",
+    "missingWord": "Trūksta žodžio",
+    "extraWord": "Nereikalingas žodis"
+  },
+  "corrections": {
+    "yourText": "Jūsų tekstas",
+    "hint": "Bakstelėkite pažymėtą žodį, kad pamatytumėte pataisymą.",
+    "corrected": "Pataisyta",
+    "count": "{count, plural, one {{count} pataisymas:} few {{count} pataisymai:} many {{count} pataisymo:} other {{count} pataisymų:}}",
+    "perfect": "Tobula. Pataisymų nėra."
+  },
+  "critique": {
+    "none": "Šis puslapis neturi kritikos. Nauji pataisymai ją parašys.",
+    "strengths": "Stiprybės",
+    "weaknesses": "Silpnosios vietos"
+  },
+  "notebook": {
+    "titleLabel": "Įrašo pavadinimas",
+    "older": "Senesnis",
+    "olderLabel": "Senesnis įrašas",
+    "newer": "Naujesnis",
+    "newerLabel": "Naujesnis įrašas",
+    "faces": {
+      "writing": "Jūsų rašymas",
+      "corrections": "Pataisymai",
+      "critique": "Kritika",
+      "revision": "Pataisyta versija"
+    }
+  },
+  "revision": {
+    "yourText": "Jūsų tekstas",
+    "corrected": "Pataisyta",
+    "heading": "Jūsų pataisyta versija",
+    "placeholder": "Parašykite puslapį iš naujo. Naudokitės pataisymais.",
+    "noModelNote": "Šis išsaugojimas nekviečia modelio.",
+    "saving": "Saugoma...",
+    "save": "Išsaugoti pataisytą versiją"
+  },
+  "saveState": {
+    "saving": "Saugoma…",
+    "saved": "Juodraštis išsaugotas",
+    "dirty": "Neišsaugoti pakeitimai",
+    "loadTheirs": "Įkelti naujesnę versiją",
+    "keepMine": "Palikti mano tekstą",
+    "signIn": "Prisijungti",
+    "openBilling": "Atidaryti atsiskaitymą",
+    "retry": "Bandyti dar kartą"
+  },
+  "saveFailure": {
+    "offline": "Neišsaugota. Nėra ryšio. {kept, select, yes {Tekstas lieka šiame įrenginyje.} other {Šis įrenginys negali išsaugoti kopijos. Neuždarykite skirtuko.}}",
+    "signedOut": "Neišsaugota. Jūsų sesija baigėsi. {kept, select, yes {Tekstas lieka šiame įrenginyje.} other {Šis įrenginys negali išsaugoti kopijos. Neuždarykite skirtuko.}}",
+    "subscription": "Neišsaugota. Jūsų prenumerata neaktyvi. {kept, select, yes {Tekstas lieka šiame įrenginyje.} other {Šis įrenginys negali išsaugoti kopijos. Neuždarykite skirtuko.}}",
+    "planLimit": "Neišsaugota. Pasiekėte plano limitą. {kept, select, yes {Tekstas lieka šiame įrenginyje.} other {Šis įrenginys negali išsaugoti kopijos. Neuždarykite skirtuko.}}",
+    "conflict": "Šis puslapis pasikeitė kitame skirtuke ar kitame įrenginyje.",
+    "refused": "Neišsaugota. Serveris atmetė tekstą ({reason}). {kept, select, yes {Tekstas lieka šiame įrenginyje.} other {Šis įrenginys negali išsaugoti kopijos. Neuždarykite skirtuko.}}",
+    "noId": "Nėra ID"
+  }
+}

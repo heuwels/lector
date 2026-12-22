@@ -33,7 +33,7 @@ const START = '<!-- i18n-status:start -->';
 const END = '<!-- i18n-status:end -->';
 
 /** The English name of each locale, for the README. */
-const LOCALE_LABELS = { en: 'English', es: 'Spanish' };
+const LOCALE_LABELS = { en: 'English', es: 'Spanish', lt: 'Lithuanian' };
 
 function leaves(tree, prefix = '') {
   return Object.entries(tree).flatMap(([key, value]) =>

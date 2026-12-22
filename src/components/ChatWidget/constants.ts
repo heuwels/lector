@@ -112,6 +112,11 @@ export const EXAMPLE_PROMPTS: Record<LanguageCode, string[]> = {
     'What is the difference between the imperfect and the perfect?',
     'When do I use the ablative versus the accusative?',
   ],
+  lt: [
+    'How do the Lithuanian noun cases work, and when do I use the genitive?',
+    'What is the difference between "būti" and "būti" forms like "yra" and "būna"?',
+    'How do the verb endings change between the present and the past tense?',
+  ],
   nb: [
     'How does the definite suffix work, as in "hus" → "huset" → "husene"?',
     'When do I use "en", "ei", and "et"?',

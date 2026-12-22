@@ -1,4 +1,4 @@
-export const LOCALES = ['en', 'es'] as const;
+export const LOCALES = ['en', 'es', 'lt'] as const;
 
 export type Locale = (typeof LOCALES)[number];
 
@@ -13,6 +13,7 @@ export const PARTIAL_LOCALES: readonly Locale[] = [];
 export const LOCALE_NAMES: Record<Locale, string> = {
   en: 'English',
   es: 'Español',
+  lt: 'Lietuvių',
 };
 
 /** The direction of a run of text. */
@@ -26,6 +27,7 @@ export type TextDirection = 'ltr' | 'rtl';
 export const LOCALE_DIRECTIONS: Record<Locale, TextDirection> = {
   en: 'ltr',
   es: 'ltr',
+  lt: 'ltr',
 };
 
 export function localeDirection(locale: Locale): TextDirection {
