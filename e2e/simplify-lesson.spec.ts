@@ -8,7 +8,11 @@ const PARAGRAPHS = [
   'Die bejaarde visserman het moeisaam na die hawe gestrompel.',
   'Daarna het hy sy verweerde bootjie losgemaak.',
 ];
-const SIMPLE = ['Die ou man loop na die see.', 'Hy vat sy boot.'];
+// Long enough that the app does not take them for a summary.
+const SIMPLE = [
+  'Die ou man loop na die see en dit is ver en baie swaar.',
+  'Hy vat sy boot en hy maak dit los.',
+];
 
 async function cleanUp(page: Page) {
   const res = await page.request.get(apiUrl('/api/collections?language=af'));
@@ -70,7 +74,10 @@ test.describe('Simplify a lesson', () => {
           const prompt = JSON.parse(body || '{}').messages?.[0]?.content ?? '';
           const ids = [...prompt.matchAll(/<paragraph id="(\d+)">/g)].map((match) => match[1]);
           const answer = Object.fromEntries(
-            ids.map((id, i) => [id, prompt.includes('Paragraaf') ? `Kort sin ${id}.` : SIMPLE[i]]),
+            ids.map((id, i) => [
+              id,
+              prompt.includes('Paragraaf') ? `Kort sin ${id}. ${'kort '.repeat(60)}` : SIMPLE[i],
+            ]),
           );
           res.writeHead(healthy ? 200 : 400, { 'Content-Type': 'application/json' });
           const message = { role: 'assistant', content: JSON.stringify(answer) };

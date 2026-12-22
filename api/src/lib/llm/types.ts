@@ -17,7 +17,8 @@ export type LLMTask =
   | 'phrase-simple'
   | 'phrase-rich'
   | 'chat'
-  | 'word-classification';
+  | 'word-classification'
+  | 'simplify';
 
 /** Cost-safe, text-free telemetry for one upstream provider attempt. */
 export interface LLMUsageEvent {

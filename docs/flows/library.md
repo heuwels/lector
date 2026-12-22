@@ -194,12 +194,14 @@ flowchart TD
 1. The learner selects `Simplify` in the reader. The API sets `lessons.simplifiedStatus` to `pending`.
 2. `selectRun` takes up to 15,000 characters, from the reading position on. An EPUB chapter is one lesson, so most chapters need one run. `Simplify more` takes the next part.
 3. `splitParagraphs` divides the lesson. Headings, code and images stay the same.
-4. Each LLM call rewrites up to 3,000 characters. The prompt gives the CEFR level of the learner and the unknown words of each paragraph. The LLM keeps one to five of them, about 2% of the words. The learner then has new words to learn.
-5. A second call rewrites the paragraphs that stay below 98% known words. The better version wins.
+4. Each LLM call rewrites up to 3,000 characters. The limit is 1,500 characters for Chinese and Japanese. The prompt gives the CEFR level of the learner and the unknown words of each paragraph. It also gives the known words, if there are 4,000 or fewer. The LLM keeps one to five of them, about 2% of the words. The learner then has new words to learn.
+5. A second call rewrites the paragraphs that stay below 98% known words. It also rewrites the paragraphs that lost more than 40% of their length. A full rewrite wins over a summary. Then the version with more known words wins. If both versions lose more than 60% of the length, the original stays.
 6. The queue saves the progress after each batch. The reader polls every 2 seconds, then shows the simplified text.
 
 - Each call counts against `llmRequestsPerMonth`. A failure refunds it. The learner can continue a job that stopped.
-- If the learner knows less than half of the words, the prompt has no word list. There is no second call.
+- If the learner knows less than 60% of the words, the prompt has no word list. A second call then rewrites only the paragraphs that became too short.
+- Names and numbers count as known words here. The app does not find names in German, because German writes each noun with a capital.
+- The call asks the model for no thinking. Some models use most of their time and tokens on it.
 - `lessons.simplified` holds a hash of the lesson text. After an edit, the hash is different and the reader ignores the old version.
 - The simplified version of a YouTube lesson has no timestamps. The original keeps them.
 - The data takeout does not carry the simplified text.

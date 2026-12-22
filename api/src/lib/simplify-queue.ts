@@ -137,7 +137,7 @@ export async function processLesson(
   };
 
   try {
-    for (const batch of pendingBatches(simplified)) {
+    for (const batch of pendingBatches(simplified, lang)) {
       const originals = new Map(batch.map((i) => [i, simplified.paragraphs[i].original]));
       const answers = await simplifyBatch(complete, lang, learner, originals);
       for (const [i, original] of originals) {

@@ -12,7 +12,16 @@ import {
   resetStaleSimplify,
   textWithSimplified,
 } from './simplify-queue';
-import { parseSimplified, pendingBatches, selectRun, splitParagraphs } from './text-simplify';
+import {
+  buildSimplifyPrompt,
+  findNames,
+  learnerWords,
+  parseSimplified,
+  pendingBatches,
+  selectRun,
+  simplifyBatch,
+  splitParagraphs,
+} from './text-simplify';
 
 const TS = '2026-01-01T00:00:00Z';
 const ROW = { userId: 'local', id: 'l1', language: 'af' };
@@ -72,6 +81,8 @@ const texts = () => describeSimplified('local', 'l1', 'af')?.paragraphs?.map((p)
 
 const ids = (prompt: string) =>
   [...prompt.matchAll(/<paragraph id="(\d+)">/g)].map((match) => match[1]);
+// Long enough to be a rewrite of the test paragraphs, and not a summary.
+const SHORTER = 'kort '.repeat(180).trim();
 const answerAll = (text: string) => (prompt: string) =>
   Object.fromEntries(ids(prompt).map((id) => [id, text]));
 
@@ -160,6 +171,82 @@ test('drops an answer that is empty, too long, or not text', () => {
   expect([...parseSimplified(raw, originals)]).toEqual([[1, 'Die kat.']]);
 });
 
+describe('names', () => {
+  test('are the words that have a capital inside a sentence, and never lack one', () => {
+    const text =
+      'Die berg is hoog. Ons sien Tafelberg en Kaapstad. Hoog bo is Die wolk, die wit een.';
+    expect([...findNames(text, 'af')].sort()).toEqual(['kaapstad', 'tafelberg']);
+  });
+
+  test('are not guessed in German, which writes each noun with a capital', () => {
+    expect(findNames('Er sieht den Berg und Gregor.', 'de').size).toBe(0);
+  });
+
+  test('and numbers do not count as words that the learner must know', () => {
+    const { isKnown } = learnerWords(new Map(), 'Ons sien Tafelberg in 1998.', 'af');
+    expect(['tafelberg', '1998', 'sien'].map(isKnown)).toEqual([true, true, false]);
+  });
+});
+
+describe('prompt vocabulary', () => {
+  const prompt = (count: number) =>
+    buildSimplifyPrompt(
+      'Afrikaans',
+      {
+        level: 'B1',
+        knownWords: Array.from({ length: count }, (_, i) => `woord${i}`),
+        useWordLists: true,
+      },
+      [{ id: 0, text: 'Teks.', unknown: [], keep: 1 }],
+    );
+
+  test('holds each known word of a small vocabulary', () => {
+    expect(prompt(4000)).toContain('woord3999');
+  });
+
+  test('gives only the size of a large one', () => {
+    expect(prompt(4001)).not.toContain('woord1 ');
+    expect(prompt(4001)).toContain('about 4001 word forms');
+  });
+});
+
+describe('a rewrite that is a summary', () => {
+  const original = 'een twee drie vier vyf ses sewe agt nege tien';
+  const learner = learnerWords(
+    new Map(original.split(' ').map((word) => [word, 'known'])),
+    original,
+    'af',
+  );
+  const run = async (...answers: string[]) => {
+    const prompts: string[] = [];
+    const provider = {
+      complete: async (request: CompletionOptions) => {
+        prompts.push(request.messages[0].content);
+        return JSON.stringify({ 0: answers[prompts.length - 1] });
+      },
+    } as unknown as LLMProvider;
+    const result = await simplifyBatch(
+      (call) => call(provider),
+      'af',
+      learner,
+      new Map([[0, original]]),
+    );
+    return { text: result.get(0), prompts };
+  };
+
+  test('gets a second try, and loses to a full rewrite with more new words', async () => {
+    const full = 'een twee drie vier nuut ses sewe agt nege tien';
+    const { text, prompts } = await run('een twee drie vier vyf', full);
+    expect(prompts).toHaveLength(2);
+    expect(prompts[1]).toContain('left out too much');
+    expect(text).toBe(full);
+  });
+
+  test('does not replace the original when both tries lose most of the text', async () => {
+    expect((await run('een twee', 'een')).text).toBe(original);
+  });
+});
+
 describe('simplify queue', () => {
   beforeEach(reset);
   afterEach(reset);
@@ -223,7 +310,7 @@ describe('simplify queue', () => {
 
   test('a learner with few known words gets a level, no word list, and one call', async () => {
     seed('Die kat slaap rustig vandag.');
-    const { deps, calls } = stubDeps(answerAll('Die kat slaap.'));
+    const { deps, calls } = stubDeps(answerAll('Die kat slaap goed.'));
     await runLesson(deps);
     expect(calls.prompts).toHaveLength(1);
     expect(calls.prompts[0]).toContain('level A1');
@@ -235,7 +322,7 @@ describe('simplify queue', () => {
     seed([long('een'), long('twee'), long('drie')].join('\n\n'));
     const log = spyOn(console, 'error').mockImplementation(() => {});
     const broken = stubDeps((prompt, call) =>
-      call === 2 ? Promise.reject(new Error('down')) : answerAll('Kort.')(prompt),
+      call === 2 ? Promise.reject(new Error('down')) : answerAll(SHORTER)(prompt),
     );
     await runLesson(broken.deps);
     log.mockRestore();
@@ -245,28 +332,28 @@ describe('simplify queue', () => {
     expect(partial.done).toBeGreaterThan(0);
     expect(partial.done).toBeLessThan(partial.total);
 
-    const retry = stubDeps(answerAll('Kort.'));
+    const retry = stubDeps(answerAll(SHORTER));
     await runLesson(retry.deps);
     expect(retry.calls.prompts.flatMap(ids)).toHaveLength(partial.total - partial.done);
-    expect(new Set(texts())).toEqual(new Set(['Kort.']));
+    expect(new Set(texts())).toEqual(new Set([SHORTER]));
     expect(status()).toBeNull();
   });
 
   test('a second run adds to the first, and keeps the text between them', async () => {
     const book = Array.from({ length: 40 }, (_, i) => `Par ${i} ${'lank '.repeat(200)}`.trim());
     seed(book.join('\n\n'));
-    const { deps } = stubDeps(answerAll('Kort.'));
+    const { deps } = stubDeps(answerAll(SHORTER));
     await runLesson(deps, 0.5);
     expect(describeSimplified('local', 'l1', 'af')).toMatchObject({ status: null, hasMore: true });
     expect(
       texts()!
-        .map((text) => text === 'Kort.')
+        .map((text) => text === SHORTER)
         .indexOf(true),
     ).toBe(20);
-    expect(texts()!.filter((text) => text === 'Kort.')).toHaveLength(14);
+    expect(texts()!.filter((text) => text === SHORTER)).toHaveLength(14);
     await runLesson(deps, 0);
-    expect(texts()![0]).toBe('Kort.');
-    expect(texts()![20]).toBe('Kort.');
+    expect(texts()![0]).toBe(SHORTER);
+    expect(texts()![20]).toBe(SHORTER);
     expect(texts()![19]).toBe(book[19]);
   });
 

@@ -25,6 +25,7 @@ const QUICK_TASKS: ReadonlySet<LLMTask> = new Set([
   'word-gloss',
   'phrase-simple',
   'context-simple',
+  'simplify',
 ]);
 
 type RequestFields = Record<string, unknown>;
