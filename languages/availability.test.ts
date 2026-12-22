@@ -16,9 +16,9 @@ describe('pack availability', () => {
     delete process.env[PREVIEW_LANGUAGES_ENV];
   });
 
-  it('English is the only hidden pack', () => {
+  it('no pack is hidden', () => {
     const hidden = getAllLanguages().filter((lang) => lang.availability === 'hidden');
-    expect(hidden.map((lang) => lang.code)).toEqual(['en']);
+    expect(hidden).toEqual([]);
   });
 
   it('every pack declares a known availability or none', () => {
@@ -27,19 +27,13 @@ describe('pack availability', () => {
     }
   });
 
-  it('a hidden pack is not selectable by default', () => {
-    expect(isLanguageSelectable('en', [])).toBe(false);
-    expect(selectableLanguages([])).not.toContain('en');
+  it('English is selectable, like every other live pack', () => {
+    expect(isLanguageSelectable('en', [])).toBe(true);
+    expect(selectableLanguages([])).toContain('en');
   });
 
-  it('a hidden pack is selectable when the preview list names it', () => {
-    expect(isLanguageSelectable('en', ['en'])).toBe(true);
-    expect(selectableLanguages(['en'])).toContain('en');
-  });
-
-  it('the live packs are unchanged', () => {
-    const live = Object.keys(LANGUAGES).filter((code) => code !== 'en');
-    expect(selectableLanguages([])).toEqual(live);
+  it('the live packs are every registry pack', () => {
+    expect(selectableLanguages([])).toEqual(Object.keys(LANGUAGES));
     expect(selectableLanguages(['en'])).toEqual(Object.keys(LANGUAGES));
   });
 
@@ -56,16 +50,16 @@ describe('pack availability', () => {
   });
 
   it('reads the preview list from the env when no list is passed', () => {
-    expect(isLanguageSelectable('en')).toBe(false);
+    expect(isLanguageSelectable('en')).toBe(true);
     process.env[PREVIEW_LANGUAGES_ENV] = 'en';
     expect(previewLanguages()).toEqual(['en']);
     expect(isLanguageSelectable('en')).toBe(true);
   });
 });
 
-// English is also the built-in gloss language (#583). The hidden `en` study
-// pack must not change any gloss answer for current users.
-describe('the hidden English pack and the gloss language', () => {
+// English is also the built-in gloss language (#583). The `en` study pack
+// must not change any gloss answer for current users.
+describe('the English pack and the gloss language', () => {
   it('the English pack can gloss, like the built-in gloss language', () => {
     expect(LANGUAGES.en.canGloss).toBe(true);
     expect(isGlossLanguageCode('en')).toBe(true);
@@ -75,9 +69,5 @@ describe('the hidden English pack and the gloss language', () => {
   it('the list of gloss languages beside English never repeats English', () => {
     expect(glossLanguagesBesideEnglish()).not.toContain('en');
     expect(glossLanguagesBesideEnglish()).toContain('es');
-  });
-
-  it('a gloss language does not make the English pack selectable', () => {
-    expect(isLanguageSelectable('en')).toBe(false);
   });
 });

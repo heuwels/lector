@@ -33,6 +33,7 @@ const HE_TATOEBA_IDS = [2301, 2302];
 const GD_TATOEBA_IDS = [2401, 2402];
 const TL_TATOEBA_IDS = [2501, 2502];
 const VI_TATOEBA_IDS = [2601];
+const EN_TATOEBA_IDS = [2701, 2702];
 const GRC_VERSE_IDS = [40010010, 40030160];
 const HBO_VERSE_IDS = [10010010, 10010020];
 
@@ -690,6 +691,31 @@ mock.module('../lib/sentence-bank-he.json', () => ({
   ],
 }));
 
+// The English bank carries Lithuanian translations, the gloss language of the
+// en-lt pair. Two rows prove the translation reaches the row unaltered.
+mock.module('../lib/sentence-bank-en.json', () => ({
+  default: [
+    {
+      id: 2701,
+      text: 'The dog runs in the garden.',
+      translation: 'Šuo bėga sode.',
+      clozeWord: 'dog',
+      clozeIndex: 1,
+      wordRank: 40,
+      collection: 'top500',
+    },
+    {
+      id: 2702,
+      text: 'I bought a new book yesterday.',
+      translation: 'Vakar nusipirkau naują knygą.',
+      clozeWord: 'book',
+      clozeIndex: 4,
+      wordRank: 300,
+      collection: 'top500',
+    },
+  ],
+}));
+
 const { default: app } = await import('../routes/cloze');
 
 function setActiveLanguage(code: string) {
@@ -701,7 +727,7 @@ function setActiveLanguage(code: string) {
 
 function reset() {
   db.prepare(
-    `DELETE FROM clozeSentences WHERE tatoebaSentenceId IN (${[...TATOEBA_IDS, ...DE_TATOEBA_IDS, ...EO_TATOEBA_IDS, ...FR_TATOEBA_IDS, ...IT_TATOEBA_IDS, ...NL_TATOEBA_IDS, ...PT_TATOEBA_IDS, ...RU_TATOEBA_IDS, ...TR_TATOEBA_IDS, ...UK_TATOEBA_IDS, ...PL_TATOEBA_IDS, ...CS_TATOEBA_IDS, ...ID_TATOEBA_IDS, ...SV_TATOEBA_IDS, ...LA_TATOEBA_IDS, ...HI_TATOEBA_IDS, ...EL_TATOEBA_IDS, ...FI_TATOEBA_IDS, ...HU_TATOEBA_IDS, ...NB_TATOEBA_IDS, ...HE_TATOEBA_IDS, ...GD_TATOEBA_IDS, ...TL_TATOEBA_IDS, ...VI_TATOEBA_IDS, ...GRC_VERSE_IDS].join(',')}) OR id IN (?, ?)`,
+    `DELETE FROM clozeSentences WHERE tatoebaSentenceId IN (${[...TATOEBA_IDS, ...DE_TATOEBA_IDS, ...EO_TATOEBA_IDS, ...FR_TATOEBA_IDS, ...IT_TATOEBA_IDS, ...NL_TATOEBA_IDS, ...PT_TATOEBA_IDS, ...RU_TATOEBA_IDS, ...TR_TATOEBA_IDS, ...UK_TATOEBA_IDS, ...PL_TATOEBA_IDS, ...CS_TATOEBA_IDS, ...ID_TATOEBA_IDS, ...SV_TATOEBA_IDS, ...LA_TATOEBA_IDS, ...HI_TATOEBA_IDS, ...EL_TATOEBA_IDS, ...FI_TATOEBA_IDS, ...HU_TATOEBA_IDS, ...NB_TATOEBA_IDS, ...HE_TATOEBA_IDS, ...GD_TATOEBA_IDS, ...TL_TATOEBA_IDS, ...VI_TATOEBA_IDS, ...EN_TATOEBA_IDS, ...GRC_VERSE_IDS].join(',')}) OR id IN (?, ?)`,
   ).run(MINED_ID, STORED_MINED_ID);
   db.prepare("DELETE FROM settings WHERE key = 'targetLanguage'").run();
 }
@@ -1329,6 +1355,22 @@ describe('POST /api/cloze/seed — lazy per-language bank', () => {
       .get(VI_TATOEBA_IDS[0]) as Record<string, unknown>;
     expect(row).toMatchObject({ language: 'vi', clozeWord: 'học sinh.', clozeIndex: 2 });
     expect(JSON.parse(row.tokens as string)).toEqual(['Tôi', 'là', 'học sinh.']);
+  });
+
+  test('seeds the English bank with its Lithuanian translation', async () => {
+    setActiveLanguage('en');
+    const res = await app.request('/seed', { method: 'POST' });
+    expect(((await res.json()) as { seeded: number }).seeded).toBe(2);
+
+    const rows = db
+      .prepare(
+        `SELECT language, clozeWord, translation FROM clozeSentences WHERE tatoebaSentenceId IN (${EN_TATOEBA_IDS.join(',')}) ORDER BY wordRank`,
+      )
+      .all() as { language: string; clozeWord: string; translation: string }[];
+    expect(rows).toEqual([
+      { language: 'en', clozeWord: 'dog', translation: 'Šuo bėga sode.' },
+      { language: 'en', clozeWord: 'book', translation: 'Vakar nusipirkau naują knygą.' },
+    ]);
   });
 
   test('seeds the Norwegian bank under nb, isolated from Hungarian', async () => {

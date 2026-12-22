@@ -16,7 +16,7 @@ The gloss language is the language of meanings, translations and tutor explanati
 - One resolver, `resolveGlossLanguage`, picks it for each study language. See [Settings: Gloss language](flows/settings.md#gloss-language).
 - The prompts, the journal tutor, the chat tutor, the sentence breakdown and the Tatoeba route all use it.
 - Each deployment offers English and every pack with `canGloss: true`. The preview gate is gone since #584.
-- The sentence banks hold English meanings only. The curated dictionaries hold English meanings, with one exception. The build can write a pair dictionary from a non-English Wiktionary edition (#586). `dictionary-en-es.db` holds English words with Spanish meanings. When the gloss language for English is Spanish, the lookup reads it.
+- The sentence banks hold English meanings, with one exception: the English bank carries Lithuanian translations, for the `en-lt` pair. The curated dictionaries hold English meanings, with one exception. The build can write a pair dictionary from a non-English Wiktionary edition (#586). `dictionary-en-es.db` holds English words with Spanish meanings. When the gloss language for English is Spanish, the lookup reads it.
 - `vocab.translation` does not record its gloss language. The classifier therefore does not label the language of that text.
 
 ## Verdict
@@ -36,8 +36,8 @@ A pack that is not ready for learners can ship hidden. Set `availability: 'hidde
 - The setup page and the add choices do not show a hidden pack.
 - The gate is for the interface only. The API accepts a hidden pack. A hidden pack stays a full registry pack, so its rows tokenize, export and restore.
 - An account that already uses a hidden pack keeps it. The app does not change to another language.
-- Set `LECTOR_PREVIEW_LANGUAGES=en` on a test deployment to show a hidden pack in the pickers. The browser reads it from `/__env.js`.
-- English (`en`) is hidden until a gloss pair works. It has no dictionary and no cloze bank yet.
+- Set `LECTOR_PREVIEW_LANGUAGES=<code>` on a test deployment to show a hidden pack in the pickers. The browser reads it from `/__env.js`.
+- No pack is hidden today. English (`en`) was the last one, until its Lithuanian pair dictionary and cloze bank landed.
 
 To add a pack, follow the steps at the top of `languages/registry.ts`. Start the pack as hidden. When the pack has a dictionary and a gloss path, change it to live.
 
