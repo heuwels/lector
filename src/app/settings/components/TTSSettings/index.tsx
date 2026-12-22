@@ -1,6 +1,14 @@
 import { Button } from '@/components/ui/button';
 import { useTranslations } from '@/i18n';
-import { getTTSMode, isGoogleTTSConfigured, setTTSMode, speak, TTSMode } from '@/lib/tts';
+import {
+  getSpeakOnWordClick,
+  getTTSMode,
+  isGoogleTTSConfigured,
+  setSpeakOnWordClick,
+  setTTSMode,
+  speak,
+  TTSMode,
+} from '@/lib/tts';
 import { lectorMode } from '@/lib/api-base';
 import { getEntitlements } from '@/lib/data-layer';
 import { useActiveLanguage } from '@/utils/hooks';
@@ -11,6 +19,7 @@ import SpeechServerSettings from './SpeechServerSettings';
 export default function TTSSettings() {
   const t = useTranslations('settings.tts');
   const [ttsSpeed, setTTSSpeed] = useState(1);
+  const [speakOnWordClick, setSpeakOnWordClickState] = useState(true);
   const activeLang = useActiveLanguage();
   const [currentTTSMode, setCurrentTTSMode] = useState<TTSMode>('browser');
   const [googleTTSAvailable, setGoogleTTSAvailable] = useState<boolean | null>(null);
@@ -27,6 +36,7 @@ export default function TTSSettings() {
     const init = async () => {
       setCurrentTTSMode(getTTSMode());
       setTTSSpeed(parseFloat(localStorage.getItem(SETTINGS_KEYS.TTS_SPEED) || '1.0'));
+      setSpeakOnWordClickState(getSpeakOnWordClick());
 
       // eSpeak-only languages skip the managed-voice probe entirely: the
       // Google mode/upsell UI is hidden, and probing /api/tts would just
@@ -60,6 +70,11 @@ export default function TTSSettings() {
   const handleTTSModeChanged = (ttsMode: TTSMode) => {
     setCurrentTTSMode(ttsMode);
     setTTSMode(ttsMode);
+  };
+
+  const handleSpeakOnWordClickChanged = (enabled: boolean) => {
+    setSpeakOnWordClickState(enabled);
+    setSpeakOnWordClick(enabled);
   };
 
   const handleTTSSpeedChanged = (e: ChangeEvent<HTMLInputElement>) => {
@@ -152,6 +167,29 @@ export default function TTSSettings() {
           )}
         </div>
       )}
+
+      <div>
+        <label className="block text-sm font-medium text-foreground">
+          {t('speakOnWordClickLabel')}
+        </label>
+        <p className="mb-2 text-xs text-muted-foreground">{t('speakOnWordClickHint')}</p>
+        <div className="flex gap-2">
+          <Button
+            onClick={() => handleSpeakOnWordClickChanged(true)}
+            variant={speakOnWordClick ? 'default' : 'secondary'}
+            data-testid="speak-on-word-click-on"
+          >
+            {t('speakOnWordClickOn')}
+          </Button>
+          <Button
+            onClick={() => handleSpeakOnWordClickChanged(false)}
+            variant={speakOnWordClick ? 'secondary' : 'default'}
+            data-testid="speak-on-word-click-off"
+          >
+            {t('speakOnWordClickOff')}
+          </Button>
+        </div>
+      </div>
 
       {/* Always shown for a server language, also when the voice test fails:
           a wrong model or voice is what the learner must be able to correct. */}

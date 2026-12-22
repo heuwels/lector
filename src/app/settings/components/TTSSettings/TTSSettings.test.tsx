@@ -80,4 +80,18 @@ describe('TTS settings of the language packs', () => {
     expect(hasButton(html, 'Managed voice')).toBe(false);
     expect(hasButton(html, 'Test Voice')).toBe(false);
   });
+
+  it('offers the speak-on-word-click toggle with On selected by default', () => {
+    const html = render('af');
+    expect(html).toContain('data-testid="speak-on-word-click-on"');
+    expect(html).toContain('data-testid="speak-on-word-click-off"');
+    // The default is On: the selected button carries the primary fill, the
+    // other one the secondary outline.
+    const on = html.match(/<button[^>]*data-testid="speak-on-word-click-on"[^>]*>/)?.[0] ?? '';
+    const off = html.match(/<button[^>]*data-testid="speak-on-word-click-off"[^>]*>/)?.[0] ?? '';
+    expect(on).toContain('bg-primary');
+    expect(on).not.toContain('bg-secondary');
+    expect(off).toContain('bg-secondary');
+    expect(off).not.toContain('bg-primary');
+  });
 });

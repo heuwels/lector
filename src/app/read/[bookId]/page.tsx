@@ -50,7 +50,7 @@ import {
   cacheAcceptedTranslation,
   type ExpandedDictionaryEntry,
 } from '@/lib/dictionary-client';
-import { speak } from '@/lib/tts';
+import { getSpeakOnWordClick, speak } from '@/lib/tts';
 import { isComposing } from '@/lib/keyboard';
 import {
   foldWord,
@@ -502,7 +502,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       const requestId = ++translationRequestId.current;
 
       const wordsToSpeak = word.split(/\s+/).slice(0, 15).join(' ');
-      speak(wordsToSpeak);
+      if (getSpeakOnWordClick()) speak(wordsToSpeak);
 
       // Open popup immediately in loading state so keyboard shortcuts (K/X) are responsive
       setWordPanel({

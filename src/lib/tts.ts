@@ -66,9 +66,25 @@ let audioElement: HTMLAudioElement | null = null;
 // LocalStorage keys
 const VOICE_PREF_KEY = 'lector-tts-voice';
 const TTS_MODE_KEY = 'lector-tts-mode';
+const SPEAK_ON_CLICK_KEY = 'lector-tts-speak-on-click';
 
 // TTS modes
 export type TTSMode = 'google' | 'browser';
+
+/**
+ * Whether tapping a word speaks it. A device preference, like the TTS mode:
+ * the explicit speaker buttons always work, this gates only the automatic
+ * speech a word tap triggers. On by default, so current readers hear no change.
+ */
+export function getSpeakOnWordClick(): boolean {
+  if (typeof window === 'undefined') return true;
+  return localStorage.getItem(SPEAK_ON_CLICK_KEY) !== '0';
+}
+
+export function setSpeakOnWordClick(enabled: boolean): void {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(SPEAK_ON_CLICK_KEY, enabled ? '1' : '0');
+}
 
 /**
  * Check if the browser supports the Web Speech API
