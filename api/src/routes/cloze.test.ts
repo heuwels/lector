@@ -32,6 +32,7 @@ const NB_TATOEBA_IDS = [2201, 2202];
 const HE_TATOEBA_IDS = [2301, 2302];
 const GD_TATOEBA_IDS = [2401, 2402];
 const TL_TATOEBA_IDS = [2501, 2502];
+const VI_TATOEBA_IDS = [2601];
 const GRC_VERSE_IDS = [40010010, 40030160];
 const HBO_VERSE_IDS = [10010010, 10010020];
 
@@ -628,6 +629,21 @@ mock.module('../lib/sentence-bank-tl.json', () => ({
   ],
 }));
 
+mock.module('../lib/sentence-bank-vi.json', () => ({
+  default: [
+    {
+      id: 2601,
+      text: 'Tôi là học sinh.',
+      translation: 'I am a student.',
+      clozeWord: 'học sinh.',
+      clozeIndex: 2,
+      tokens: ['Tôi', 'là', 'học sinh.'],
+      wordRank: 40,
+      collection: 'top500',
+    },
+  ],
+}));
+
 mock.module('../lib/sentence-bank-gd.json', () => ({
   default: [
     {
@@ -685,7 +701,7 @@ function setActiveLanguage(code: string) {
 
 function reset() {
   db.prepare(
-    `DELETE FROM clozeSentences WHERE tatoebaSentenceId IN (${[...TATOEBA_IDS, ...DE_TATOEBA_IDS, ...EO_TATOEBA_IDS, ...FR_TATOEBA_IDS, ...IT_TATOEBA_IDS, ...NL_TATOEBA_IDS, ...PT_TATOEBA_IDS, ...RU_TATOEBA_IDS, ...TR_TATOEBA_IDS, ...UK_TATOEBA_IDS, ...PL_TATOEBA_IDS, ...CS_TATOEBA_IDS, ...ID_TATOEBA_IDS, ...SV_TATOEBA_IDS, ...LA_TATOEBA_IDS, ...HI_TATOEBA_IDS, ...EL_TATOEBA_IDS, ...FI_TATOEBA_IDS, ...HU_TATOEBA_IDS, ...NB_TATOEBA_IDS, ...HE_TATOEBA_IDS, ...GD_TATOEBA_IDS, ...TL_TATOEBA_IDS, ...GRC_VERSE_IDS].join(',')}) OR id IN (?, ?)`,
+    `DELETE FROM clozeSentences WHERE tatoebaSentenceId IN (${[...TATOEBA_IDS, ...DE_TATOEBA_IDS, ...EO_TATOEBA_IDS, ...FR_TATOEBA_IDS, ...IT_TATOEBA_IDS, ...NL_TATOEBA_IDS, ...PT_TATOEBA_IDS, ...RU_TATOEBA_IDS, ...TR_TATOEBA_IDS, ...UK_TATOEBA_IDS, ...PL_TATOEBA_IDS, ...CS_TATOEBA_IDS, ...ID_TATOEBA_IDS, ...SV_TATOEBA_IDS, ...LA_TATOEBA_IDS, ...HI_TATOEBA_IDS, ...EL_TATOEBA_IDS, ...FI_TATOEBA_IDS, ...HU_TATOEBA_IDS, ...NB_TATOEBA_IDS, ...HE_TATOEBA_IDS, ...GD_TATOEBA_IDS, ...TL_TATOEBA_IDS, ...VI_TATOEBA_IDS, ...GRC_VERSE_IDS].join(',')}) OR id IN (?, ?)`,
   ).run(MINED_ID, STORED_MINED_ID);
   db.prepare("DELETE FROM settings WHERE key = 'targetLanguage'").run();
 }
@@ -1300,6 +1316,19 @@ describe('POST /api/cloze/seed — lazy per-language bank', () => {
       { language: 'tl', clozeWord: 'bahay' },
       { language: 'tl', clozeWord: 'libro.' },
     ]);
+  });
+
+  test('seeds the Vietnamese bank with a compound as one token', async () => {
+    setActiveLanguage('vi');
+    const res = await app.request('/seed', { method: 'POST' });
+    expect(((await res.json()) as { seeded: number }).seeded).toBe(1);
+    const row = db
+      .prepare(
+        'SELECT language, clozeWord, clozeIndex, tokens FROM clozeSentences WHERE tatoebaSentenceId = ?',
+      )
+      .get(VI_TATOEBA_IDS[0]) as Record<string, unknown>;
+    expect(row).toMatchObject({ language: 'vi', clozeWord: 'học sinh.', clozeIndex: 2 });
+    expect(JSON.parse(row.tokens as string)).toEqual(['Tôi', 'là', 'học sinh.']);
   });
 
   test('seeds the Norwegian bank under nb, isolated from Hungarian', async () => {

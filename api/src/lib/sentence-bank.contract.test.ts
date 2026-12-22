@@ -32,6 +32,8 @@ const banks = fs
 // must ship them (#289 4.3); every other pack must not, because the reader
 // splits on whitespace and a stale array would disagree with it.
 const UNSPACED = new Set(['zh', 'ja']);
+// A Vietnamese word can hold a space, so its bank ships tokens too.
+const SHIPS_TOKENS = new Set([...UNSPACED, 'vi']);
 
 describe('sentence bank contract', () => {
   test('finds the banks', () => {
@@ -53,12 +55,12 @@ describe('sentence bank contract', () => {
         }
       });
 
-      test('ships tokens only when the script is unspaced', () => {
+      test('ships tokens only when whitespace does not split the words', () => {
         const withTokens = rows.filter((row) => row.tokens !== undefined).length;
         expect(withTokens === 0 || withTokens === rows.length, `${lang} is inconsistent`).toBe(
           true,
         );
-        expect(withTokens > 0).toBe(UNSPACED.has(lang));
+        expect(withTokens > 0).toBe(SHIPS_TOKENS.has(lang));
       });
 
       test('clozeIndex addresses clozeWord', () => {
@@ -71,11 +73,12 @@ describe('sentence bank contract', () => {
       });
 
       test('tokens rejoin to the text', () => {
-        if (!UNSPACED.has(lang)) return;
+        if (!SHIPS_TOKENS.has(lang)) return;
+        const separator = UNSPACED.has(lang) ? '' : ' ';
         for (const row of rows) {
           // The reader draws the sentence by joining them, so a lossy split
           // changes what the learner reads.
-          expect(row.tokens!.join(''), `${lang} ${row.id}`).toBe(row.text);
+          expect(row.tokens!.join(separator), `${lang} ${row.id}`).toBe(row.text);
         }
       });
 

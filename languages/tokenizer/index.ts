@@ -22,6 +22,7 @@
 //   pointed Arabic/Hebrew text keep words whole; NFC at ingress (text.ts)
 //   makes this a no-op for shipped languages.
 
+import { foldWord } from '../text';
 import type { LanguageConfig, ScriptConfig } from '../types';
 
 export interface Token {
@@ -266,6 +267,51 @@ function snapSegmented(
   return { start: snappedStart, end: snappedEnd };
 }
 
+/** Most syllables that one Vietnamese word of the compound list can have. */
+export const MAX_COMPOUND_SYLLABLES = 4;
+
+/**
+ * Join runs of syllables that the word list holds as one word (vi: học sinh).
+ * Greedy longest match, so the server and the reader find the same words.
+ * Only one whitespace character joins. The list holds folded keys.
+ */
+function joinCompounds(tokens: Token[], pack: LanguageConfig, words: WordSegmentation): Token[] {
+  const joined: Token[] = [];
+  for (let i = 0; i < tokens.length; ) {
+    let last = i;
+    let text = tokens[i].text;
+    if (tokens[i].isWord) {
+      let candidate = text;
+      for (let n = 1; n < MAX_COMPOUND_SYLLABLES; n++) {
+        const gap = tokens[i + 2 * n - 1];
+        const next = tokens[i + 2 * n];
+        if (!next || !/^\s$/.test(gap.text)) break;
+        candidate += gap.text + next.text;
+        if (words.has(foldWord(candidate, pack))) {
+          last = i + 2 * n;
+          text = candidate;
+        }
+      }
+    }
+    joined.push({ ...tokens[i], text, end: tokens[last].end });
+    i = last + 1;
+  }
+  return joined;
+}
+
+/**
+ * Is this reader text a phrase, and not one word? A space marks a phrase, but
+ * a compound of the word list is one word with a space inside.
+ */
+export function isPhraseText(
+  text: string,
+  pack: LanguageConfig,
+  words?: WordSegmentation | null,
+): boolean {
+  if (!text.includes(' ')) return false;
+  return !(pack.script.spacedCompounds && words?.has(foldWord(text.trim(), pack)));
+}
+
 /** Closing marks that belong to the sentence they follow, not the next one. */
 const SENTENCE_CLOSERS = '」』”’〞》〉】］）"\')]';
 
@@ -339,7 +385,8 @@ function compile(script: ScriptConfig): CompiledScript {
  * `words` is the lesson's stored segmentation (#289 4.2). When present, an
  * unspaced pack matches against it instead of calling `Intl.Segmenter`, which
  * is how a server-side quality segmenter reaches the browser. Spaced packs
- * ignore it: whitespace is already an exact answer.
+ * ignore it, because whitespace is already an exact answer. A pack with
+ * `spacedCompounds` joins syllables with it.
  */
 export function tokenize(
   text: string,
@@ -379,7 +426,7 @@ export function tokenize(
   if (lastIndex < text.length) {
     tokens.push({ text: text.slice(lastIndex), start: lastIndex, end: text.length, isWord: false });
   }
-  return tokens;
+  return pack.script.spacedCompounds && words ? joinCompounds(tokens, pack, words) : tokens;
 }
 
 /** Just the word tokens of `tokenize` (order preserved). */
@@ -417,6 +464,12 @@ export function snapToWordBoundaries(
   let e = end;
   while (s > 0 && selectionChar.test(text[s - 1])) s--;
   while (e < text.length && selectionChar.test(text[e])) e++;
+  if (pack.script.spacedCompounds && words) {
+    for (const token of tokenizeWords(text, pack, words)) {
+      if (token.start <= start && start < token.end) s = Math.min(s, token.start);
+      if (token.start < end && end <= token.end) e = Math.max(e, token.end);
+    }
+  }
   return { start: s, end: e };
 }
 
@@ -499,11 +552,27 @@ export function clozeTokenSeparator(
  * Only `cjk-unspaced` packs, which have no legacy rows and no whitespace to
  * split on, derive their tokens from the segmenter.
  */
-export function clozeTokens(sentence: string, pack?: LanguageConfig): string[] {
+export function clozeTokens(
+  sentence: string,
+  pack?: LanguageConfig,
+  words?: WordSegmentation | null,
+): string[] {
   if (pack?.script.kind === 'cjk-unspaced') {
     return tokenizeSegmented(sentence, pack.script)
       .map((token) => token.text)
       .filter((text) => text.length > 0);
+  }
+  if (pack?.script.spacedCompounds && words) {
+    // Break at each space that is outside a word, so punctuation stays attached.
+    const inside = tokenizeWords(sentence, pack, words);
+    const tokens: string[] = [];
+    let start = 0;
+    for (const { index } of sentence.matchAll(/\s/g)) {
+      if (inside.some((word) => word.start < index && index < word.end)) continue;
+      tokens.push(sentence.slice(start, index));
+      start = index + 1;
+    }
+    return [...tokens, sentence.slice(start)];
   }
   return sentence.split(/\s+/);
 }
@@ -520,6 +589,18 @@ export function resolveClozeTokens(
 ): string[] {
   if (stored && stored.length > 0) return stored;
   return clozeTokens(sentence, pack);
+}
+
+/** The words of a cloze sentence. A stored token keeps a compound whole (vi). */
+export function clozeSentenceWords(
+  sentence: string,
+  stored: string[] | null | undefined,
+  pack: LanguageConfig,
+): string[] {
+  const compounds = pack.script.spacedCompounds
+    ? stored?.map((token) => foldWord(token.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, ''), pack))
+    : null;
+  return tokenizeWords(sentence, pack, makeWordSegmentation(compounds)).map((token) => token.text);
 }
 
 // ---------------------------------------------------------------------------

@@ -12,7 +12,7 @@ import { getSpelreelsContext } from '../lib/spelreels';
 import { resolveLanguage } from '../lib/active-language';
 import { resolveGlossLanguage } from '../lib/gloss-language';
 import { getCurrentUserId } from '../lib/user';
-import { getLanguageConfig } from '../lib/languages';
+import { getLanguageConfig, isValidLanguageCode, MAX_COMPOUND_SYLLABLES } from '../lib/languages';
 import {
   buildGlossPrompt,
   buildPhrasePrompt,
@@ -88,7 +88,7 @@ function parseCommon(
   if (word.length > options.maxChars) {
     return { ok: false, error: `${options.label} is too long` };
   }
-  if (options.oneToken && word.split(/\s+/u).length !== 1) {
+  if (options.oneToken && word.split(/\s+/u).length > maxWordParts(body.language)) {
     return { ok: false, error: `${options.label} must be a single token` };
   }
 
@@ -109,6 +109,15 @@ function parseCommon(
   }
 
   return { ok: true, value: { word, sentence, language } };
+}
+
+/** A Vietnamese word can have spaces between its syllables. */
+function maxWordParts(language: unknown): number {
+  const spaced =
+    typeof language === 'string' &&
+    isValidLanguageCode(language) &&
+    getLanguageConfig(language).script.spacedCompounds;
+  return spaced ? MAX_COMPOUND_SYLLABLES : 1;
 }
 
 function parseSingleWord(body: Record<string, unknown>): Parsed<CommonInput> {

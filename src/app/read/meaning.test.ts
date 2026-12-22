@@ -13,6 +13,7 @@ type Panel = Parameters<typeof acceptedMeaning>[0];
 
 const base: Panel = {
   word: 'ziehen',
+  isPhrase: false,
   translation: null,
   dictEntry: null,
   aiContextTranslation: null,
@@ -97,9 +98,15 @@ describe('the meaning that Lector saves with a word (#621)', () => {
     const phrase = {
       ...base,
       word: 'auf jeden Fall',
+      isPhrase: true,
       translation: 'in any case',
       customMeaning: 'x',
     };
     expect(acceptedMeaning({ ...phrase, meaningChoice: 'custom' })).toBe('in any case');
+  });
+
+  it('lets the learner write a meaning for a word that has a space', () => {
+    const compound = { ...base, word: 'học sinh', translation: 'pupil', customMeaning: 'student' };
+    expect(acceptedMeaning({ ...compound, meaningChoice: 'custom' })).toBe('student');
   });
 });

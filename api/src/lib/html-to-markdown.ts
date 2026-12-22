@@ -1,11 +1,13 @@
 import { parseHTML } from 'linkedom';
 import {
   countWords as countWordsForPack,
+  foldWord,
   normalizeText,
   tokenizeWords,
   type LanguageConfig,
 } from './languages';
 import { analyseJapanese } from './ja-morphology';
+import { vietnameseCompounds } from './vi-compounds';
 
 /**
  * Simple HTML to Markdown converter for Readability output.
@@ -157,12 +159,18 @@ export function countWords(text: string, pack?: LanguageConfig): number {
  * value is the DISTINCT word forms, so its size tracks the lesson's vocabulary
  * rather than its length — a long text with a small vocabulary stays small.
  *
- * Returns NULL for every spaced pack. Whitespace is already an exact answer
+ * Returns NULL for a spaced pack with no compounds. Whitespace is already an exact answer
  * there, and a list would be pure bloat. Callers store the NULL as-is; the
  * reader then falls back to `Intl.Segmenter`, so a missing value is never an
  * error.
  */
 export function buildSegmentWords(text: string, pack?: LanguageConfig): string | null {
+  if (pack?.script.spacedCompounds) {
+    const compounds = tokenizeWords(normalizeText(text), pack, vietnameseCompounds())
+      .filter((token) => /\s/.test(token.text))
+      .map((token) => foldWord(token.text, pack));
+    return compounds.length > 0 ? JSON.stringify([...new Set(compounds)]) : null;
+  }
   if (pack?.script.kind !== 'cjk-unspaced') return null;
   const normalized = normalizeText(text);
 

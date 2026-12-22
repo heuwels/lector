@@ -146,6 +146,16 @@ const CHECKS: Record<string, Check[]> = {
     { word: 'nakikita', stem: 'makita' },
     { word: 'batà', senses: 'child' },
   ],
+  vi: [
+    { word: 'học sinh', is: 'học sinh', senses: 'student' },
+    { word: 'hoà bình', senses: 'peace' },
+    { word: 'hòa bình', senses: 'peace' },
+    { word: 'lý do', stem: 'lí do', senses: 'reason' },
+    // Each of these words is also a rare noun, which must not come first.
+    { word: 'là', senses: 'to be' },
+    { word: 'của', senses: 'of' },
+    { word: 'tôi', senses: 'I' },
+  ],
   tr: [
     // A capital İ folds to i, and a capital I folds to ı. The two letters stay
     // apart, so ılık and ilik are separate entries.

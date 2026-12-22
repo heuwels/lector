@@ -1,8 +1,11 @@
 import '../test-guard';
 import { describe, test, expect } from 'bun:test';
+import fs from 'fs';
+import path from 'path';
 import { buildSegmentWords } from './html-to-markdown';
 import { getLanguageConfig, makeWordSegmentation, tokenizeWords } from './languages';
-import type { LanguageConfig } from './languages';
+import type { LanguageConfig, WordSegmentation } from './languages';
+import { vietnameseCompounds } from './vi-compounds';
 
 // #289 4.2. The stored list is how a server-side quality segmenter reaches a
 // browser that cannot run one. These tests pin the two properties the reader
@@ -83,5 +86,40 @@ describe('buildSegmentWords', () => {
     const stored = JSON.parse(buildSegmentWords('私は日本語を勉強しています。', ja)!) as string[];
     expect(stored).toContain('日本語');
     expect(stored).toContain('勉強');
+  });
+});
+
+describe('Vietnamese segmentation', () => {
+  const vi = getLanguageConfig('vi');
+
+  test('stores the folded compounds and no single syllable', () => {
+    expect(JSON.parse(buildSegmentWords('Học sinh học về hòa bình.', vi)!)).toEqual([
+      'học sinh',
+      'hoà bình',
+    ]);
+    expect(buildSegmentWords('Tôi ăn.', vi)).toBeNull();
+  });
+
+  test('reads a pair that takes a syllable of the next word as two words', () => {
+    expect(JSON.parse(buildSegmentWords('Tôi mở cửa sổ và lái xe máy.', vi)!)).toEqual([
+      'cửa sổ',
+      'xe máy',
+    ]);
+  });
+
+  test('the stored list gives the reader the split of the full list', () => {
+    const bank = JSON.parse(
+      fs.readFileSync(path.join(import.meta.dir, 'sentence-bank-vi.json'), 'utf8'),
+    ) as { text: string }[];
+    const split = (text: string, words: WordSegmentation | null) =>
+      tokenizeWords(text, vi, words).map((token) => token.text);
+    for (let i = 0; i < 2000; i += 20) {
+      const text = bank
+        .slice(i, i + 20)
+        .map((row) => row.text)
+        .join(' ');
+      const stored = makeWordSegmentation(JSON.parse(buildSegmentWords(text, vi)!) as string[]);
+      expect(split(text, stored)).toEqual(split(text, vietnameseCompounds()));
+    }
   });
 });

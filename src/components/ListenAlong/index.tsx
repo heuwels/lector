@@ -27,7 +27,13 @@ import {
   SkipForward,
 } from 'lucide-react';
 import type { AudioTranscriptSegment, Lesson, WordState } from '@/types';
-import { foldWord, getLanguageConfig, isValidLanguageCode } from '@/lib/languages';
+import {
+  foldWord,
+  getLanguageConfig,
+  isValidLanguageCode,
+  makeWordSegmentation,
+  parseStoredSegmentWords,
+} from '@/lib/languages';
 import { useActiveLanguage } from '@/utils/hooks';
 import { splitWords, wordAnchor } from '@/components/MarkdownReader/utils';
 import type { WordAnchor } from '@/components/MarkdownReader/types';
@@ -87,13 +93,18 @@ export default function ListenAlong({
       ? getLanguageConfig(lesson.language)
       : activeLang;
 
+  const segmentation = useMemo(
+    () => makeWordSegmentation(parseStoredSegmentWords(lesson.segmentWords)),
+    [lesson.segmentWords],
+  );
   const wordTokens = useMemo(
     () =>
       plainWordTokens(
         segments.map((segment) => segment.text),
         pack,
+        segmentation,
       ),
-    [segments, pack],
+    [segments, pack, segmentation],
   );
   const remainingWords = useMemo(
     () => remainingNewWords(wordTokens, pack, knownWordsMap, lookupFoldedKey),
@@ -305,7 +316,7 @@ export default function ListenAlong({
                     : 'hover:bg-accent/50'
                 }`}
               >
-                {splitWords(segment.text, pack).map((part, partIndex) =>
+                {splitWords(segment.text, pack, segmentation).map((part, partIndex) =>
                   part.isWord ? (
                     <WordCell
                       key={partIndex}

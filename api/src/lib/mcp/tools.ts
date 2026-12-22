@@ -10,6 +10,7 @@ import {
   normalizeText,
   type LanguageCode,
 } from '../languages';
+import { isCompoundWord } from '../vi-compounds';
 import { entitlements, type AtomicLimitCheck, type LimitVerdict } from '../entitlements';
 import { validateOptionalLanguage, validateWordKey } from '../persisted-input';
 import {
@@ -627,7 +628,8 @@ function parseWordsToSave(value: unknown, lang: LanguageCode): WordToSave[] {
     const text = foldWord(written, pack);
     const textError = validateWordKey(text, `${label}.text`);
     if (textError) throw new ToolInputError(textError);
-    const type = item.type ?? (/\s/u.test(written) ? 'phrase' : 'word');
+    const isWord = !/\s/u.test(written) || isCompoundWord(written, pack);
+    const type = item.type ?? (isWord ? 'word' : 'phrase');
     if (type !== 'word' && type !== 'phrase') {
       throw new ToolInputError(`${label}.type must be "word" or "phrase"`);
     }

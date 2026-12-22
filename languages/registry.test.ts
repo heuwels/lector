@@ -236,6 +236,13 @@ describe('registry pronunciation conformance', () => {
     expect(pack.script.bcp47).toBe('tl');
   });
 
+  it('only Vietnamese joins syllables across a space', () => {
+    const joined = getAllLanguages().filter((pack) => pack.script.spacedCompounds);
+    expect(joined.map((pack) => pack.code)).toEqual(['vi']);
+    expect(LANGUAGES.vi.ttsCode).toBe('vi-VN');
+    expect(LANGUAGES.vi.tatoebaCode).toBe('vie');
+  });
+
   it('esperanto is espeak-voiced with a rule-generated IPA gloss', () => {
     const eo = LANGUAGES.eo;
     expect(eo.pronunciation.audio).toEqual(['espeak']);

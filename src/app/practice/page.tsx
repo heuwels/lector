@@ -31,7 +31,7 @@ import {
   graphemeSplit,
   isValidLanguageCode,
   resolveClozeTokens,
-  tokenizeWords,
+  clozeSentenceWords,
 } from '@/lib/languages';
 import {
   calculateDictationPoints,
@@ -453,7 +453,7 @@ export default function PracticePage() {
         if (isValidLanguageCode(snapshot.progress.language)) {
           const pack = getLanguageConfig(snapshot.progress.language);
           distractorWordsRef.current = guidedQueue.flatMap((sentence) =>
-            tokenizeWords(sentence.sentence, pack).map((token) => token.text),
+            clozeSentenceWords(sentence.sentence, sentence.tokens, pack),
           );
         }
         setSelectedCollection('mined');
@@ -492,7 +492,7 @@ export default function PracticePage() {
             if (distinct() < 4) {
               const pack = getActivePack();
               for (const sentence of sentences) {
-                words.push(...tokenizeWords(sentence.sentence, pack).map((token) => token.text));
+                words.push(...clozeSentenceWords(sentence.sentence, sentence.tokens, pack));
               }
             }
           }
@@ -1592,6 +1592,7 @@ export default function PracticePage() {
         <TranslationDrawer
           isOpen={!!wordTooltip}
           word={wordTooltip?.word ?? ''}
+          isPhrase={getActivePack().script.spacedCompounds ? false : undefined}
           sentence={current?.blankedSentence ?? ''}
           entry={wordTooltip?.dictEntry ?? null}
           aiTranslation={wordTooltip?.translation ?? null}

@@ -47,7 +47,22 @@ export function foldWord(text: string, pack: LanguageConfig): string {
   if (pack.code === 'ar') return foldArabicKey(cased);
   if (pack.code === 'hbo') return foldHebrewKey(cased);
   if (pack.code === 'he') return foldModernHebrewKey(cased);
+  if (pack.code === 'vi') return foldVietnameseKey(cased);
   return cased;
+}
+
+const VIETNAMESE_OLD_TONE_PLACEMENT = /(?:[òóỏõọ][ae]|[ùúủũụ]y)(?!\p{L})/gu;
+
+/**
+ * Vietnamese vocab key: move the tone mark of a final oa, oe or uy to the
+ * second vowel. Both placements are in use (hòa, hoà), and they are one word.
+ * A line break or a no-break space inside a compound becomes a plain space.
+ */
+export function foldVietnameseKey(text: string): string {
+  return text.replace(/\s/g, ' ').replace(VIETNAMESE_OLD_TONE_PLACEMENT, (pair) => {
+    const [vowel, tone] = pair[0].normalize('NFD');
+    return vowel + (pair[1] + tone).normalize('NFC');
+  });
 }
 
 const LATIN_MACRON_BREVE = /[\u0304\u0306]/g;
@@ -253,6 +268,7 @@ export function stripMarks(text: string): string {
  * here. Inheriting the Greek one is what this comment exists to prevent.
  */
 export function foldForComparison(text: string, pack: LanguageConfig): string {
+  if (pack.code === 'vi') return foldVietnameseKey(text);
   if (pack.script.practiceLeniency !== 'fold-marks') return text;
   if (pack.code === 'ar') return foldArabicKey(text);
   if (pack.code === 'hbo') return hebrewLooseKey(foldHebrewKey(text));
