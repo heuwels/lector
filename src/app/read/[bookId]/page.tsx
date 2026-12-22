@@ -471,7 +471,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       // Remember (or clear) the transcript segment this word came from so a
       // subsequent Anki mine can attach the timestamped source link.
       currentWordSourceRef.current = source ?? null;
-      const isPhrase = isPhraseText(word, activeLang, words);
+      const isPhrase = isPhraseText(word, lessonPack, words);
 
       // Reflect the plan's phrase-selection cap before calling the API (#222).
       // The server enforces it regardless; this just turns the over-cap case
@@ -636,7 +636,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         }
       }
     },
-    [activeLang, trackOnboardingLookup, t, segmentation],
+    [activeLang, lessonPack, trackOnboardingLookup, t, segmentation],
   );
 
   const closeWordPanel = useCallback(() => {
@@ -664,10 +664,10 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         wordPanel.sentence,
         wordPanel.anchor ?? undefined,
         undefined,
-        makeWordSegmentation([foldWord(nestedWord, activeLang)]),
+        makeWordSegmentation([foldWord(nestedWord, lessonPack)]),
       );
     },
-    [activeLang, handleWordClick, wordPanel.sentence, wordPanel.anchor],
+    [lessonPack, handleWordClick, wordPanel.sentence, wordPanel.anchor],
   );
 
   const requestContextTranslation = useCallback(async () => {
@@ -1372,7 +1372,10 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
   const handleSaveText = useCallback(
     async (newContent: string) => {
       await updateLesson(lessonId, { textContent: newContent });
-      setLesson((prev) => (prev ? { ...prev, textContent: newContent } : prev));
+      // The API makes a new word list for the new text.
+      const saved = await getLesson(lessonId).catch(() => null);
+      const segmentWords = saved?.segmentWords ?? null;
+      setLesson((prev) => (prev ? { ...prev, textContent: newContent, segmentWords } : prev));
     },
     [lessonId],
   );

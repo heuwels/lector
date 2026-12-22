@@ -70,6 +70,7 @@ sequenceDiagram
 - The pack is the lesson language, not the UI language.
 - A lesson in CJK stores tokens in `lessons.segmentWords`. The reader uses longest match. If that fails, it uses `Intl.Segmenter`.
 - Spaced languages use the regex tokenizer. `segmentWords` is null.
+- Vietnamese also uses the regex tokenizer. Its `segmentWords` lists each word that has a space inside it, and the reader joins those syllables.
 - If the collection does not exist, the app sends the user back to `/`.
 - If the lesson id is for another language, `resolveLanguage` returns 404.
 - Each successful read keeps a copy in IndexedDB, keyed by account (`src/lib/offline/snapshots.ts`). If the API is out of reach, or answers 5xx, the read returns that copy.

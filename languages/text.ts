@@ -56,7 +56,7 @@ const VIETNAMESE_OLD_TONE_PLACEMENT = /(?:[òóỏõọ][ae]|[ùúủũụ]y)(?!
 /**
  * Vietnamese vocab key: move the tone mark of a final oa, oe or uy to the
  * second vowel. Both placements are in use (hòa, hoà), and they are one word.
- * A line break or a no-break space inside a compound becomes a plain space.
+ * A no-break space inside a compound becomes a plain space.
  */
 export function foldVietnameseKey(text: string): string {
   return text.replace(/\s/g, ' ').replace(VIETNAMESE_OLD_TONE_PLACEMENT, (pair) => {

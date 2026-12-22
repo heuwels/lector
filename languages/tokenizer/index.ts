@@ -273,7 +273,8 @@ export const MAX_COMPOUND_SYLLABLES = 4;
 /**
  * Join runs of syllables that the word list holds as one word (vi: học sinh).
  * Greedy longest match, so the server and the reader find the same words.
- * Only one whitespace character joins. The list holds folded keys.
+ * Only one space joins, because the reader draws each line apart. The list
+ * holds folded keys.
  */
 function joinCompounds(tokens: Token[], pack: LanguageConfig, words: WordSegmentation): Token[] {
   const joined: Token[] = [];
@@ -285,7 +286,7 @@ function joinCompounds(tokens: Token[], pack: LanguageConfig, words: WordSegment
       for (let n = 1; n < MAX_COMPOUND_SYLLABLES; n++) {
         const gap = tokens[i + 2 * n - 1];
         const next = tokens[i + 2 * n];
-        if (!next || !/^\s$/.test(gap.text)) break;
+        if (!next || !/^[^\S\r\n]$/.test(gap.text)) break;
         candidate += gap.text + next.text;
         if (words.has(foldWord(candidate, pack))) {
           last = i + 2 * n;

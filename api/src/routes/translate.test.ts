@@ -267,11 +267,17 @@ describe('managed Free translations', () => {
   test('accepts a Vietnamese word of several syllables, and no other word with a space', async () => {
     const engine = makeEngine({ now: () => new Date('2026-07-15T12:00:00Z') });
     const { app } = makeApp({ engine });
-    const word = (text: string, language: string) =>
+    const word = (text: string, language?: string) =>
       post(app, '/', { word: text, sentence: text, type: 'word', language });
 
     expect((await word('học sinh', 'vi')).status).toBe(200);
     expect((await word('một hai ba bốn năm', 'vi')).status).toBe(400);
+    db.prepare('INSERT INTO settings (userId, key, value) VALUES (?, ?, ?)').run(
+      'local',
+      'targetLanguage',
+      '"vi"',
+    );
+    expect((await word('học sinh')).status).toBe(200);
     expect((await word('die huis', 'af')).status).toBe(400);
   });
 

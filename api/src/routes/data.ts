@@ -12,6 +12,7 @@ import {
 import { buildUserExport, USER_EXPORT_FORMAT, USER_EXPORT_VERSION } from '../lib/user-export';
 import { buildSegmentWords, countWords } from '../lib/html-to-markdown';
 import { countTypedWords, foldWord, isValidLanguageCode, normalizeText } from '../lib/languages';
+import { restoredClozeTokens } from '../lib/vi-compounds';
 import { getActiveLanguageCode, packForLanguage } from '../lib/active-language';
 import { ensureLanguageEnabled } from '../lib/enabled-languages';
 import { createHash, randomUUID } from 'crypto';
@@ -1444,9 +1445,10 @@ app.post(
 
       if (data.clozeSentences?.length) {
         const stmt = db.prepare(`
-      INSERT INTO clozeSentences (id, sentence, clozeWord, clozeIndex, translation, source, collection, wordRank, tatoebaSentenceId, vocabEntryId, masteryLevel, nextReview, reviewCount, lastReviewed, timesCorrect, timesIncorrect, blacklisted, language, userId)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO clozeSentences (id, sentence, clozeWord, clozeIndex, translation, source, collection, wordRank, tatoebaSentenceId, vocabEntryId, masteryLevel, nextReview, reviewCount, lastReviewed, timesCorrect, timesIncorrect, blacklisted, language, userId, tokens)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(userId, id) DO UPDATE SET
+        tokens = CASE WHEN excluded.tokens IS NULL AND sentence = excluded.sentence THEN tokens ELSE excluded.tokens END,
         sentence = excluded.sentence, clozeWord = excluded.clozeWord, clozeIndex = excluded.clozeIndex,
         translation = excluded.translation, source = excluded.source, collection = excluded.collection,
         wordRank = excluded.wordRank, tatoebaSentenceId = excluded.tatoebaSentenceId,
@@ -1477,6 +1479,14 @@ app.post(
             cs.blacklisted ?? 0,
             cs.language || 'af',
             userId,
+            restoredClozeTokens(
+              {
+                sentence: String(cs.sentence),
+                clozeWord: String(cs.clozeWord),
+                clozeIndex: Number(cs.clozeIndex),
+              },
+              packFor(cs.language),
+            ),
           );
           results.clozeSentences++;
         }

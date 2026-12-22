@@ -134,8 +134,9 @@ export function generateDistractors(
   correctWord: string,
   pool: ClozeSentence[],
   contextWords: string[] = [],
+  pack?: LanguageConfig,
 ): string[] {
-  const correctNorm = normalize(correctWord);
+  const correctNorm = normalize(correctWord, pack);
   // Grapheme count, not code units (#289): combining marks and surrogate
   // pairs would otherwise skew the length-similarity sort.
   const correctLen = graphemeLength(correctNorm);
@@ -145,7 +146,7 @@ export function generateDistractors(
   seen.add(correctNorm);
 
   for (const s of pool) {
-    const norm = normalize(s.clozeWord);
+    const norm = normalize(s.clozeWord, pack);
     if (!seen.has(norm) && norm.length > 0) {
       seen.add(norm);
       candidates.push(s.clozeWord);
@@ -156,7 +157,7 @@ export function generateDistractors(
   // source-text words keep multiple choice meaningful without introducing
   // generic fallback words from the wrong language.
   for (const word of contextWords) {
-    const norm = normalize(word);
+    const norm = normalize(word, pack);
     if (!seen.has(norm) && norm.length > 0) {
       seen.add(norm);
       candidates.push(word);
@@ -165,8 +166,8 @@ export function generateDistractors(
 
   // Sort by length similarity to the correct word (in graphemes)
   candidates.sort((a, b) => {
-    const diffA = Math.abs(graphemeLength(normalize(a)) - correctLen);
-    const diffB = Math.abs(graphemeLength(normalize(b)) - correctLen);
+    const diffA = Math.abs(graphemeLength(normalize(a, pack)) - correctLen);
+    const diffB = Math.abs(graphemeLength(normalize(b, pack)) - correctLen);
     return diffA - diffB;
   });
 
@@ -197,13 +198,16 @@ export function buildMultipleChoiceOptions(
   correctWord: string,
   pool: ClozeSentence[],
   contextWords: string[] = [],
+  pack?: LanguageConfig,
 ): { options: string[]; correctIndex: number } {
   const cleanCorrect = splitTrailingPunctuation(correctWord)[0];
-  const cleanDistractors = generateDistractors(correctWord, pool, contextWords).map(
+  const cleanDistractors = generateDistractors(correctWord, pool, contextWords, pack).map(
     (distractor) => splitTrailingPunctuation(distractor)[0],
   );
   const options = shuffle([cleanCorrect, ...cleanDistractors]);
-  const correctIndex = options.findIndex((option) => normalize(option) === normalize(cleanCorrect));
+  const correctIndex = options.findIndex(
+    (option) => normalize(option, pack) === normalize(cleanCorrect, pack),
+  );
 
   return { options, correctIndex };
 }
@@ -215,11 +219,15 @@ export function buildMultipleChoiceOptions(
 // per the issue) using a longest-common-subsequence alignment, so a dropped or
 // inserted word shifts alignment instead of marking everything after it wrong.
 // The returned tokens keep their original spelling for display.
-export function diffDictation(typedRaw: string, actual: string): DictationDiff {
+export function diffDictation(
+  typedRaw: string,
+  actual: string,
+  pack?: LanguageConfig,
+): DictationDiff {
   const typedWords = typedRaw.trim().split(/\s+/).filter(Boolean);
   const actualWords = actual.trim().split(/\s+/).filter(Boolean);
-  const t = typedWords.map((w) => normalize(w));
-  const a = actualWords.map((w) => normalize(w));
+  const t = typedWords.map((w) => normalize(w, pack));
+  const a = actualWords.map((w) => normalize(w, pack));
   const n = t.length;
   const m = a.length;
 

@@ -8000,7 +8000,6 @@ khởi phát
 khởi sắc
 khởi sự
 khởi tố
-khởi tử hồi sinh
 khởi xướng
 khởi điểm
 khởi đầu

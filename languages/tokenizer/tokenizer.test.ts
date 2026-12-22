@@ -2191,8 +2191,9 @@ describe('Vietnamese compounds', () => {
     for (const token of tokens) expect(text.slice(token.start, token.end)).toBe(token.text);
   });
 
-  it('joins across one line break, and not across a paragraph', () => {
-    expect(tokenizeWords('học\nsinh', vi, words)).toHaveLength(1);
+  it('joins across a no-break space, and not across a line break', () => {
+    expect(tokenizeWords('học\u00A0sinh', vi, words)).toHaveLength(1);
+    expect(tokenizeWords('học\nsinh', vi, words)).toHaveLength(2);
     expect(tokenizeWords('học\n\nsinh', vi, words)).toHaveLength(2);
   });
 

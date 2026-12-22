@@ -96,6 +96,8 @@ function loadSentences(tsv: string): Map<number, Sentence> {
     const parts = line.split('\t');
     if (parts.length < 3) continue;
     const text = parts[2].normalize('NFC').trim().replace(/\s+/g, ' ');
+    // NFC Vietnamese has no separate mark, so this is a spelling mistake.
+    if (/\p{M}/u.test(text)) continue;
     const tokens = clozeTokens(text, vi, compounds);
     const words = tokens.map((token) => foldWord(token.replace(EDGE_PUNCTUATION, ''), vi));
     if (words.length < MIN_SENTENCE_WORDS || words.length > MAX_SENTENCE_WORDS) continue;

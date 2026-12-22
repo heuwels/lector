@@ -995,6 +995,8 @@ const PROFILES: Record<string, LangProfile> = {
     // 'character' rows are Han characters, and 'romanization' rows give the
     // Sino-Vietnamese reading of one. Modern text holds neither.
     skipPos: ['character', 'romanization'],
+    // Han and Nôm spellings of a word, symbols, and the name of the letter I.
+    skipFormPattern: /^[^a-zà-ỹđ]*$|^i\/languages/i,
     extraSkipFormTags: ['CJK', 'Hán-Nôm', 'classifier'],
     spacedForms: true,
     aliasGlossPattern:
