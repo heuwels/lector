@@ -32,6 +32,16 @@ describe('journal write failures', () => {
     expect(response.status).toBe(429);
   });
 
+  it('leaves the entry day to the server so the timezone setting decides it', async () => {
+    apiFetch.mockResolvedValueOnce(
+      new Response(JSON.stringify({ id: 'entry-2' }), { status: 200 }),
+    );
+
+    await createJournalEntry('morning thoughts');
+    const [, init] = apiFetch.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(String(init.body))).not.toHaveProperty('entryDate');
+  });
+
   it('returns the plan-limited update response for the caller to inspect', async () => {
     apiFetch.mockResolvedValueOnce(
       new Response(JSON.stringify({ error: 'plan_limit', metric: 'journalWordsPerMonth' }), {

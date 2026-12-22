@@ -8,6 +8,7 @@ import {
   deleteJournalEntry,
   getActiveLanguage,
   getJournalEntries,
+  getSetting,
   submitJournalForCorrection,
   updateJournalRevision,
 } from '@/lib/data-layer';
@@ -19,7 +20,7 @@ import PageHeader from '@/components/PageHeader';
 import { useTranslations } from '@/i18n';
 import { useActiveLanguage } from '@/utils/hooks';
 import { countTypedWords } from '@/lib/languages';
-import { dateStringInTimeZone } from '@/lib/dates';
+import { dateStringInTimeZone, isValidTimeZone } from '@/lib/dates';
 import { entryLabel, firstLine, isEditableDraft, newEntryId } from './utils';
 import { DraftPipeline, type Draft, type PipelineStatus } from './save-pipeline';
 import { journalDraftTransport } from './draft-transport';
@@ -30,8 +31,8 @@ import NotebookPage, { type JournalFace } from './components/NotebookPage';
 import RevisionPanel from './components/RevisionPanel';
 import SaveState, { failureText } from './components/SaveState';
 
-function todayKey(): string {
-  return dateStringInTimeZone(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+function todayKey(timeZone: string): string {
+  return dateStringInTimeZone(new Date(), timeZone);
 }
 
 /** The message key of the note that shows after a device copy returns to the editor. */
@@ -62,6 +63,8 @@ export default function JournalPage() {
   const [activeId, setActiveId] = useState<string | 'new' | null>('new');
   const [face, setFace] = useState<JournalFace>('writing');
   const [revisionText, setRevisionText] = useState('');
+  // The saved timezone setting decides the day, as on the server. The device zone is the fallback.
+  const [timeZone, setTimeZone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
   // One save pipeline per page (see save-pipeline.ts). Null when no page is open for writing.
   const pipelineRef = useRef<DraftPipeline | null>(null);
   // The device-copy key of the open page: its entry id, chosen here for a new page.
@@ -75,7 +78,7 @@ export default function JournalPage() {
   const selectedIndex = selected ? entries.findIndex((entry) => entry.id === selected.id) : -1;
   const faces = facesFor(selected, activeId === 'new');
   const wordCount = countTypedWords(bodyText, activeLang);
-  const entryDate = selected?.entryDate ?? todayKey();
+  const entryDate = selected?.entryDate ?? todayKey(timeZone);
   /** The header text when the learner has not written a title. */
   const fallbackTitle = (body: string, composing: boolean): string => {
     const line = firstLine(body);
@@ -480,6 +483,18 @@ export default function JournalPage() {
   };
 
   pageNav.current = { goOlder, goNewer };
+
+  useEffect(() => {
+    let cancelled = false;
+    void getSetting<string>('timezone')
+      .catch(() => undefined)
+      .then((saved) => {
+        if (!cancelled && saved && isValidTimeZone(saved)) setTimeZone(saved);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
