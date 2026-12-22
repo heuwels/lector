@@ -764,6 +764,21 @@ describe('MCP tools', () => {
     });
   });
 
+  test('save_words saves a Vietnamese compound as a word', async () => {
+    const token = createToken(USER_A);
+    const result = await callTool(buildApp(), token, 'save_words', {
+      language: 'vi',
+      words: [
+        { text: 'học sinh', sentence: 'Tôi là học sinh.', translation: 'student' },
+        { text: 'tôi là', sentence: 'Tôi là học sinh.', translation: 'I am' },
+      ],
+    });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent.words.map((w: any) => [w.text, w.type])).toEqual([
+      ['học sinh', 'word'],
+      ['tôi là', 'phrase'],
+    ]);
+  });
   test('save_words keeps a saved word and adds only a missing sentence or meaning', async () => {
     const token = createToken(USER_A);
     seedWord(USER_A, 'appel', 'level3');

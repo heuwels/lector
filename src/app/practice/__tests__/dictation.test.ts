@@ -1,9 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import { diffDictation, scoreDictation, calculateDictationPoints } from '../utils';
 import { DICTATION_PASS_THRESHOLD, DICTATION_POINTS_BASE } from '../constants';
+import { LANGUAGES } from '@/lib/languages';
 import type { ClozeMasteryLevel } from '@/types';
 
 describe('diffDictation', () => {
+  it('accepts both Vietnamese tone placements', () => {
+    const diff = diffDictation('Hoà bình là sức khoẻ', 'Hòa bình là sức khỏe', LANGUAGES.vi);
+    expect(diff.accuracy).toBe(1);
+  });
+
   it('marks an exact transcription fully correct', () => {
     const diff = diffDictation('die kat sit', 'die kat sit');
     expect(diff.correctWords).toBe(3);

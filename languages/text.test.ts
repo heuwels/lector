@@ -108,6 +108,17 @@ describe('foldWord', () => {
     expect(foldWord('Λόγος', grc)).toBe('λόγος');
   });
 
+  it('gives both Vietnamese tone placements one key', () => {
+    const { vi } = LANGUAGES;
+    expect(foldWord('Hòa', vi)).toBe(foldWord('hoà', vi));
+    expect(foldWord('khỏe', vi)).toBe(foldWord('khoẻ', vi));
+    expect(foldWord('thủy', vi)).toBe(foldWord('thuỷ', vi));
+    // Here the first vowel belongs to the consonant, or a letter follows the pair.
+    expect(foldWord('quý', vi)).toBe('quý');
+    expect(foldWord('hoàng', vi)).toBe('hoàng');
+    expect(foldWord('má', vi)).not.toBe(foldWord('mà', vi));
+  });
+
   it('is idempotent', () => {
     const once = foldWord('Môre', af);
     expect(foldWord(once, af)).toBe(once);

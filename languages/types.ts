@@ -60,6 +60,11 @@ export interface ScriptConfig {
    */
   foldApostrophes?: boolean;
   /**
+   * One word can be several syllables with a space between them (vi: học sinh).
+   * The word list of the lesson says which runs of syllables are one word.
+   */
+  spacedCompounds?: boolean;
+  /**
    * Regex-source alternatives matched as whole tokens BEFORE the engine's word
    * pattern — pack-level token forms the generic engine can't express (af: the
    * <apostrophe>n article). Compiled with 'giu' flags.

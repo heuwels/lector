@@ -6,6 +6,7 @@ export type MeaningChoice = 'dictionary' | 'ai' | 'custom';
 type Panel = Pick<
   WordPanelState,
   | 'word'
+  | 'isPhrase'
   | 'translation'
   | 'dictEntry'
   | 'aiContextTranslation'
@@ -75,7 +76,7 @@ export function customMeaningText(panel: Panel): string {
 export function acceptedMeaning(panel: Panel): string {
   const fallback = panel.translation ?? '';
   // A phrase has one meaning, from the AI model or from the vocabulary.
-  if (panel.word.includes(' ')) return fallback;
+  if (panel.isPhrase) return fallback;
   const choice = activeMeaningChoice(panel);
   if (choice === 'custom') return customMeaningText(panel).trim() || fallback;
   if (choice === 'ai') return aiMeaning(panel) ?? fallback;

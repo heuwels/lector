@@ -11,6 +11,8 @@ import {
   clozeTokenSeparator,
   resolveClozeTokens,
   makeWordSegmentation,
+  clozeSentenceWords,
+  isPhraseText,
   type Token,
 } from './index';
 import { foldWord, normalizeText } from '../text';
@@ -59,6 +61,7 @@ const CORPUS: Record<
     | 'tr'
     | 'uk'
     | 'ko'
+    | 'vi'
     | 'zh'
     | 'ja'
   >,
@@ -190,7 +193,20 @@ describe('tokenize — byte-identical with the legacy reader for shipped languag
   for (const [code, texts] of Object.entries(CORPUS) as [
     Exclude<
       LanguageCode,
-      'ar' | 'bn' | 'el' | 'ru' | 'grc' | 'gd' | 'hbo' | 'hi' | 'tl' | 'tr' | 'uk' | 'zh' | 'ja'
+      | 'ar'
+      | 'bn'
+      | 'el'
+      | 'ru'
+      | 'grc'
+      | 'gd'
+      | 'hbo'
+      | 'hi'
+      | 'tl'
+      | 'tr'
+      | 'uk'
+      | 'vi'
+      | 'zh'
+      | 'ja'
     >,
     string[],
   ][]) {
@@ -2153,5 +2169,62 @@ describe('English pack (real manifest)', () => {
     expect(foldWord('Don’t', en)).toBe("don't");
     expect(foldWord("IT'S", en)).toBe("it's");
     expect(foldWord('OʼClock', en)).toBe("o'clock");
+  });
+});
+
+describe('Vietnamese compounds', () => {
+  const vi = LANGUAGES.vi;
+  const words = makeWordSegmentation(['học sinh', 'không bao giờ', 'sinh viên', 'hoà bình']);
+  const text = 'Học sinh không bao giờ đến. Hòa bình, học, sinh!';
+
+  it('joins the syllables of a listed word and keeps each offset', () => {
+    const tokens = tokenize(text, vi, words);
+    expect(tokens.filter((token) => token.isWord).map((token) => token.text)).toEqual([
+      'Học sinh',
+      'không bao giờ',
+      'đến',
+      'Hòa bình',
+      'học',
+      'sinh',
+    ]);
+    expect(tokens.map((token) => token.text).join('')).toBe(text);
+    for (const token of tokens) expect(text.slice(token.start, token.end)).toBe(token.text);
+  });
+
+  it('joins across a no-break space, and not across a line break', () => {
+    expect(tokenizeWords('học\u00A0sinh', vi, words)).toHaveLength(1);
+    expect(tokenizeWords('học\nsinh', vi, words)).toHaveLength(2);
+    expect(tokenizeWords('học\n\nsinh', vi, words)).toHaveLength(2);
+  });
+
+  it('splits into syllables with no list', () => {
+    expect(tokenizeWords('học sinh', vi)).toHaveLength(2);
+  });
+
+  it('leaves a spaced pack with no compounds alone', () => {
+    expect(tokenizeWords('học sinh', LANGUAGES.fr, words)).toHaveLength(2);
+  });
+
+  it('snaps a selection inside a compound to the full word', () => {
+    expect(snapToWordBoundaries(text, 5, 6, vi, words)).toEqual({ start: 0, end: 8 });
+  });
+
+  it('keeps punctuation on the cloze token of a compound', () => {
+    expect(clozeTokens('Tôi là học sinh.', vi, words)).toEqual(['Tôi', 'là', 'học sinh.']);
+  });
+
+  it('keeps a compound whole in the words of a stored cloze row', () => {
+    expect(clozeSentenceWords('Tôi là học sinh.', ['Tôi', 'là', 'học sinh.'], vi)).toEqual([
+      'Tôi',
+      'là',
+      'học sinh',
+    ]);
+  });
+
+  it('calls a compound a word, and other text with a space a phrase', () => {
+    expect(isPhraseText('Học sinh', vi, words)).toBe(false);
+    expect(isPhraseText('học sinh đến', vi, words)).toBe(true);
+    expect(isPhraseText('pomme de terre', LANGUAGES.fr, words)).toBe(true);
+    expect(isPhraseText('học', vi, words)).toBe(false);
   });
 });

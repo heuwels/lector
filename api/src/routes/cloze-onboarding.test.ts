@@ -13,12 +13,17 @@ function reset() {
 function seedVocab(
   id: string,
   text: string,
-  options: { userId?: string; type?: 'word' | 'phrase'; state?: string } = {},
+  options: {
+    userId?: string;
+    type?: 'word' | 'phrase';
+    state?: string;
+    language?: string;
+  } = {},
 ) {
   db.prepare(
     `INSERT INTO vocab
        (userId, id, text, type, sentence, translation, state, stateUpdatedAt, language, createdAt)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'es', ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     options.userId ?? 'local',
     id,
@@ -28,6 +33,7 @@ function seedVocab(
     'meaning',
     options.state ?? 'new',
     TS,
+    options.language ?? 'es',
     TS,
   );
 }
@@ -43,6 +49,22 @@ function create(body: Record<string, unknown>) {
 describe('onboarding mined cloze queue', () => {
   beforeEach(reset);
   afterEach(reset);
+
+  test('makes a card for a Vietnamese compound, and not for a phrase', async () => {
+    seedVocab('onboard-vi', 'học sinh', { language: 'vi' });
+    const card = { language: 'vi', sentence: 'Tôi là học sinh.', translation: 'I am a student.' };
+    const made = await create({ ...card, vocabId: 'onboard-vi', word: 'học sinh' });
+    expect(made.status).toBe(201);
+    expect(await made.json()).toMatchObject({
+      clozeWord: 'học sinh',
+      clozeIndex: 2,
+      tokens: ['Tôi', 'là', 'học sinh.'],
+    });
+
+    seedVocab('onboard-vi-phrase', 'tôi là', { language: 'vi' });
+    const refused = await create({ ...card, vocabId: 'onboard-vi-phrase', word: 'tôi là' });
+    expect(refused.status).toBe(400);
+  });
 
   test('creates a punctuation-insensitive deterministic card and preserves review state on retry', async () => {
     seedVocab('onboard-hola', 'Hola');

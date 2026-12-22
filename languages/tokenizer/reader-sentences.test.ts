@@ -52,6 +52,11 @@ const CASES: ReaderCase[] = [
     absent: ['y', 't'],
   },
   {
+    language: 'vi',
+    text: 'Đường phố Hà Nội rất đẹp. Tôi thích ăn phở vào buổi sáng.',
+    words: ['Đường', 'Nội', 'đẹp', 'thích', 'phở', 'buổi'],
+  },
+  {
     language: 'nb',
     text: 'Jeg kjøpte en ny bok. Her er en rød bjørn ved sjøen.',
     words: ['bjørn', 'sjøen', 'bok'],
@@ -148,6 +153,7 @@ describe('reader tokens of the language packs', () => {
     ['hu', 'Magyar'],
     ['id', 'Bahasa Indonesia'],
     ['tl', 'Tagalog'],
+    ['vi', 'Tiếng Việt'],
     ['la', 'Latina'],
     ['hi', 'हिन्दी'],
     ['hbo', 'עברית מקראית'],

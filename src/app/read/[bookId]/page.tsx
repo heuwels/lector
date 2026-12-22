@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useCallback, use, useRef } from 'react';
+import { useEffect, useState, useCallback, useMemo, use, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { PageTurn } from '@/components/Loaders';
 import MarkdownReader from '@/components/MarkdownReader';
@@ -52,7 +52,15 @@ import {
 } from '@/lib/dictionary-client';
 import { speak } from '@/lib/tts';
 import { isComposing } from '@/lib/keyboard';
-import { foldWord, getLanguageConfig, isValidLanguageCode } from '@/lib/languages';
+import {
+  foldWord,
+  getLanguageConfig,
+  isPhraseText,
+  isValidLanguageCode,
+  makeWordSegmentation,
+  parseStoredSegmentWords,
+  type WordSegmentation,
+} from '@/lib/languages';
 import { toast } from 'sonner';
 import { Headphones, LoaderCircle } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
@@ -91,6 +99,10 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     lesson?.language && isValidLanguageCode(lesson.language)
       ? getLanguageConfig(lesson.language)
       : activeLang;
+  const segmentation = useMemo(
+    () => makeWordSegmentation(parseStoredSegmentWords(lesson?.segmentWords)),
+    [lesson?.segmentWords],
+  );
   const [siblings, setSiblings] = useState<LessonSummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   // A catalogue key, or the text of an error that the data layer gives.
@@ -115,6 +127,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
   const [wordPanel, setWordPanel] = useState<WordPanelState>({
     isOpen: false,
     word: '',
+    isPhrase: false,
     sentence: '',
     anchor: null,
     translation: null,
@@ -381,7 +394,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
   }, [activeLang.code, lesson, lessonId, onboardingActive, refreshOnboarding, siblings]);
 
   const trackOnboardingLookup = useCallback(
-    (term: string) => {
+    (term: string, isPhrase: boolean) => {
       if (!onboardingActive) return;
       const folded = foldWord(term, activeLang);
       void recordLearnerEvent({
@@ -391,7 +404,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         properties: {
           source: 'onboarding',
           term,
-          kind: term.includes(' ') ? 'phrase' : 'word',
+          kind: isPhrase ? 'phrase' : 'word',
         },
         idempotencyKey: `onboarding:lookup:${lessonId}:${folded}`,
       }).then(refreshOnboarding, () => {});
@@ -448,11 +461,17 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
 
   // Handle word click from reader
   const handleWordClick = useCallback(
-    async (word: string, sentence: string, anchor?: WordAnchor, source?: WordSource) => {
+    async (
+      word: string,
+      sentence: string,
+      anchor?: WordAnchor,
+      source?: WordSource,
+      words: WordSegmentation | null = segmentation,
+    ) => {
       // Remember (or clear) the transcript segment this word came from so a
       // subsequent Anki mine can attach the timestamped source link.
       currentWordSourceRef.current = source ?? null;
-      const isPhrase = word.includes(' ');
+      const isPhrase = isPhraseText(word, lessonPack, words);
 
       // Reflect the plan's phrase-selection cap before calling the API (#222).
       // The server enforces it regardless; this just turns the over-cap case
@@ -476,6 +495,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       setWordPanel({
         isOpen: true,
         word,
+        isPhrase,
         sentence,
         anchor: anchor ?? null,
         translation: null,
@@ -499,7 +519,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       });
 
       incrementDailyStat('dictionaryLookups');
-      trackOnboardingLookup(word);
+      trackOnboardingLookup(word, isPhrase);
 
       const lookupPromise = getVocabByText(foldWord(word, activeLang));
       existingEntryLookup.current = lookupPromise;
@@ -616,7 +636,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         }
       }
     },
-    [activeLang, trackOnboardingLookup, t],
+    [activeLang, lessonPack, trackOnboardingLookup, t, segmentation],
   );
 
   const closeWordPanel = useCallback(() => {
@@ -638,9 +658,16 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
   // on the underlying word records where it was encountered.
   const handleNestedLookup = useCallback(
     (nestedWord: string) => {
-      void handleWordClick(nestedWord, wordPanel.sentence, wordPanel.anchor ?? undefined);
+      // The dictionary links this word, so it is one word even if the lesson does not hold it.
+      void handleWordClick(
+        nestedWord,
+        wordPanel.sentence,
+        wordPanel.anchor ?? undefined,
+        undefined,
+        makeWordSegmentation([foldWord(nestedWord, lessonPack)]),
+      );
     },
-    [handleWordClick, wordPanel.sentence, wordPanel.anchor],
+    [lessonPack, handleWordClick, wordPanel.sentence, wordPanel.anchor],
   );
 
   const requestContextTranslation = useCallback(async () => {
@@ -750,7 +777,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
   // free text. Fire-and-forget: never blocks the UI action.
   const persistAcceptedTranslation = useCallback(
     (panel: WordPanelState = wordPanel) => {
-      if (panel.word.includes(' ')) return;
+      if (panel.isPhrase) return;
       if (activeMeaningChoice(panel) !== 'ai') return;
       const text = aiMeaning(panel);
       if (!text) return;
@@ -806,7 +833,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     if (!meaning) return;
 
     const existing = await resolveExistingEntry();
-    const isPhrase = wordPanel.word.includes(' ');
+    const isPhrase = wordPanel.isPhrase;
     const entry: VocabEntry = {
       id: existing?.id || uuidv4(),
       text: foldWord(wordPanel.word, activeLang),
@@ -992,7 +1019,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         const entry: VocabEntry = {
           id: uuidv4(),
           text: foldWord(wordPanel.word, activeLang),
-          type: wordPanel.word.includes(' ') ? 'phrase' : 'word',
+          type: wordPanel.isPhrase ? 'phrase' : 'word',
           sentence: wordPanel.sentence,
           translation: meaning,
           state,
@@ -1086,7 +1113,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     const existing = await resolveExistingEntry();
     if (existing) return existing;
 
-    const isPhrase = wordPanel.word.includes(' ');
+    const isPhrase = wordPanel.isPhrase;
     const entry: VocabEntry = {
       id: uuidv4(),
       text: foldWord(wordPanel.word, activeLang),
@@ -1277,7 +1304,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
 
   const retranslateWithAi = useCallback(async () => {
     setWordPanel((prev) => ({ ...prev, isLoading: true, error: null }));
-    const isPhrase = wordPanel.word.includes(' ');
+    const isPhrase = wordPanel.isPhrase;
     try {
       if (isPhrase) {
         const result = await translatePhrase(wordPanel.word, wordPanel.sentence);
@@ -1340,12 +1367,15 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
     } catch {
       setWordPanel((prev) => ({ ...prev, isLoading: false, error: t('retranslateFailed') }));
     }
-  }, [wordPanel.word, wordPanel.sentence, t]);
+  }, [wordPanel.word, wordPanel.isPhrase, wordPanel.sentence, t]);
 
   const handleSaveText = useCallback(
     async (newContent: string) => {
       await updateLesson(lessonId, { textContent: newContent });
-      setLesson((prev) => (prev ? { ...prev, textContent: newContent } : prev));
+      // The API makes a new word list for the new text.
+      const saved = await getLesson(lessonId).catch(() => null);
+      const segmentWords = saved?.segmentWords ?? null;
+      setLesson((prev) => (prev ? { ...prev, textContent: newContent, segmentWords } : prev));
     },
     [lessonId],
   );
@@ -1516,7 +1546,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
 
   // Offer Enrich only for a bare single-word gloss that isn't already rich.
   const canEnrich =
-    !wordPanel.word.includes(' ') &&
+    !wordPanel.isPhrase &&
     !wordPanel.dictEntry &&
     !wordPanel.aiStructured &&
     !!wordPanel.translation &&
@@ -1586,6 +1616,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         <TranslationDrawer
           isOpen={wordPanel.isOpen}
           word={wordPanel.word}
+          isPhrase={wordPanel.isPhrase}
           sentence={wordPanel.sentence}
           anchor={wordPanel.anchor}
           // WordPanelState field names differ from TranslationDrawerProps; map them
@@ -1605,7 +1636,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
           error={wordPanel.error}
           existingEntry={wordPanel.existingEntry}
           meaning={
-            wordPanel.word.includes(' ')
+            wordPanel.isPhrase
               ? undefined
               : {
                   dictionary: dictionaryMeaning(wordPanel),
@@ -1619,7 +1650,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
           }
           wordState={readerWordStates.get(foldWord(wordPanel.word, activeLang))}
           onboardingSaveProgress={
-            onboardingActive && !wordPanel.word.includes(' ')
+            onboardingActive && !wordPanel.isPhrase
               ? {
                   savedCount: onboardingSavedCount,
                   target: 3,
@@ -1636,8 +1667,8 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
           onEnrich={canEnrich ? enrichTranslation : undefined}
           onRetranslate={retranslateWithAi}
           onLookupWord={handleNestedLookup}
-          onAddToAnki={!wordPanel.word.includes(' ') ? addWordToAnki : undefined}
-          onAddCloze={wordPanel.word.includes(' ') ? addClozeToAnki : undefined}
+          onAddToAnki={!wordPanel.isPhrase ? addWordToAnki : undefined}
+          onAddCloze={wordPanel.isPhrase ? addClozeToAnki : undefined}
         />
       </TranslationDrawerSlot>
       {onboardingActive && (

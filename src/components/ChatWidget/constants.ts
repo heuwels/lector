@@ -157,6 +157,11 @@ export const EXAMPLE_PROMPTS: Record<LanguageCode, string[]> = {
     'When does a word take an apostrophe, as in "п\'ять" and "з\'їзд"?',
     'What\'s the difference between perfective and imperfective verbs like "зробити" vs "робити"?',
   ],
+  vi: [
+    'When do I use "cái", "con" and "chiếc"?',
+    'What is the difference between "đã", "đang" and "sẽ"?',
+    'How do I choose between "anh", "chị", "em" and "bạn"?',
+  ],
   zh: [
     'How do measure words work, and when do I use 个 vs a specific one?',
     'What is the difference between 了 as an aspect marker and as a sentence-final particle?',

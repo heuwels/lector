@@ -287,6 +287,26 @@ describe('data import/restore — language partitioning', () => {
     ).toEqual({ bookId: null });
   });
 
+  test('restores the tokens of a Vietnamese cloze row, which a backup does not hold', async () => {
+    const row = { language: 'vi', translation: 'x', sentence: 'Cô ta làm ở xí nghiệp này.' };
+    const response = await importData({
+      clozeSentences: [
+        { ...row, id: 'vi-words', clozeWord: 'làm', clozeIndex: 1 },
+        { ...row, id: 'vi-syllables', clozeWord: 'làm', clozeIndex: 2 },
+      ],
+    });
+    expect(response.status).toBe(200);
+    const tokens = (id: string) =>
+      (
+        db.prepare('SELECT tokens FROM clozeSentences WHERE id = ?').get(id) as {
+          tokens: string | null;
+        }
+      ).tokens;
+    expect(JSON.parse(tokens('vi-words')!)).toEqual(['Cô ta', 'làm', 'ở', 'xí nghiệp', 'này.']);
+    // This index counts syllables, so the whitespace split is correct for it.
+    expect(tokens('vi-syllables')).toBeNull();
+  });
+
   test('rejects invalid domains, cloze indexes, and unowned restore references', async () => {
     expect(
       (

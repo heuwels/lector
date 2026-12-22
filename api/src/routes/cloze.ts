@@ -3,13 +3,16 @@ import { Hono } from 'hono';
 import { db, ClozeSentenceRow, ClozeMasteryLevel } from '../db';
 import { resolveLanguage } from '../lib/active-language';
 import {
+  clozeTokens,
   foldWord,
   getLanguageConfig,
+  isPhraseText,
   isValidLanguageCode,
   normalizeText,
   resolveClozeTokens,
   type LanguageCode,
 } from '../lib/languages';
+import { vietnameseCompounds } from '../lib/vi-compounds';
 import { getCurrentUserId } from '../lib/user';
 import { randomUUID } from 'crypto';
 import { entitlements, planLimitResponse, type AtomicLimitCheck } from '../lib/entitlements';
@@ -200,6 +203,7 @@ const SENTENCE_BANKS: Record<string, () => Promise<{ default: unknown }>> = {
   // The first bank that ships `tokens` (#289 4.3). Mandarin has no whitespace,
   // so the client cannot re-derive the segmentation, and jieba disagrees with
   // the browser's Intl.Segmenter anyway.
+  vi: () => import('../lib/sentence-bank-vi.json'),
   zh: () => import('../lib/sentence-bank-zh.json'),
   // Also ships `tokens`, and segmented by the SAME analyser the reader uses.
   // See scripts/languages/ja/build-cloze-ja.ts for why that matters: the Mandarin bank
@@ -455,7 +459,9 @@ app.post('/onboarding', async (c) => {
   if (vocab.type !== 'word' || vocab.state === 'known' || vocab.state === 'ignored') {
     return c.json({ error: 'Onboarding practice requires a single learning word' }, 400);
   }
-  if (/\s/u.test(word.trim())) {
+  const pack = getLanguageConfig(language);
+  const words = pack.script.spacedCompounds ? vietnameseCompounds() : null;
+  if (/\s/u.test(word.trim()) && isPhraseText(word, pack, words)) {
     return c.json({ error: 'Onboarding practice requires a single learning word' }, 400);
   }
 
@@ -463,7 +469,7 @@ app.post('/onboarding', async (c) => {
   if (!wanted || wanted !== punctuationInsensitiveToken(vocab.text, language)) {
     return c.json({ error: 'word does not match the vocabulary entry' }, 400);
   }
-  const tokens = sentence.split(/\s+/u);
+  const tokens = clozeTokens(sentence, words ? pack : undefined, words);
   const clozeIndex = tokens.findIndex(
     (token) => punctuationInsensitiveToken(token, language) === wanted,
   );
@@ -484,20 +490,32 @@ app.post('/onboarding', async (c) => {
   const verdict = entitlements.reserveCount(userId, checks, () => {
     db.prepare(
       `INSERT INTO clozeSentences
-         (userId, id, sentence, clozeWord, clozeIndex, translation, source, collection,
+         (userId, id, sentence, clozeWord, clozeIndex, tokens, translation, source, collection,
           vocabEntryId, masteryLevel, nextReview, reviewCount, timesCorrect, timesIncorrect,
           blacklisted, language)
-       VALUES (?, ?, ?, ?, ?, ?, 'mined', 'mined', ?, 0, ?, 0, 0, 0, 0, ?)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'mined', 'mined', ?, 0, ?, 0, 0, 0, 0, ?)
        ON CONFLICT(userId, id) DO UPDATE SET
          sentence = excluded.sentence,
          clozeWord = excluded.clozeWord,
          clozeIndex = excluded.clozeIndex,
+         tokens = excluded.tokens,
          translation = excluded.translation,
          source = 'mined',
          collection = 'mined',
          vocabEntryId = excluded.vocabEntryId,
          language = excluded.language`,
-    ).run(userId, id, sentence, clozeWord, clozeIndex, translation, vocabId, now, language);
+    ).run(
+      userId,
+      id,
+      sentence,
+      clozeWord,
+      clozeIndex,
+      words ? JSON.stringify(tokens) : null,
+      translation,
+      vocabId,
+      now,
+      language,
+    );
   });
   if (!verdict.allowed) return planLimitResponse(c, verdict);
 

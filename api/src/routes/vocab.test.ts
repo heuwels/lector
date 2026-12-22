@@ -53,6 +53,23 @@ describe('GET /api/vocab?text= (#240)', () => {
     });
   });
 
+  test('saves a Vietnamese compound as a word, and other text with a space as a phrase', async () => {
+    const save = (text: string, language: string) =>
+      app.request('/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, type: 'phrase', language }),
+      });
+    await save('học sinh', 'vi');
+    await save('tôi là', 'vi');
+    await save('die huis', 'af');
+    expect(db.prepare('SELECT text, type FROM vocab ORDER BY text').all()).toEqual([
+      { text: 'die huis', type: 'phrase' },
+      { text: 'học sinh', type: 'word' },
+      { text: 'tôi là', type: 'phrase' },
+    ]);
+  });
+
   test('newest match comes first (what getVocabByText takes)', async () => {
     seed('v_old', 'kat', 'af', '2026-01-01T00:00:00Z');
     seed('v_new', 'kat', 'af', '2026-02-01T00:00:00Z');
