@@ -58,7 +58,7 @@
   "simplify": {
     "action": "Simplify",
     "actionHint": "Rewrite this text to your level",
-    "running": "The AI simplifies the text… {percent}%",
+    "running": "Text simplification in progress… {percent}%",
     "version": "Text version",
     "original": "Original",
     "simplified": "Simplified",
