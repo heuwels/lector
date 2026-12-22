@@ -188,6 +188,20 @@ describe('names', () => {
   });
 });
 
+test('the simplified version has a word list for its own Vietnamese compounds', async () => {
+  reset();
+  seed('Hôm nay trời đẹp quá.');
+  db.prepare("UPDATE lessons SET language = 'vi'").run();
+  queueSimplify('local', 'l1', 0);
+  await processLesson(
+    { ...ROW, language: 'vi' },
+    stubDeps(answerAll('Tôi là học sinh ở đây.')).deps,
+  );
+  const words = describeSimplified('local', 'l1', 'vi')?.segmentWords;
+  expect(JSON.parse(words ?? '[]')).toEqual(expect.arrayContaining(['hôm nay', 'học sinh']));
+  reset();
+});
+
 describe('prompt vocabulary', () => {
   const prompt = (count: number) =>
     buildSimplifyPrompt(

@@ -31,7 +31,7 @@ import {
   graphemeSplit,
   isValidLanguageCode,
   resolveClozeTokens,
-  tokenizeWords,
+  clozeSentenceWords,
 } from '@/lib/languages';
 import {
   calculateDictationPoints,
@@ -357,6 +357,7 @@ export default function PracticePage() {
         sentence.clozeWord,
         sentenceQueue,
         distractorWordsRef.current,
+        getActivePack(),
       );
       setMcOptions(options);
       setMcCorrectIdx(correctIndex);
@@ -453,7 +454,7 @@ export default function PracticePage() {
         if (isValidLanguageCode(snapshot.progress.language)) {
           const pack = getLanguageConfig(snapshot.progress.language);
           distractorWordsRef.current = guidedQueue.flatMap((sentence) =>
-            tokenizeWords(sentence.sentence, pack).map((token) => token.text),
+            clozeSentenceWords(sentence.sentence, sentence.tokens, pack),
           );
         }
         setSelectedCollection('mined');
@@ -485,14 +486,15 @@ export default function PracticePage() {
         if (type === 'review') {
           sentences = await getClozeSentencesByCollection(collection, size, []);
           const words = sentences.map((sentence) => sentence.clozeWord);
-          const distinct = () => new Set(words.map((word) => normalize(word))).size;
+          const distinct = () =>
+            new Set(words.map((word) => normalize(word, getActivePack()))).size;
           if (sentences.length > 0 && distinct() < 4) {
             const extra = await getNewSentencesByCollection(collection, 4, words).catch(() => []);
             words.push(...extra.map((sentence) => sentence.clozeWord));
             if (distinct() < 4) {
               const pack = getActivePack();
               for (const sentence of sentences) {
-                words.push(...tokenizeWords(sentence.sentence, pack).map((token) => token.text));
+                words.push(...clozeSentenceWords(sentence.sentence, sentence.tokens, pack));
               }
             }
           }
@@ -648,7 +650,7 @@ export default function PracticePage() {
     async (typed: string, surrendered = false) => {
       if (!current) return;
 
-      const diff = diffDictation(typed, current.sentence.sentence);
+      const diff = diffDictation(typed, current.sentence.sentence, getActivePack());
       const score = scoreDictation(diff);
       const isPass = surrendered ? false : score.isPass;
       const isPerfect = surrendered ? false : score.isPerfect;
@@ -1592,6 +1594,7 @@ export default function PracticePage() {
         <TranslationDrawer
           isOpen={!!wordTooltip}
           word={wordTooltip?.word ?? ''}
+          isPhrase={false}
           sentence={current?.blankedSentence ?? ''}
           entry={wordTooltip?.dictEntry ?? null}
           aiTranslation={wordTooltip?.translation ?? null}

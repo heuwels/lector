@@ -440,6 +440,12 @@ describe('buildMultipleChoiceOptions', () => {
     );
   });
 
+  it('does not offer a second spelling of the answer', () => {
+    const pool = ['sức khoẻ', 'ra khỏi', 'thời tiết', 'xe đạp'].map(makeSentence);
+    const { options } = buildMultipleChoiceOptions('sức khỏe', pool, [], LANGUAGES.vi);
+    expect([...options].sort()).toEqual(['ra khỏi', 'sức khỏe', 'thời tiết', 'xe đạp'].sort());
+  });
+
   it('fills a one-card guided round with words from its starter text', () => {
     const pool = [makeSentence('casa')];
     const contextWords = ['La', 'casa', 'tiene', 'una', 'puerta', 'roja'];

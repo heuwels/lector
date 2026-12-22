@@ -190,7 +190,7 @@ function measure(text: string, lang: LanguageCode, learner: LearnerWords) {
 export function findNames(text: string, lang: LanguageCode): Set<string> {
   if (lang === 'de') return new Set();
   const keys = (words: string[]) =>
-    countLessonWords(lang, segmentText(words.join(' '), lang)).keys();
+    countLessonWords(lang, segmentText(words.join('. '), lang)).keys();
   const words = [...text.matchAll(/[\p{L}\p{M}][\p{L}\p{M}\p{N}'’ʼ-]*/gu)];
   const isCapital = (word: string) => /^\p{Lu}/u.test(word);
   const isInside = (index: number) =>

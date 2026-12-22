@@ -5,6 +5,8 @@ import type { WordAnchor } from '@/components/MarkdownReader/types';
 export interface WordPanelState {
   isOpen: boolean;
   word: string;
+  /** More than one word. A Vietnamese compound has a space and is one word. */
+  isPhrase: boolean;
   sentence: string;
   /** Viewport position of the clicked word, anchoring the popup next to it. */
   anchor: WordAnchor | null;

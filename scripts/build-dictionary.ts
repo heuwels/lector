@@ -35,6 +35,7 @@ import {
   foldArabicKey,
   foldHebrewKey,
   foldModernHebrewKey,
+  foldVietnameseKey,
   hebrewLooseKey,
   stripMarks,
 } from '../languages/text';
@@ -141,6 +142,17 @@ interface LangProfile {
   /** List each sense whose gloss matches this after the other senses of a key
    *  (tl: na is the linker before it is the name of the letter N). */
   lastGlossPattern?: RegExp;
+  /** An entry whose every gloss matches this becomes an alias row of the word in
+   *  the first group (vi: lý do is "Alternative spelling of lí do."). */
+  aliasGlossPattern?: RegExp;
+  /** Keep a form that contains a space (vi: a word is often two syllables). */
+  spacedForms?: boolean;
+  /** Parts of speech to list first for a key, from a `word<TAB>pos` TSV relative
+   *  to PROJECT_ROOT (vi: của is "of" before it is "property"). */
+  leadPosRel?: string;
+  /** Move a tone mark to its modern position in keys, as foldVietnameseKey does
+   *  at runtime. */
+  foldTonePlacement?: boolean;
 
   // --- Unspaced-CJK levers (#213). Every one of these is measured against the
   // --- kaikki Chinese dump; see the comments on the `zh` profile.
@@ -969,6 +981,29 @@ const PROFILES: Record<string, LangProfile> = {
     // Keys carry one apostrophe spelling, matching the pack's script.foldApostrophes.
     foldApostrophes: true,
   },
+  vi: {
+    kaikkiUrls: ['https://kaikki.org/dictionary/Vietnamese/kaikki.org-dictionary-Vietnamese.jsonl'],
+    letterClass: "a-zA-ZÀ-ỹđĐ'-",
+    // Vietnamese does not inflect.
+    prefixes: [],
+    suffixes: [],
+    vowels: 'aeiouy',
+    rootsJsonRel: null,
+    coverageCorpusRel: 'scripts/languages/vi/coverage-corpus-vi.txt',
+    glossFilter: true,
+    foldTonePlacement: true,
+    // 'character' rows are Han characters, and 'romanization' rows give the
+    // Sino-Vietnamese reading of one. Modern text holds neither.
+    skipPos: ['character', 'romanization'],
+    // Han and Nôm spellings of a word, symbols, and the name of the letter I.
+    skipFormPattern: /^[^a-zà-ỹđ]*$|^i\/languages/i,
+    extraSkipFormTags: ['CJK', 'Hán-Nôm', 'classifier'],
+    spacedForms: true,
+    aliasGlossPattern:
+      /^(?:Alternative|Traditional tone placement|Obsolete|Dated|Nonstandard|Misspelling|Superseded)(?: (?:spelling|form|letter-case form))? of ([^.(“;:]+?)(?:\.| \(“.*”\)\.?)?$/i,
+    namesLast: true,
+    leadPosRel: 'scripts/languages/vi/lead-pos-vi.tsv',
+  },
   zh: {
     // The /Chinese/ dump, NOT /Mandarin/ (#213). The Mandarin dump is 92 MB
     // against Chinese's 1.1 GB and looks like the obvious pick, but every one
@@ -1658,6 +1693,7 @@ function foldKey(s: string): string {
   // would silently fold the waw and the ya as well, so foldArabicKey names the
   // four alef spellings instead.
   if (PROFILE.foldArabicKeys) return foldArabicKey(stripped);
+  if (PROFILE.foldTonePlacement) return foldVietnameseKey(stripped);
   if (PROFILE.foldHebrewKeys) return foldHebrewByProfile(stripped);
   if (!PROFILE.unfoldLigatures) return stripped;
   return stripped.replace(/æ/g, 'ae').replace(/œ/g, 'oe');
@@ -1732,7 +1768,8 @@ function extractEntry(raw: KaikkiLine): ExtractedEntry | null {
     // floor to 1: a single Han character is a real word, and 1,603 of its
     // Simplified forms are one character long.
     const minLength = PROFILE.minInflectionLength ?? 2;
-    if (inflected.includes(' ') || inflected.length < minLength) continue;
+    if (inflected.includes(' ') && !PROFILE.spacedForms) continue;
+    if (inflected.length < minLength) continue;
     // he: a pointed canonical row strips to the defective spelling (שֻׁלְחָן
     // gives שלחן), which older and pointed texts print.
     const type =
@@ -2452,6 +2489,37 @@ async function main() {
   const dumpPath = await ensureDump();
   const { entries, inflectionMap } = await parseDump(dumpPath);
   mergeRanks(entries);
+
+  if (PROFILE.aliasGlossPattern) {
+    for (const [word, entry] of [...entries]) {
+      const targets = entry.senses.map((sense) => {
+        const target = PROFILE.aliasGlossPattern!.exec(sense.gloss)?.[1];
+        return target ? foldKey(target) : undefined;
+      });
+      const target = targets.find((t) => t && t !== word && entries.has(t));
+      if (target && targets.every(Boolean)) {
+        entries.delete(word);
+        const bucket = inflectionMap.get(word) ?? new Set<string>();
+        inflectionMap.set(word, bucket.add(`${target}::alternative`));
+      } else {
+        // The fold made these two spellings one key, so the row names itself.
+        entry.senses = entry.senses.filter((_, index) => targets[index] !== word);
+      }
+    }
+  }
+
+  if (PROFILE.leadPosRel) {
+    const file = path.join(PROJECT_ROOT, PROFILE.leadPosRel);
+    for (const line of fs.readFileSync(file, 'utf-8').split('\n')) {
+      if (!line.trim() || line.startsWith('#')) continue;
+      const [word, pos] = line.split('\t');
+      const senses = entries.get(foldKey(word))?.senses;
+      if (!senses?.some((sense) => sense.pos === pos)) {
+        throw new Error(`${PROFILE.leadPosRel}: ${word} has no ${pos} sense`);
+      }
+      senses.sort((a, b) => Number(b.pos === pos) - Number(a.pos === pos));
+    }
+  }
 
   if (PROFILE.namesLast || PROFILE.lastGlossPattern) {
     const isLast = (sense: { pos: string; gloss: string }) =>

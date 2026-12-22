@@ -6,6 +6,7 @@ import type { LanguageCode } from '@/lib/languages';
 /** A writing system, at the level that decides which fonts can draw it. */
 export type WritingSystem =
   | 'latin'
+  | 'vietnamese'
   | 'cyrillic'
   | 'greek'
   | 'greek-polytonic'
@@ -50,6 +51,7 @@ export const LANGUAGE_WRITING_SYSTEMS: Record<LanguageCode, WritingSystem> = {
   tl: 'latin',
   tr: 'latin',
   uk: 'cyrillic',
+  vi: 'vietnamese',
   zh: 'chinese-simplified',
 };
 
@@ -62,7 +64,13 @@ export interface ReaderFont {
   writingSystems: readonly WritingSystem[];
 }
 
-const EUROPEAN: readonly WritingSystem[] = ['latin', 'cyrillic', 'greek', 'greek-polytonic'];
+const EUROPEAN: readonly WritingSystem[] = [
+  'latin',
+  'vietnamese',
+  'cyrillic',
+  'greek',
+  'greek-polytonic',
+];
 
 export const READER_FONTS = {
   literata: {
@@ -81,7 +89,7 @@ export const READER_FONTS = {
     family: 'Source Serif 4',
     variable: '--font-reader-source-serif-4',
     generic: 'serif',
-    writingSystems: ['latin', 'cyrillic', 'greek'],
+    writingSystems: ['latin', 'vietnamese', 'cyrillic', 'greek'],
   },
   'eb-garamond': {
     family: 'EB Garamond',
@@ -99,13 +107,13 @@ export const READER_FONTS = {
     family: 'Merriweather',
     variable: '--font-reader-merriweather',
     generic: 'serif',
-    writingSystems: ['latin', 'cyrillic'],
+    writingSystems: ['latin', 'vietnamese', 'cyrillic'],
   },
   lora: {
     family: 'Lora',
     variable: '--font-reader-lora',
     generic: 'serif',
-    writingSystems: ['latin', 'cyrillic'],
+    writingSystems: ['latin', 'vietnamese', 'cyrillic'],
   },
   'noto-sans': {
     family: 'Noto Sans',
@@ -129,7 +137,7 @@ export const READER_FONTS = {
     family: 'Lexend',
     variable: '--font-reader-lexend',
     generic: 'sans-serif',
-    writingSystems: ['latin'],
+    writingSystems: ['latin', 'vietnamese'],
   },
   'noto-naskh-arabic': {
     family: 'Noto Naskh Arabic',

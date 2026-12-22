@@ -44,6 +44,7 @@ import { sv } from './sv/manifest';
 import { tl } from './tl/manifest';
 import { tr } from './tr/manifest';
 import { uk } from './uk/manifest';
+import { vi } from './vi/manifest';
 import { zh } from './zh/manifest';
 
 export type { LanguageAvailability, LanguageConfig, ProseDefaults } from './types';
@@ -82,6 +83,7 @@ const MANIFESTS = {
   tl,
   tr,
   uk,
+  vi,
   zh,
 };
 

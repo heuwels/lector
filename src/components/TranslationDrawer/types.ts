@@ -23,6 +23,8 @@ export interface ExpandedDictionaryEntry {
 export interface TranslationDrawerProps {
   isOpen: boolean;
   word: string;
+  /** Defaults to a check for a space in `word`. */
+  isPhrase?: boolean;
   sentence: string;
   /** The clicked word, for the popup on a small screen. With no anchor, the drawer opens. */
   anchor?: WordAnchor | null;

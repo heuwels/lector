@@ -12,7 +12,7 @@ import { getSpelreelsContext } from '../lib/spelreels';
 import { resolveLanguage } from '../lib/active-language';
 import { resolveGlossLanguage } from '../lib/gloss-language';
 import { getCurrentUserId } from '../lib/user';
-import { getLanguageConfig } from '../lib/languages';
+import { getLanguageConfig, MAX_COMPOUND_SYLLABLES } from '../lib/languages';
 import {
   buildGlossPrompt,
   buildPhrasePrompt,
@@ -78,6 +78,7 @@ async function readObject(c: Context): Promise<Parsed<Record<string, unknown>>> 
 
 function parseCommon(
   body: Record<string, unknown>,
+  userId: string,
   options: { oneToken: boolean; maxChars: number; label: 'Word' | 'Phrase' },
 ): Parsed<CommonInput> {
   if (typeof body.word !== 'string') {
@@ -88,7 +89,7 @@ function parseCommon(
   if (word.length > options.maxChars) {
     return { ok: false, error: `${options.label} is too long` };
   }
-  if (options.oneToken && word.split(/\s+/u).length !== 1) {
+  if (options.oneToken && word.split(/\s+/u).length > maxWordParts(body.language, userId)) {
     return { ok: false, error: `${options.label} must be a single token` };
   }
 
@@ -111,15 +112,21 @@ function parseCommon(
   return { ok: true, value: { word, sentence, language } };
 }
 
-function parseSingleWord(body: Record<string, unknown>): Parsed<CommonInput> {
-  return parseCommon(body, { oneToken: true, maxChars: MAX_WORD_CHARS, label: 'Word' });
+/** A Vietnamese word can have spaces between its syllables. */
+function maxWordParts(language: unknown, userId: string): number {
+  const code = resolveLanguage(typeof language === 'string' ? language : undefined, userId);
+  return getLanguageConfig(code).script.spacedCompounds ? MAX_COMPOUND_SYLLABLES : 1;
 }
 
-function parseTranslation(body: Record<string, unknown>): Parsed<TranslationInput> {
+function parseSingleWord(body: Record<string, unknown>, userId: string): Parsed<CommonInput> {
+  return parseCommon(body, userId, { oneToken: true, maxChars: MAX_WORD_CHARS, label: 'Word' });
+}
+
+function parseTranslation(body: Record<string, unknown>, userId: string): Parsed<TranslationInput> {
   if (body.type !== 'word' && body.type !== 'phrase') {
     return { ok: false, error: 'Type must be exactly "word" or "phrase"' };
   }
-  const common = parseCommon(body, {
+  const common = parseCommon(body, userId, {
     oneToken: body.type === 'word',
     maxChars: body.type === 'phrase' ? MAX_PHRASE_CHARS : MAX_WORD_CHARS,
     label: body.type === 'phrase' ? 'Phrase' : 'Word',
@@ -251,7 +258,7 @@ export function makeTranslateRoutes({
   app.post('/gloss', async (c) => {
     const parsedBody = await readObject(c);
     if (!parsedBody.ok) return c.json({ error: parsedBody.error }, 400);
-    const parsed = parseSingleWord(parsedBody.value);
+    const parsed = parseSingleWord(parsedBody.value, getCurrentUserId(c));
     if (!parsed.ok) return c.json({ error: parsed.error }, 400);
 
     const userId = getCurrentUserId(c);
@@ -311,7 +318,7 @@ export function makeTranslateRoutes({
   app.post('/enrich', async (c) => {
     const parsedBody = await readObject(c);
     if (!parsedBody.ok) return c.json({ error: parsedBody.error }, 400);
-    const parsed = parseSingleWord(parsedBody.value);
+    const parsed = parseSingleWord(parsedBody.value, getCurrentUserId(c));
     if (!parsed.ok) return c.json({ error: parsed.error }, 400);
 
     const userId = getCurrentUserId(c);
@@ -341,7 +348,7 @@ export function makeTranslateRoutes({
   app.post('/', async (c) => {
     const parsedBody = await readObject(c);
     if (!parsedBody.ok) return c.json({ error: parsedBody.error }, 400);
-    const parsed = parseTranslation(parsedBody.value);
+    const parsed = parseTranslation(parsedBody.value, getCurrentUserId(c));
     if (!parsed.ok) return c.json({ error: parsed.error }, 400);
 
     const { word, sentence, language, type } = parsed.value;

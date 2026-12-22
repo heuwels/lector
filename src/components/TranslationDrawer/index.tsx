@@ -32,6 +32,7 @@ const TAP_SLOP_PX = 10;
 export default function TranslationDrawer({
   isOpen: rawIsOpen,
   word,
+  isPhrase = word.includes(' '),
   sentence,
   anchor,
   entry,
@@ -254,7 +255,6 @@ export default function TranslationDrawer({
 
   const currentState = wordState ?? existingEntry?.state ?? 'new';
   const stateColors = wordStateColors[currentState];
-  const isPhrase = word.includes(' ');
   // After a nested lookup (issue #106) the drawer keeps the sentence of the
   // word the user originally clicked — genuine provenance, but not context
   // for the current word unless it actually occurs in it ("sien" is not in

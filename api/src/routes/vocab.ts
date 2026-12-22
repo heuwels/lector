@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { db, VocabRow } from '../db';
 import { resolveLanguage } from '../lib/active-language';
 import { foldWord, getLanguageConfig, normalizeText } from '../lib/languages';
+import { isCompoundWord } from '../lib/vi-compounds';
 import { getCurrentUserId } from '../lib/user';
 import { randomUUID } from 'crypto';
 import { entitlements, planLimitResponse, type AtomicLimitCheck } from '../lib/entitlements';
@@ -178,7 +179,8 @@ app.post('/', async (c) => {
     ).run(
       id,
       text,
-      body.type ?? 'word',
+      // An import calls each text with a space a phrase, and cannot see the word list.
+      isCompoundWord(text, pack) ? 'word' : (body.type ?? 'word'),
       sentence,
       translation,
       body.state ?? 'new',
