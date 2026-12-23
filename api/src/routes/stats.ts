@@ -13,6 +13,9 @@ import { validateSafeInteger } from '../lib/persisted-input';
 
 const app = new Hono();
 
+/** 100 years. A much larger value overflows the date calculation. */
+const MAX_STATS_DAYS = 36_500;
+
 // GET /api/stats
 app.get('/', (c) => {
   const userId = getCurrentUserId(c);
@@ -29,7 +32,11 @@ app.get('/', (c) => {
     params.push(startDate, endDate);
   } else if (days) {
     const parsedDays = Number(days);
-    const daysError = validateSafeInteger(parsedDays, 'days', { optional: false, min: 1 });
+    const daysError = validateSafeInteger(parsedDays, 'days', {
+      optional: false,
+      min: 1,
+      max: MAX_STATS_DAYS,
+    });
     if (daysError) return c.json({ error: daysError }, 400);
     const end = getTodayDate(userId, requestTimeZone(c));
     const start = addDaysToDateString(end, -(parsedDays - 1));

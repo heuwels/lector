@@ -9923,7 +9923,9 @@
             "required": false,
             "description": "Days back from today. Ignored when a range is given.",
             "schema": {
-              "type": "integer"
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 36500
             }
           }
         ],
@@ -9937,6 +9939,16 @@
                   "items": {
                     "$ref": "#/components/schemas/DailyStats"
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The `days` value is not valid.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
