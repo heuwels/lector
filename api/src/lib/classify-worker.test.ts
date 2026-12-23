@@ -17,7 +17,8 @@ import {
   type BatchClassifyProvider,
 } from './classify-worker';
 import type { ClassifyItem, ClassifyResult } from './word-classifier';
-import type { BatchRequest, BatchStatus } from './llm';
+import type { BatchRequest, BatchStatus, LLMProvider } from './llm';
+import { classifyWords } from './word-classifier';
 
 // Minimal mirror of the real schema — just the columns the worker's query and
 // writes touch (knownWords compound PK + domain; vocab text/language/context),
@@ -95,7 +96,7 @@ function stubFood(
 ): (items: ClassifyItem[]) => Promise<ClassifyResult[]> {
   return async (items) => {
     captured.push(items);
-    return items.map((it) => ({ word: it.word, domain: 'food' as const }));
+    return items.map((it) => ({ word: it.word, language: it.language, domain: 'food' as const }));
   };
 }
 
@@ -212,6 +213,32 @@ describe('classifyPendingBatch', () => {
     ]);
   });
 
+  test('one batch with the same spelling in two languages gives each row its own domain', async () => {
+    const db = freshDb();
+    addKnown(db, 'gift', 'known', { language: 'de' });
+    addKnown(db, 'gift', 'known', { language: 'nl' });
+    const modelText = JSON.stringify([
+      { word: 'gift', language: 'de', domain: 'general' },
+      { word: 'gift', language: 'nl', domain: 'health' },
+    ]);
+    const provider = {
+      name: 'mock',
+      complete: async () => modelText,
+      stream(): AsyncIterable<string> {
+        throw new Error('not used');
+      },
+      healthCheck: async () => ({ ok: true }),
+    } as unknown as LLMProvider;
+    await classifyPendingBatch(db, 30, (items) => classifyWords(items, provider));
+    const rows = db
+      .prepare('SELECT language, domain FROM knownWords WHERE word = ? ORDER BY language')
+      .all('gift') as { language: string; domain: string }[];
+    expect(rows).toEqual([
+      { language: 'de', domain: 'general' },
+      { language: 'nl', domain: 'health' },
+    ]);
+  });
+
   test('writes each row to its own tenant — same word for two users updates both, in place (#220)', async () => {
     const db = freshDb();
     addKnown(db, 'kos', 'known', { userId: 'user-a' });
@@ -241,7 +268,7 @@ describe('classifyPendingBatch', () => {
     const n = await classifyPendingBatch(db, 30, async (items) =>
       items
         .filter((it) => it.word === 'koffie')
-        .map((it) => ({ word: it.word, domain: 'food' as const })),
+        .map((it) => ({ word: it.word, language: it.language, domain: 'food' as const })),
     );
     expect(n).toBe(1);
     expect(db.prepare('SELECT domain FROM knownWords WHERE word = ?').get('raaisel')).toEqual({

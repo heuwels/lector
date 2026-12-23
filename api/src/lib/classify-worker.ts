@@ -26,6 +26,7 @@ import { db } from '../db';
 import { MASTERY_STATES } from './domains';
 import {
   buildClassifyPrompt,
+  classifyKey,
   classifyMaxTokens,
   classifyWords,
   parseClassifyBatchText,
@@ -88,6 +89,7 @@ export function selectPending(database: Database, limit: number): PendingRow[] {
 function itemsFromRows(rows: PendingRow[]): ClassifyItem[] {
   return rows.map((r) => ({
     word: r.word,
+    language: r.language,
     translation: r.translation || undefined,
     sentence: r.sentence || undefined,
   }));
@@ -100,14 +102,14 @@ function itemsFromRows(rows: PendingRow[]): ClassifyItem[] {
  */
 function applyResults(database: Database, rows: PendingRow[], results: ClassifyResult[]): number {
   if (results.length === 0) return 0;
-  const domainByWord = new Map(results.map((r) => [r.word, r.domain]));
+  const domainByKey = new Map(results.map((r) => [classifyKey(r.word, r.language), r.domain]));
   const update = database.prepare(
     'UPDATE knownWords SET domain = ? WHERE userId = ? AND word = ? AND language = ? AND domain IS NULL',
   );
   let updated = 0;
   const apply = database.transaction((batch: PendingRow[]) => {
     for (const r of batch) {
-      const domain = domainByWord.get(r.word);
+      const domain = domainByKey.get(classifyKey(r.word, r.language));
       if (domain) {
         updated += update.run(domain, r.userId, r.word, r.language).changes;
       }

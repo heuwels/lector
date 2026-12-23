@@ -165,6 +165,22 @@ describe('classifyWords', () => {
     expect(result).toEqual([{ word: 'koffie', domain: 'food' }]);
   });
 
+  test('drops a repeated spelling the model returns without a language, keeps a unique one', async () => {
+    const items: ClassifyItem[] = [
+      { word: 'gift', language: 'de' },
+      { word: 'gift', language: 'nl' },
+      { word: 'koffie', language: 'af' },
+    ];
+    const provider = mockProvider(
+      JSON.stringify([
+        { word: 'gift', domain: 'health' },
+        { word: 'koffie', domain: 'food' },
+      ]),
+    );
+    const result = await classifyWords(items, provider);
+    expect(result).toEqual([{ word: 'koffie', language: 'af', domain: 'food' }]);
+  });
+
   test('normalises a spaced domain label back to its key', async () => {
     const provider = mockProvider(JSON.stringify([{ word: 'rekenaar', domain: 'science tech' }]));
     const result = await classifyWords([{ word: 'rekenaar', translation: 'computer' }], provider);

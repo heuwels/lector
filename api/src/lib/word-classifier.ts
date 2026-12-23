@@ -25,6 +25,8 @@ import {
 
 export interface ClassifyItem {
   word: string;
+  /** Language code. The same spelling can mean different things in two languages. */
+  language?: string;
   /** English gloss — the cross-language anchor; lets a local model place a word it doesn't know. */
   translation?: string;
   /** An example sentence, used only to disambiguate the intended sense. */
@@ -33,7 +35,13 @@ export interface ClassifyItem {
 
 export interface ClassifyResult {
   word: string;
+  language?: string;
   domain: ClassifiedDomain;
+}
+
+/** Identity of one classified word: its spelling within its language. */
+export function classifyKey(word: string, language?: string): string {
+  return `${language ?? ''}\u0000${word}`;
 }
 
 /**
@@ -49,6 +57,7 @@ export function buildClassifyPrompt(items: ClassifyItem[]): string {
   const wordLines = items
     .map((it, i) => {
       const parts = [`${i + 1}. "${it.word}"`];
+      if (it.language) parts.push(`language: "${it.language}"`);
       if (it.translation) parts.push(`translation: "${it.translation}"`);
       if (it.sentence) parts.push(`example: "${it.sentence}"`);
       return parts.join(' — ');
@@ -65,9 +74,10 @@ Rules:
 - Pick exactly one domain key per word, taken verbatim from the list above.
 - Classify the word's own core meaning. Use the example sentence only to disambiguate which sense is meant — never to inherit the sentence's overall topic.
 - Use "${GENERAL}" for function words, very common core vocabulary, or anything topic-neutral.
+- Each word states its language. Classify it in that language, even when another language spells it the same.
 - Respond with ONLY a JSON array — no markdown, no commentary:
-  [{"word": "<word>", "domain": "<key>"}]
-- One object per input word, in the same order, with the word spelled exactly as given.
+  [{"word": "<word>", "language": "<code>", "domain": "<key>"}]
+- One object per input word, in the same order, with the word and language spelled exactly as given.
 
 Words:
 ${wordLines}`;
@@ -92,36 +102,55 @@ export function classifyMaxTokens(count: number): number {
  * identical drop rules.
  */
 export function selectClassifyResults(items: ClassifyItem[], parsed: unknown[]): ClassifyResult[] {
-  // Normalised input word → exact stored spelling, so the returned domain UPDATEs
-  // the right knownWords row no matter how the model re-cased/echoed the word.
-  const byNormalised = new Map<string, string>();
-  for (const it of items) byNormalised.set(it.word.trim().toLowerCase(), it.word);
+  const norm = (s: string) => s.trim().toLowerCase();
+  // Normalised word → distinct exact (word, language) inputs, so the returned domain
+  // UPDATEs the right knownWords row no matter how the model re-cased/echoed the word.
+  const candidates = new Map<string, ClassifyItem[]>();
+  for (const it of items) {
+    const list = candidates.get(norm(it.word)) ?? [];
+    if (!list.some((c) => classifyKey(c.word, c.language) === classifyKey(it.word, it.language))) {
+      list.push(it);
+    }
+    candidates.set(norm(it.word), list);
+  }
 
-  const assigned = new Map<string, ClassifiedDomain>(); // exact word → domain, first valid wins
+  const assigned = new Map<string, ClassifiedDomain>(); // classifyKey → domain, first valid wins
   for (const entry of parsed) {
     if (!entry || typeof entry !== 'object') continue;
     const rawWord = (entry as { word?: unknown }).word;
+    const rawLanguage = (entry as { language?: unknown }).language;
     const rawDomain = (entry as { domain?: unknown }).domain;
     if (typeof rawWord !== 'string' || typeof rawDomain !== 'string') continue;
 
-    const exact = byNormalised.get(rawWord.trim().toLowerCase());
-    if (!exact || assigned.has(exact)) continue; // hallucinated word, or already set
+    const matches = candidates.get(norm(rawWord)) ?? [];
+    // Without a language echo, only a spelling that is unique in the batch can be placed.
+    const target =
+      typeof rawLanguage === 'string'
+        ? matches.find((c) => norm(c.language ?? '') === norm(rawLanguage))
+        : matches.length === 1
+          ? matches[0]
+          : undefined;
+    if (!target) continue; // hallucinated, or ambiguous without a language
+
+    const key = classifyKey(target.word, target.language);
+    if (assigned.has(key)) continue; // already set
 
     const domain = rawDomain.trim().toLowerCase().replace(/\s+/g, '_');
     if (!isClassifiedDomain(domain)) continue; // out-of-enum → drop, retried next sweep
 
-    assigned.set(exact, domain);
+    assigned.set(key, domain);
   }
 
   // Emit in input order (deterministic), de-duping any repeated input word.
   const emitted = new Set<string>();
   const results: ClassifyResult[] = [];
   for (const it of items) {
-    if (emitted.has(it.word)) continue;
-    const domain = assigned.get(it.word);
+    const key = classifyKey(it.word, it.language);
+    if (emitted.has(key)) continue;
+    const domain = assigned.get(key);
     if (domain) {
-      results.push({ word: it.word, domain });
-      emitted.add(it.word);
+      results.push({ word: it.word, language: it.language, domain });
+      emitted.add(key);
     }
   }
   return results;
