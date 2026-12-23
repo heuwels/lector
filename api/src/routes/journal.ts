@@ -402,12 +402,23 @@ app.post('/:id/correct', async (c) => {
         .run(correctedBody, corrections, critiqueJson, now, id, userId, lang, entry.body);
       written = result.changes > 0;
     });
-    if (!storageVerdict.allowed || !written) {
+    if (!storageVerdict.allowed) {
       // A correction the learner cannot save is not useful consumption. Return
       // the reserved allowance just as we do when the provider call fails.
       entitlements.refund(reservation);
       reservation = null;
-      if (!storageVerdict.allowed) return planLimitResponse(c, storageVerdict);
+      return planLimitResponse(c, storageVerdict);
+    }
+
+    // The provider ran, so the usage counts. A refund on a conflict would let a
+    // client repeat an edit during each run and make provider calls without limit.
+    reservation = null;
+
+    if (!written) {
+      const exists = db
+        .prepare('SELECT 1 FROM journal_entries WHERE id = ? AND userId = ? AND language = ?')
+        .get(id, userId, lang);
+      if (!exists) return c.json({ error: 'Entry not found' }, 404);
       return c.json(
         {
           error: 'This entry changed while the correction ran. Ask for a correction again.',
@@ -416,8 +427,6 @@ app.post('/:id/correct', async (c) => {
         409,
       );
     }
-
-    reservation = null; // provider output was persisted, so the usage is earned
 
     return c.json({ correctedBody, corrections: correctionsList, critique });
   } catch (error) {
