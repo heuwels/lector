@@ -96,7 +96,7 @@ function stubFood(
 ): (items: ClassifyItem[]) => Promise<ClassifyResult[]> {
   return async (items) => {
     captured.push(items);
-    return items.map((it) => ({ word: it.word, language: it.language, domain: 'food' as const }));
+    return items.map((it, index) => ({ index, word: it.word, domain: 'food' as const }));
   };
 }
 
@@ -218,8 +218,8 @@ describe('classifyPendingBatch', () => {
     addKnown(db, 'gift', 'known', { language: 'de' });
     addKnown(db, 'gift', 'known', { language: 'nl' });
     const modelText = JSON.stringify([
-      { word: 'gift', language: 'de', domain: 'general' },
-      { word: 'gift', language: 'nl', domain: 'health' },
+      { id: 1, word: 'gift', domain: 'general' },
+      { id: 2, word: 'gift', domain: 'health' },
     ]);
     const provider = {
       name: 'mock',
@@ -236,6 +236,20 @@ describe('classifyPendingBatch', () => {
     expect(rows).toEqual([
       { language: 'de', domain: 'general' },
       { language: 'nl', domain: 'health' },
+    ]);
+  });
+
+  test('two accounts with the same word each get the domain of their own context', async () => {
+    const db = freshDb();
+    addKnown(db, 'bank', 'known', { userId: 'user-a', language: 'nl' });
+    addKnown(db, 'bank', 'known', { userId: 'user-b', language: 'nl' });
+    await classifyPendingBatch(db, 30, async () => [
+      { index: 0, word: 'bank', domain: 'work' },
+      { index: 1, word: 'bank', domain: 'society' },
+    ]);
+    expect(db.prepare('SELECT userId, domain FROM knownWords ORDER BY userId').all()).toEqual([
+      { userId: 'user-a', domain: 'work' },
+      { userId: 'user-b', domain: 'society' },
     ]);
   });
 
@@ -267,8 +281,8 @@ describe('classifyPendingBatch', () => {
     addKnown(db, 'raaisel', 'known');
     const n = await classifyPendingBatch(db, 30, async (items) =>
       items
-        .filter((it) => it.word === 'koffie')
-        .map((it) => ({ word: it.word, language: it.language, domain: 'food' as const })),
+        .map((it, index) => ({ index, word: it.word, domain: 'food' as const }))
+        .filter((result) => result.word === 'koffie'),
     );
     expect(n).toBe(1);
     expect(db.prepare('SELECT domain FROM knownWords WHERE word = ?').get('raaisel')).toEqual({
@@ -436,7 +450,7 @@ describe('pollClassifyBatch', () => {
     addKnown(db, 'raaisel', 'known'); // model will omit this one
     const provider = stubBatchProvider(() => ({
       state: 'ended',
-      results: new Map([['req-0', foodText(['kos'])]]),
+      results: new Map([['req-0', foodText(['kos', 'kos'])]]),
     }));
     await submitClassifyBatch(db, provider, 30, 40);
 
@@ -471,9 +485,10 @@ describe('pollClassifyBatch', () => {
 
     const outcome = await pollClassifyBatch(db, provider);
     expect(outcome).toEqual({ state: 'ended', updated: 2 });
-    const domains = db
-      .prepare('SELECT word, domain FROM knownWords ORDER BY word')
-      .all() as { word: string; domain: string | null }[];
+    const domains = db.prepare('SELECT word, domain FROM knownWords ORDER BY word').all() as {
+      word: string;
+      domain: string | null;
+    }[];
     expect(domains).toEqual([
       { word: 'appel', domain: null },
       { word: 'brood', domain: null },

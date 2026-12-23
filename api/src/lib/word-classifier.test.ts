@@ -45,9 +45,9 @@ describe('classifyWords', () => {
     );
     const result = await classifyWords(ITEMS, provider);
     expect(result).toEqual([
-      { word: 'koffie', domain: 'food' },
-      { word: 'longontsteking', domain: 'health' },
-      { word: 'die', domain: 'general' },
+      { index: 0, word: 'koffie', domain: 'food' },
+      { index: 1, word: 'longontsteking', domain: 'health' },
+      { index: 2, word: 'die', domain: 'general' },
     ]);
   });
 
@@ -81,8 +81,8 @@ describe('classifyWords', () => {
     );
     const result = await classifyWords(ITEMS, provider);
     expect(result).toEqual([
-      { word: 'koffie', domain: 'food' },
-      { word: 'die', domain: 'general' },
+      { index: 0, word: 'koffie', domain: 'food' },
+      { index: 2, word: 'die', domain: 'general' },
     ]);
   });
 
@@ -96,15 +96,15 @@ describe('classifyWords', () => {
     );
     const result = await classifyWords(ITEMS, provider);
     expect(result).toEqual([
-      { word: 'koffie', domain: 'food' },
-      { word: 'longontsteking', domain: 'health' },
+      { index: 0, word: 'koffie', domain: 'food' },
+      { index: 1, word: 'longontsteking', domain: 'health' },
     ]);
   });
 
   test('parses JSON wrapped in a ```json markdown fence', async () => {
     const provider = mockProvider('```json\n[{"word":"koffie","domain":"food"}]\n```');
     const result = await classifyWords([{ word: 'koffie' }], provider);
-    expect(result).toEqual([{ word: 'koffie', domain: 'food' }]);
+    expect(result).toEqual([{ index: 0, word: 'koffie', domain: 'food' }]);
   });
 
   test('returns [] when the model emits no usable JSON at all', async () => {
@@ -155,36 +155,63 @@ describe('classifyWords', () => {
       ]),
     );
     const result = await classifyWords(ITEMS, provider);
-    expect(result).toEqual([{ word: 'koffie', domain: 'food' }]);
+    expect(result).toEqual([{ index: 0, word: 'koffie', domain: 'food' }]);
   });
 
   test('matches the input spelling even when the model re-cases the word', async () => {
     const provider = mockProvider(JSON.stringify([{ word: 'KOFFIE', domain: 'food' }]));
     const result = await classifyWords([{ word: 'koffie' }], provider);
     // Result carries the exact input spelling so the worker's UPDATE matches.
-    expect(result).toEqual([{ word: 'koffie', domain: 'food' }]);
+    expect(result).toEqual([{ index: 0, word: 'koffie', domain: 'food' }]);
   });
 
-  test('drops a repeated spelling the model returns without a language, keeps a unique one', async () => {
-    const items: ClassifyItem[] = [
+  describe('a spelling that repeats in the batch', () => {
+    const GIFT: ClassifyItem[] = [
       { word: 'gift', language: 'de' },
       { word: 'gift', language: 'nl' },
       { word: 'koffie', language: 'af' },
     ];
-    const provider = mockProvider(
-      JSON.stringify([
+    const run = (response: unknown[], items = GIFT) =>
+      classifyWords(items, mockProvider(JSON.stringify(response)));
+
+    test('places each result by its number, in any order and also when quoted', async () => {
+      const result = await run([
+        { id: '2', word: 'gift', domain: 'health' },
+        { id: 1, word: 'gift', domain: 'general' },
+      ]);
+      expect(result).toEqual([
+        { index: 0, word: 'gift', domain: 'general' },
+        { index: 1, word: 'gift', domain: 'health' },
+      ]);
+    });
+
+    test('uses the position when a complete response has no numbers', async () => {
+      const result = await run([
+        { word: 'gift', domain: 'general' },
         { word: 'gift', domain: 'health' },
         { word: 'koffie', domain: 'food' },
-      ]),
-    );
-    const result = await classifyWords(items, provider);
-    expect(result).toEqual([{ word: 'koffie', language: 'af', domain: 'food' }]);
+      ]);
+      expect(result.map((r) => r.domain)).toEqual(['general', 'health', 'food']);
+    });
+
+    test('drops it when two languages match and no number does, and keeps a unique word', async () => {
+      const result = await run([
+        { word: 'gift', domain: 'health' },
+        { word: 'koffie', domain: 'food' },
+      ]);
+      expect(result).toEqual([{ index: 2, word: 'koffie', domain: 'food' }]);
+    });
+
+    test('a wrong number never tags a different word', async () => {
+      const result = await run([{ id: 1, word: 'koffie', domain: 'food' }]);
+      expect(result).toEqual([{ index: 2, word: 'koffie', domain: 'food' }]);
+    });
   });
 
   test('normalises a spaced domain label back to its key', async () => {
     const provider = mockProvider(JSON.stringify([{ word: 'rekenaar', domain: 'science tech' }]));
     const result = await classifyWords([{ word: 'rekenaar', translation: 'computer' }], provider);
-    expect(result).toEqual([{ word: 'rekenaar', domain: 'science_tech' }]);
+    expect(result).toEqual([{ index: 0, word: 'rekenaar', domain: 'science_tech' }]);
   });
 
   test('round-trips a larger batch, omitting only the malformed entries', async () => {
