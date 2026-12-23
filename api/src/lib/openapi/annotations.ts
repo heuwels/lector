@@ -2315,10 +2315,13 @@ const statsOps: Record<string, OperationDoc> = {
       {
         name: 'days',
         description: 'Days back from today. Ignored when a range is given.',
-        schema: { type: 'integer' },
+        schema: { type: 'integer', minimum: 1, maximum: 36_500 },
       },
     ],
-    responses: { '200': { description: 'Daily rows.', schema: arrayOf('DailyStats') } },
+    responses: {
+      '200': { description: 'Daily rows.', schema: arrayOf('DailyStats') },
+      '400': { description: 'The `days` value is not valid.', schema: ref('Error') },
+    },
   },
   'GET /api/stats/today': {
     summary: 'Get the statistics for today',

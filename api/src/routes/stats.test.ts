@@ -24,6 +24,29 @@ function addActiveDay(date: string, language: string, lookups = 5) {
   );
 }
 
+describe('GET / — days validation', () => {
+  beforeEach(reset);
+  afterEach(reset);
+
+  test('returns 400 when days is not a number', async () => {
+    const res = await app.request('/?days=abc');
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'days must be a safe integer' });
+  });
+
+  test.each(['0', '-1', '36501', '9007199254740991'])('returns 400 for days=%s', async (days) => {
+    const res = await app.request(`/?days=${days}`);
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: 'days must be between 1 and 36500' });
+  });
+
+  test.each(['1', '7', '36500'])('accepts days=%s', async (days) => {
+    const res = await app.request(`/?days=${days}`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual([]);
+  });
+});
+
 describe('stats /streak', () => {
   beforeEach(reset);
   afterEach(reset);
