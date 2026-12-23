@@ -390,12 +390,17 @@ app.post('/:id/correct', async (c) => {
       ...batchGrowthCheck(Math.max(0, nextContentBytes - previousContentBytes)),
     ];
     const now = new Date().toISOString();
+    let written = false;
     const storageVerdict = entitlements.reserveCount(userId, checks, () => {
-      db.prepare(
-        `UPDATE journal_entries
-         SET correctedBody = ?, corrections = ?, critique = ?, status = 'submitted', updatedAt = ?
-         WHERE id = ? AND userId = ? AND language = ?`,
-      ).run(correctedBody, corrections, critiqueJson, now, id, userId, lang);
+      // The body guard keeps a correction off text the learner edited while the LLM ran.
+      const result = db
+        .prepare(
+          `UPDATE journal_entries
+           SET correctedBody = ?, corrections = ?, critique = ?, status = 'submitted', updatedAt = ?
+           WHERE id = ? AND userId = ? AND language = ? AND body = ?`,
+        )
+        .run(correctedBody, corrections, critiqueJson, now, id, userId, lang, entry.body);
+      written = result.changes > 0;
     });
     if (!storageVerdict.allowed) {
       // A correction the learner cannot save is not useful consumption. Return
@@ -405,7 +410,23 @@ app.post('/:id/correct', async (c) => {
       return planLimitResponse(c, storageVerdict);
     }
 
-    reservation = null; // provider output was persisted, so the usage is earned
+    // The provider ran, so the usage counts. A refund on a conflict would let a
+    // client repeat an edit during each run and make provider calls without limit.
+    reservation = null;
+
+    if (!written) {
+      const exists = db
+        .prepare('SELECT 1 FROM journal_entries WHERE id = ? AND userId = ? AND language = ?')
+        .get(id, userId, lang);
+      if (!exists) return c.json({ error: 'Entry not found' }, 404);
+      return c.json(
+        {
+          error: 'This entry changed while the correction ran. Ask for a correction again.',
+          code: 'journal_conflict',
+        },
+        409,
+      );
+    }
 
     return c.json({ correctedBody, corrections: correctionsList, critique });
   } catch (error) {

@@ -6615,6 +6615,27 @@
               }
             }
           },
+          "409": {
+            "description": "The text of the entry changed while the correction ran. The correction is not stored. The request counts toward the allowance.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "journal_conflict"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
           "429": {
             "description": "A plan limit or a rate limit stopped the call.",
             "content": {

@@ -2267,6 +2267,17 @@ const journalOps: Record<string, OperationDoc> = {
           },
         },
       },
+      '409': {
+        description:
+          'The text of the entry changed while the correction ran. The correction is not stored. The request counts toward the allowance.',
+        schema: {
+          type: 'object',
+          properties: {
+            error: { type: 'string' },
+            code: { type: 'string', enum: ['journal_conflict'] },
+          },
+        },
+      },
     },
   },
   'POST /api/journal-correct': {

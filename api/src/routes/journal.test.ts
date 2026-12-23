@@ -16,16 +16,20 @@ import * as journalCorrect from '../lib/journal-correct';
 // other exports. Without them, a test file that runs after this one and
 // imports a prompt builder fails with "Export named ... not found".
 const realJournalCorrect = { ...journalCorrect };
+let beforeCorrectionReturns: (() => Promise<void>) | null = null;
 mock.module('../lib/journal-correct', () => ({
   ...realJournalCorrect,
-  correctJournalText: async () => ({
-    correctedBody: 'Reggestelde teks.',
-    corrections: [{ original: 'fout', corrected: 'reg', explanation: 'x', type: 'spelling' }],
-    critique: {
-      strengths: ['Clear sentence rhythm.'],
-      weaknesses: ['Verb agreement needs work.'],
-    },
-  }),
+  correctJournalText: async () => {
+    await beforeCorrectionReturns?.();
+    return {
+      correctedBody: 'Reggestelde teks.',
+      corrections: [{ original: 'fout', corrected: 'reg', explanation: 'x', type: 'spelling' }],
+      critique: {
+        strengths: ['Clear sentence rhythm.'],
+        weaknesses: ['Verb agreement needs work.'],
+      },
+    };
+  },
 }));
 
 const { default: app } = await import('../routes/journal');
@@ -230,22 +234,23 @@ describe('journal route', () => {
     expect(JSON.parse(row.corrections as string)).toHaveLength(1);
   });
 
-  test('POST /:id/correct refunds LLM usage when correction storage is over cap', async () => {
+  /** A cloud plan with one LLM request per month. */
+  function singleRequestEngine(overrides: Partial<PlanLimits> = {}) {
     const limits: PlanLimits = {
       ...NO_STORAGE_LIMITS,
       phraseSelectionWords: 9,
       journalWordsPerMonth: 5_000,
       maxCollections: 50,
       maxLessons: 1_000,
-      maxJournalEntryBytes: 1,
       llmRequestsPerMonth: 1,
       ttsCharsPerMonth: 1,
       wordGlossesPerMonth: 1,
       phraseTranslationsPerDay: null,
       contextTranslationsPerDay: null,
       audioTranscriptionMinutesPerMonth: null,
+      ...overrides,
     };
-    const engine = makeEntitlements({
+    return makeEntitlements({
       enforced: true,
       freeTierEnabled: true,
       exemptEmails: new Set(),
@@ -256,6 +261,28 @@ describe('journal route', () => {
       compedPlan: () => 'cloud',
       now: () => new Date('2026-08-01T12:00:00Z'),
     });
+  }
+
+  test('POST /:id/correct counts the LLM usage when the entry changed during the run', async () => {
+    const engine = singleRequestEngine();
+    const restoreEngine = setEntitlementsEngineForTests(engine);
+    insertEntry('conflict', 'Ek is moeg', '2026-08-01', 'draft');
+    beforeCorrectionReturns = async () => {
+      db.prepare("UPDATE journal_entries SET body = 'Ek is baie moeg' WHERE id = 'conflict'").run();
+    };
+
+    try {
+      const response = await app.request('/conflict/correct', { method: 'POST' });
+      expect(response.status).toBe(409);
+      expect(engine.getUsage('local', 'llmRequestsPerMonth')).toBe(1);
+    } finally {
+      beforeCorrectionReturns = null;
+      restoreEngine();
+    }
+  });
+
+  test('POST /:id/correct refunds LLM usage when correction storage is over cap', async () => {
+    const engine = singleRequestEngine({ maxJournalEntryBytes: 1 });
     const restoreEngine = setEntitlementsEngineForTests(engine);
     insertEntry('over-cap', 'Ek het fout gemaak.', '2026-08-01', 'draft');
 
@@ -461,6 +488,39 @@ describe('journal data safety (#616)', () => {
 
     const one = await app.request('/bad?language=af');
     expect(one.status).toBe(200);
+  });
+
+  test('a correction that finishes after an edit is not stored on the new text', async () => {
+    insertEntry('race', 'Ek is moeg', '2026-03-15', 'draft');
+    beforeCorrectionReturns = async () => {
+      expect((await put('race', { body: 'Ek is baie moeg' })).status).toBe(200);
+    };
+    try {
+      const res = await app.request('/race/correct', { method: 'POST' });
+      expect(res.status).toBe(409);
+      expect(await res.json()).toMatchObject({ code: 'journal_conflict' });
+    } finally {
+      beforeCorrectionReturns = null;
+    }
+    expect(stored('race')).toMatchObject({
+      body: 'Ek is baie moeg',
+      correctedBody: null,
+      corrections: null,
+      status: 'draft',
+    });
+  });
+
+  test('a correction of an entry that was deleted during the run returns 404', async () => {
+    insertEntry('gone', 'Ek is moeg', '2026-03-15', 'draft');
+    beforeCorrectionReturns = async () => {
+      expect((await app.request('/gone', { method: 'DELETE' })).status).toBe(200);
+    };
+    try {
+      const res = await app.request('/gone/correct', { method: 'POST' });
+      expect(res.status).toBe(404);
+    } finally {
+      beforeCorrectionReturns = null;
+    }
   });
 
   test('a draft that already has a correction keeps its text', async () => {
