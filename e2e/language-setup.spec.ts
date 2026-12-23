@@ -23,6 +23,10 @@ test.describe('Language Setup & Switching', () => {
     await expect(page).toHaveURL(/\/setup/, { timeout: 15000 });
     const heading = page.getByRole('heading', { name: 'Welcome to Lector' });
     await expect(heading).toBeVisible({ timeout: 15000 });
+    const sidebar = page.locator('aside').filter({ has: page.getByRole('navigation') });
+    await expect(sidebar).toHaveCount(0);
+    await expect(page.getByTestId('language-selector')).toHaveCount(0);
+    await expect(page.locator('[data-mobile-bottom-nav]')).toHaveCount(0);
     await expect(page.getByTestId('setup-language-af')).toBeVisible();
     await expect(page.getByTestId('setup-language-de')).toBeVisible();
     await expect(page.getByTestId('setup-language-eo')).toBeVisible();
@@ -40,6 +44,9 @@ test.describe('Language Setup & Switching', () => {
 
     // Skipping the guide completes setup and opens the library.
     await expect(page).toHaveURL('/', { timeout: 15000 });
+
+    await expect(sidebar).toBeVisible();
+    await expect(page.locator('[data-mobile-bottom-nav]')).toHaveCount(1);
 
     await context.close();
   });
