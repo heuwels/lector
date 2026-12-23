@@ -316,3 +316,52 @@ describe('POST /api/vocab/bulk-delete (#569)', () => {
     expect(vocabIds()).toEqual(['v1']);
   });
 });
+
+describe('a deleted word and its practice card', () => {
+  const clear = () => {
+    db.prepare('DELETE FROM clozeSentences').run();
+    db.prepare('DELETE FROM knownWords').run();
+    db.prepare('DELETE FROM vocab').run();
+  };
+  beforeEach(clear);
+  afterEach(clear);
+
+  function seedCard(id: string, vocabEntryId: string, userId = 'local') {
+    db.prepare(
+      `INSERT INTO clozeSentences
+        (id, sentence, clozeWord, clozeIndex, translation, source, collection, vocabEntryId,
+         nextReview, language, userId)
+       VALUES (?, 'Die huis.', 'huis', 1, 'x', 'mined', 'mined', ?, '2026-01-01', 'af', ?)`,
+    ).run(id, vocabEntryId, userId);
+  }
+
+  const links = () =>
+    db.prepare('SELECT id, vocabEntryId FROM clozeSentences ORDER BY id').all() as unknown[];
+
+  test.each([
+    ['DELETE /:id', () => app.request('/v1', { method: 'DELETE' })],
+    [
+      'POST /bulk-delete',
+      () =>
+        app.request('/bulk-delete', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ vocabIDs: ['v1'] }),
+        }),
+    ],
+  ])('%s keeps the card and clears only its link', async (_route, remove) => {
+    seed('v1', 'huis', 'af');
+    seed('v2', 'kat', 'af');
+    seedCard('c1', 'v1');
+    seedCard('c2', 'v2');
+    seedCard('c3', 'v1', 'other');
+
+    expect((await remove()).status).toBe(200);
+
+    expect(links()).toEqual([
+      { id: 'c1', vocabEntryId: null },
+      { id: 'c2', vocabEntryId: 'v2' },
+      { id: 'c3', vocabEntryId: 'v1' },
+    ]);
+  });
+});

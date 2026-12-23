@@ -326,6 +326,10 @@ app.put('/:id', async (c) => {
   return c.json({ success: true });
 });
 
+// SQLite does not enforce foreign keys here, so ON DELETE SET NULL has no effect.
+const UNLINK_CLOZE_SQL =
+  'UPDATE clozeSentences SET vocabEntryId = NULL WHERE userId = ? AND vocabEntryId = ?';
+
 // DELETE /api/vocab/:id
 app.delete('/:id', (c) => {
   const userId = getCurrentUserId(c);
@@ -337,7 +341,10 @@ app.delete('/:id', (c) => {
   if (!vocab) return c.json({ error: 'Vocab not found' }, 404);
 
   const vocabLang = vocab.language;
-  db.prepare('DELETE FROM vocab WHERE id = ? AND userId = ?').run(id, userId);
+  db.transaction(() => {
+    db.prepare('DELETE FROM vocab WHERE id = ? AND userId = ?').run(id, userId);
+    db.prepare(UNLINK_CLOZE_SQL).run(userId, id);
+  })();
 
   // Compare folded keys in app code, not SQL (#289): SQLite's LOWER() is
   // ASCII-only, so LOWER('HÄUSER') keeps the Ä and case-variant duplicates
@@ -395,6 +402,7 @@ app.post('/bulk-delete', async (c) => {
     'SELECT text, language FROM vocab WHERE id = ? AND userId = ?',
   );
   const deleteVocab = db.prepare('DELETE FROM vocab WHERE id = ? AND userId = ?');
+  const unlinkCloze = db.prepare(UNLINK_CLOZE_SQL);
   const selectRemaining = db.prepare('SELECT text FROM vocab WHERE userId = ? AND language = ?');
   const deleteKnownWords = db.prepare(
     'DELETE FROM knownWords WHERE userId = ? AND word = ? AND language = ?',
@@ -413,6 +421,7 @@ app.post('/bulk-delete', async (c) => {
       }
 
       deleteVocab.run(id, userId);
+      unlinkCloze.run(userId, id);
       deleted = deleted + 1;
 
       const vocabLang = vocab.language;

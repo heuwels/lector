@@ -287,6 +287,36 @@ describe('data import/restore — language partitioning', () => {
     ).toEqual({ bookId: null });
   });
 
+  test('restores a practice card whose word is missing or belongs to another account', async () => {
+    db.prepare(
+      `INSERT INTO vocab
+        (id, text, type, sentence, translation, state, stateUpdatedAt, language, createdAt, userId)
+       VALUES ('v-other', 'huis', 'word', '', '', 'new', ?, 'af', ?, 'other')`,
+    ).run(TS, TS);
+    const card = { sentence: 'Die huis.', clozeWord: 'huis', clozeIndex: 1, translation: 'x' };
+
+    const restored = await importData({
+      vocab: [{ id: 'v1', text: 'huis' }],
+      clozeSentences: [
+        { ...card, id: 'z-linked', vocabEntryId: 'v1' },
+        { ...card, id: 'z-missing', vocabEntryId: 'deleted-word' },
+        { ...card, id: 'z-other', vocabEntryId: 'v-other' },
+      ],
+    });
+    db.prepare("DELETE FROM vocab WHERE userId = 'other'").run();
+
+    expect(restored.status).toBe(200);
+    expect(
+      db
+        .prepare("SELECT id, vocabEntryId FROM clozeSentences WHERE id LIKE 'z-%' ORDER BY id")
+        .all(),
+    ).toEqual([
+      { id: 'z-linked', vocabEntryId: 'v1' },
+      { id: 'z-missing', vocabEntryId: null },
+      { id: 'z-other', vocabEntryId: null },
+    ]);
+  });
+
   test('restores the tokens of a Vietnamese cloze row, which a backup does not hold', async () => {
     const row = { language: 'vi', translation: 'x', sentence: 'Cô ta làm ở xí nghiệp này.' };
     const response = await importData({
@@ -334,18 +364,6 @@ describe('data import/restore — language partitioning', () => {
     for (const payload of [
       { collections: [{ id: 'c1', title: 'x', groupId: 'missing' }] },
       { lessons: [{ id: 'l1', title: 'x', collectionId: 'missing' }] },
-      {
-        clozeSentences: [
-          {
-            id: 'z1',
-            sentence: 'x',
-            clozeWord: 'x',
-            clozeIndex: 0,
-            translation: 'x',
-            vocabEntryId: 'missing',
-          },
-        ],
-      },
     ]) {
       const response = await importData(payload);
       expect(response.status).toBe(400);
