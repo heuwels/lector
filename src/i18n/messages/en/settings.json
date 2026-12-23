@@ -224,7 +224,7 @@
     "engineManaged": "Managed voice",
     "engineBrowser": "Browser Built-in",
     "speakOnWordClickLabel": "Speak on word click",
-    "speakOnWordClickHint": "Say a word out loud when you tap it in the reader. The speaker buttons always work.",
+    "speakOnWordClickHint": "Lector reads a word or phrase aloud when you select it in the reader. The speaker buttons always work.",
     "speakOnWordClickOn": "On",
     "speakOnWordClickOff": "Off",
     "upgradeNote": "Want Lector's managed voice? <link>Upgrade to Cloud</link>. Adding your own AI key does not change audio because voice usage is hosted by Lector.",

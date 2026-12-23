@@ -169,14 +169,13 @@ export default function TTSSettings() {
       )}
 
       <div>
-        <label className="block text-sm font-medium text-foreground">
-          {t('speakOnWordClickLabel')}
-        </label>
+        <p className="text-sm font-medium text-foreground">{t('speakOnWordClickLabel')}</p>
         <p className="mb-2 text-xs text-muted-foreground">{t('speakOnWordClickHint')}</p>
-        <div className="flex gap-2">
+        <div className="flex gap-2" role="group" aria-label={t('speakOnWordClickLabel')}>
           <Button
             onClick={() => handleSpeakOnWordClickChanged(true)}
             variant={speakOnWordClick ? 'default' : 'secondary'}
+            aria-pressed={speakOnWordClick}
             data-testid="speak-on-word-click-on"
           >
             {t('speakOnWordClickOn')}
@@ -184,6 +183,7 @@ export default function TTSSettings() {
           <Button
             onClick={() => handleSpeakOnWordClickChanged(false)}
             variant={speakOnWordClick ? 'secondary' : 'default'}
+            aria-pressed={!speakOnWordClick}
             data-testid="speak-on-word-click-off"
           >
             {t('speakOnWordClickOff')}

@@ -14,19 +14,8 @@ function installSpeechCounter(page: Page) {
     const win = window as typeof window & { __speechCalls?: string[] };
     win.__speechCalls = [];
     const synth = {
-      getVoices: () => [
-        {
-          name: 'Test Afrikaans',
-          lang: 'af-ZA',
-          localService: true,
-          default: true,
-          voiceURI: 'test-af',
-          onvoiceschanged: null,
-          addEventListener: () => {},
-          removeEventListener: () => {},
-          dispatchEvent: () => false,
-        } as unknown as SpeechSynthesisVoice,
-      ],
+      // Chromium rejects a voice object that it did not create.
+      getVoices: () => [],
       speak: (utterance: SpeechSynthesisUtterance) => {
         win.__speechCalls!.push(utterance.text);
       },
@@ -54,7 +43,7 @@ async function speechCalls(page: Page): Promise<string[]> {
   );
 }
 
-async function importLesson(page: Page, textContent: string): Promise<string> {
+async function importLesson(page: Page, textContent: string) {
   const response = await page.request.post(apiUrl('/api/collections'), {
     data: { title: TITLE, language: 'af' },
   });
@@ -65,7 +54,7 @@ async function importLesson(page: Page, textContent: string): Promise<string> {
   const lessons = await (await page.request.get(apiUrl(`/api/collections/${id}/lessons`))).json();
   await page.goto(`/read/${lessons[0].id}`);
   await page.waitForLoadState('networkidle');
-  return id;
+  return { collectionId: id as string, lessonId: lessons[0].id as string };
 }
 
 async function reset(page: Page) {
@@ -80,7 +69,6 @@ test.describe('Speak on word click', () => {
     await reset(page);
     installSpeechCounter(page);
     await page.addInitScript(() => {
-      window.localStorage.setItem('lector-tts-speak-on-click', '1');
       window.localStorage.setItem('lector-tts-mode', 'browser');
     });
   });
@@ -94,7 +82,8 @@ test.describe('Speak on word click', () => {
   test('tapping a word speaks it by default, and stops after the toggle goes off', async ({
     page,
   }) => {
-    collectionId = await importLesson(page, 'Die hond loop.');
+    const lesson = await importLesson(page, 'Die hond loop.');
+    collectionId = lesson.collectionId;
     const word = page.locator('article span.cursor-pointer', { hasText: 'hond' });
     await expect(word).toBeVisible();
 
@@ -109,13 +98,13 @@ test.describe('Speak on word click', () => {
     const tts = page.getByTestId('tts-settings');
     await expect(tts.getByTestId('speak-on-word-click-on')).toBeVisible();
     await tts.getByTestId('speak-on-word-click-off').click();
-    await expect(tts.getByTestId('speak-on-word-click-off')).toContainText('Off');
+    await expect(tts.getByTestId('speak-on-word-click-off')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
 
     // Back in the reader, the tap opens the drawer but stays silent.
-    const collections = (await (await page.request.get(apiUrl('/api/collections'))).json()) as {
-      id: string;
-    }[];
-    await page.goto(`/read/${collections[0].id}`);
+    await page.goto(`/read/${lesson.lessonId}`);
     await page.waitForLoadState('networkidle');
     const callsBefore = await speechCalls(page);
     await page.locator('article span.cursor-pointer', { hasText: 'loop' }).click();
@@ -133,7 +122,7 @@ test.describe('Speak on word click', () => {
   });
 
   test('the toggle persists across a reload', async ({ page }) => {
-    collectionId = await importLesson(page, 'Die hond loop.');
+    ({ collectionId } = await importLesson(page, 'Die hond loop.'));
     await page.goto('/settings');
     await page.waitForLoadState('networkidle');
     const tts = page.getByTestId('tts-settings');
@@ -143,7 +132,7 @@ test.describe('Speak on word click', () => {
     await page.waitForLoadState('networkidle');
     await expect(
       page.getByTestId('tts-settings').getByTestId('speak-on-word-click-off'),
-    ).toBeVisible();
+    ).toHaveAttribute('aria-pressed', 'true');
     const stored = await page.evaluate(() =>
       window.localStorage.getItem('lector-tts-speak-on-click'),
     );
