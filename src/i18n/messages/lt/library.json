@@ -1,0 +1,183 @@
+{
+  "title": "Jūsų biblioteka",
+  "loading": "Įkeliama biblioteka",
+  "actions": {
+    "cancel": "Atšaukti",
+    "close": "Uždaryti",
+    "back": "Atgal",
+    "saving": "Saugoma...",
+    "saveChanges": "Išsaugoti pakeitimus",
+    "saveToLibrary": "Išsaugoti į biblioteką",
+    "tryAgain": "Bandyti dar kartą",
+    "dragToReorder": "Vilkite, kad pertvarkytumėte {title}"
+  },
+  "fields": {
+    "title": "Pavadinimas",
+    "text": "Tekstas",
+    "author": "Autorius",
+    "authorSource": "Autorius / šaltinis",
+    "wordCount": "{count, plural, other {# žodžių}}"
+  },
+  "groups": {
+    "new": "Nauja grupė",
+    "namePlaceholder": "Grupės pavadinimas",
+    "add": "Pridėti",
+    "createFailed": "Nepavyko sukurti grupės",
+    "renamePrompt": "Pervadinti grupę:",
+    "renameFailed": "Nepavyko pervadinti grupės",
+    "deleteConfirm": "Ištrinti grupę „{name}“? Šios grupės rinkiniai taps nepriskirti.",
+    "deleteFailed": "Nepavyko ištrinti grupės",
+    "expand": "Išplėsti {name}",
+    "collapse": "Sutraukti {name}",
+    "itemCount": "{count, plural, one {# elementas} few {# elementai} many {# elemento} other {# elementų}}",
+    "newCollection": "Naujas rinkinys",
+    "ungrouped": "Negrupuota",
+    "reorderFailed": "Nepavyko pertvarkyti rinkinių"
+  },
+  "groupMenu": {
+    "rename": "Pervadinti",
+    "delete": "Ištrinti"
+  },
+  "addCollection": {
+    "titlePlaceholder": "Rinkinio pavadinimas",
+    "create": "Sukurti"
+  },
+  "fileImport": {
+    "audioUploaded": "„{title}“ įkeltas — transkribavimas pradėtas",
+    "audioUploadedWithDuration": "„{title}“ įkeltas — transkribavimas pradėtas (~{minutes} min. garso; paprastai transkribuojama per kelias minutes)",
+    "audioFailed": "Nepavyko importuoti garso failo.",
+    "unsupportedFile": "Pasirinkite EPUB arba Markdown failą",
+    "failed": "Nepavyko importuoti failo. Įsitikinkite, kad jis galiojantis."
+  },
+  "onboarding": {
+    "heading": "Tęskite pirmąjį mokymosi ciklą",
+    "practiceReady": "Jūsų trys išsaugoti žodžiai paruošti greitai peržiūrai.",
+    "resumeLesson": "Tęskite {title} ten, kur baigėte.",
+    "resumeStarterLesson": "Tęskite pradinę pamoką ten, kur baigėte.",
+    "resume": "Tęsti"
+  },
+  "emptyState": {
+    "heading": "Jūsų bibliotekoje nėra knygų",
+    "description": "Importuokite knygą (EPUB arba Markdown), kad pradėtumėte mokytis. Jūsų žodynas ir pažanga bus sekami skaitant.",
+    "importBook": "Importuoti knygą",
+    "addStarter": "Pridėti pradinį turinį",
+    "addingStarter": "Pridedama…"
+  },
+  "collectionCard": {
+    "coverAlt": "{title} viršelis",
+    "percentComplete": "{percent}% baigta",
+    "notStarted": "Nepradėta",
+    "lessonCount": "{count, plural, one {# pamoka} few {# pamokos} many {# pamokos} other {# pamokų}}",
+    "today": "Šiandien",
+    "yesterday": "Vakar",
+    "daysAgo": "{count, plural, one {prieš # dieną} few {prieš # dienas} many {prieš # dienos} other {prieš # dienų}}",
+    "weeksAgo": "{count, plural, one {prieš # savaitę} few {prieš # savaites} many {prieš # savaitės} other {prieš # savaičių}}",
+    "monthsAgo": "{count, plural, one {prieš # mėnesį} few {prieš # mėnesius} many {prieš # mėnesio} other {prieš # mėnesių}}"
+  },
+  "difficulty": {
+    "heading": "Skaitymo lygis",
+    "levelHint": "Skaitymo lygis: CEFR {level}",
+    "coverage": "{percent}% žinomų žodžių · {count} nauji",
+    "grammar": "Gramatika",
+    "vocabulary": "Žodynas",
+    "aspect": "{name}: {level}",
+    "range": "Ištraukos svyruoja nuo {lowest} iki {highest}",
+    "analyse": "Analizuoti lygį",
+    "analyseAgain": "Analizuoti dar kartą",
+    "retry": "Bandyti dar kartą",
+    "analysing": "Vyksta teksto analizė…",
+    "failed": "AI negalėjo įvertinti šio teksto."
+  },
+  "importDropdown": {
+    "label": "Importuoti",
+    "importing": "Importuojama...",
+    "addTo": "Pridėti į",
+    "ungrouped": "Biblioteka (nepriskirta)",
+    "options": {
+      "file": "Importuoti failą",
+      "audio": "Importuoti garsą",
+      "url": "Importuoti iš URL",
+      "youtube": "YouTube nuorašas",
+      "paste": "Įklijuoti tekstą"
+    }
+  },
+  "lessonForm": {
+    "addHeading": "Pridėti pamoką",
+    "editHeading": "Redaguoti pamoką",
+    "create": "Sukurti pamoką",
+    "titlePlaceholder": "Pamokos pavadinimas",
+    "textPlaceholder": "Pamokos tekstas. Palaikomas Markdown."
+  },
+  "pasteImport": {
+    "heading": "Įklijuoti tekstą",
+    "titlePlaceholder": "Straipsnio ar teksto pavadinimas",
+    "authorPlaceholder": "Neprivaloma",
+    "textPlaceholder": "Įklijuokite savo {language} tekstą čia..."
+  },
+  "webImport": {
+    "heading": "Importuoti iš interneto",
+    "urlLabel": "Straipsnio URL",
+    "urlPlaceholder": "https://www.netwerk24.com/...",
+    "extract": "Išgauti",
+    "extracting": "Išgaunama...",
+    "hint": "Įklijuokite naujienų straipsnio ar tinklaraščio įrašo {language} kalba URL. Straipsnio turinys bus išgautas ir pridėtas į jūsų biblioteką.",
+    "extractFailed": "Nepavyko išgauti straipsnio",
+    "networkError": "Tinklo klaida. Patikrinkite ryšį.",
+    "saveFailed": "Nepavyko išsaugoti straipsnio.",
+    "source": "iš {siteName}",
+    "contentPreview": "Turinio peržiūra"
+  },
+  "youtubeImport": {
+    "heading": "Importuoti YouTube nuorašą",
+    "urlLabel": "YouTube vaizdo įrašo URL",
+    "urlPlaceholder": "https://www.youtube.com/watch?v=...",
+    "findCaptions": "Rasti subtitrus",
+    "finding": "Ieškoma…",
+    "description": "Importuoja galimą vaizdo įrašo nuorašą kaip pamoką su spustelimais laiko žymomis. Vaizdo įrašas niekada nėra atsisiunčiamas ar talpinamas — spustelėjus eilutę atidaromas YouTube tuo momentu.",
+    "chooseTrack": "Pasirinkite subtitrų takelį",
+    "autoGenerated": "Automatiškai sugeneruoti",
+    "creatorCaptions": "Autoriaus subtitrai",
+    "importing": "Importuojamas „{language}“ nuorašas…",
+    "captionNote": "Automatiškai sugeneruotuose subtitruose gali būti atpažinimo klaidų. Nuorašo tekstą galite redaguoti po importavimo.",
+    "importFailed": "Nepavyko importuoti nuorašo."
+  },
+  "collection": {
+    "loading": "Įkeliamas rinkinys",
+    "back": "Biblioteka",
+    "editDetails": "Redaguoti rinkinio informaciją",
+    "summary": "{author} · {count, plural, one {# pamoka} few {# pamokos} many {# pamokos} other {# pamokų}}",
+    "summaryWithCompleted": "{author} · {count, plural, one {# pamoka} few {# pamokos} many {# pamokos} other {# pamokų}} · {completed} baigta",
+    "groupLabel": "Grupė:",
+    "groupNone": "Nėra",
+    "newGroupOption": "+ Nauja grupė...",
+    "newGroupPrompt": "Naujos grupės pavadinimas:",
+    "continueReading": "Tęsti skaitymą",
+    "delete": "Ištrinti",
+    "addLesson": "Pridėti pamoką",
+    "deleteConfirm": "Ištrinti šį rinkinį ir visas jo pamokas?",
+    "deleteFailed": "Nepavyko ištrinti rinkinio",
+    "updateFailed": "Nepavyko atnaujinti rinkinio",
+    "deleteLessonConfirm": "Ištrinti „{title}“?",
+    "deleteLessonFailed": "Nepavyko ištrinti pamokos",
+    "updateLessonFailed": "Nepavyko atnaujinti pamokos",
+    "retryFailed": "Nepavyko pakartoti transkribavimo",
+    "reorderFailed": "Nepavyko pertvarkyti pamokų",
+    "analyseFailed": "Nepavyko pradėti analizės"
+  },
+  "collectionForm": {
+    "heading": "Redaguoti rinkinį",
+    "titlePlaceholder": "Rinkinio pavadinimas",
+    "authorPlaceholder": "Autorius"
+  },
+  "lessonRow": {
+    "read": "Skaityti",
+    "reread": "Skaityti iš naujo",
+    "continue": "Tęsti",
+    "transcribing": "Transkribuojama…",
+    "transcriptionFailed": "Transkribavimas nepavyko",
+    "wordsWithProgress": "{count, plural, other {# žodžių}} · {progress}%",
+    "retryTranscription": "Kartoti transkribavimą",
+    "edit": "Redaguoti pamoką",
+    "delete": "Ištrinti pamoką"
+  }
+}

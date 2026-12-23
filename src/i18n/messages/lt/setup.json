@@ -1,0 +1,70 @@
+{
+  "page": {
+    "eyebrow": "Jūsų pirmoji skaitymo sesija",
+    "heading": "Sveiki atvykę į Lector",
+    "intro": "Pasakykite mums tiek, kad galėtume parinkti naudingą pirmąją pamoką. Kiekvienas atsakymas neprivalomas.",
+    "languageHeading": "1. Pasirinkite kalbą",
+    "learnLanguage": "Mokytis {language}",
+    "preferencesHeading": "2. Suasmeninkite sesiją",
+    "preferencesHint": "Pasirinkite tai, kas atrodo artimiausia. Kryptį galite pakeisti vėliau.",
+    "optional": "Neprivaloma",
+    "levelLegend": "Apytikslis lygis",
+    "interestsLegend": "Pomėgiai",
+    "dailyTimeLegend": "Kasdienis skaitymo laikas",
+    "minutes": "{minutes} min.",
+    "readyHeading": "Pasiruošę pirmajam tekstui?",
+    "guideNote": "Vadovas lieka tikroje pradinėje pamokoje, ir jį galima palikti bet kada.",
+    "guideUnavailable": "{language} dar neturi pradinės pamokos. Eikite į biblioteką ir importuokite tekstą.",
+    "skip": "Pereiti į biblioteką",
+    "start": "Pradėti vedamą pamoką",
+    "preparing": "Ruošiama pamoka…",
+    "saveFailed": "Nepavyko išsaugoti jūsų nustatymų"
+  },
+  "levels": {
+    "new": "Vos pradedu",
+    "beginner": "Pradedantysis",
+    "intermediate": "Vidutinis",
+    "advanced": "Pažengęs",
+    "notSure": "Nežinau"
+  },
+  "interests": {
+    "everydayLife": "Kasdienis gyvenimas",
+    "culture": "Kultūra",
+    "currentEvents": "Naujienos",
+    "literature": "Literatūra",
+    "faithAndTheology": "Tikėjimas ir teologija",
+    "travel": "Kelionės"
+  },
+  "guard": {
+    "connectFailed": "Nepavyko prisijungti prie serverio.",
+    "retry": "Bandyti dar kartą",
+    "loading": "Įkeliami nustatymai"
+  },
+  "coach": {
+    "label": "Vedama pirmoji pamoka",
+    "wordProgress": "{count} iš 3 peržiūros žodžių paruošta",
+    "wordSlot": "{number} žodis",
+    "startPractice": "Pradėti 3 žodžių praktiką",
+    "ready": "{count} iš 3 paruošta",
+    "lookup": {
+      "eyebrow": "Išbandykite skaityklę",
+      "title": "Pasirinkite bet kurį paryškintą žodį",
+      "body": "Spalvoti žodžiai jums dar nauji. Bakstelėkite arba spustelėkite vieną, kad pamokytume jo reikšmę čia pat."
+    },
+    "save": {
+      "titleFirst": "Pridėkite šį žodį į peržiūrą",
+      "titleNext": "Pasirinkite kitą naudingą žodį",
+      "bodyFirst": "Apibrėžimo skydelyje pasirinkite 1–4 lygį. Pamatysite, kaip šis žodis užpildo peržiūros eigą žemiau.",
+      "bodyNext": "Uždarykite apibrėžimą, pasirinkite kitą paryškintą žodį, tada nustatykite jo lygį, kad jį pridėtumėte."
+    },
+    "phrase": {
+      "title": "Dabar išverskite visą frazę",
+      "body": "Uždarykite apibrėžimą, tada vilkite per du ar daugiau žodžių (arba ilgai spauskite telefone). Atleiskite, kad išverstumėte paryškintą frazę."
+    },
+    "practice": {
+      "eyebrow": "Jūsų mini peržiūra paruošta",
+      "title": "Praktikuokite ką tik perskaitytus žodžius",
+      "body": "Trys greitos kortelės užbaigs ciklą, kol pamoka dar šviežia."
+    }
+  }
+}

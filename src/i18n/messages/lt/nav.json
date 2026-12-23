@@ -1,0 +1,37 @@
+{
+  "links": {
+    "library": "Biblioteka",
+    "practice": "Praktika",
+    "journal": "Žurnalas",
+    "vocab": "Žodynas",
+    "stats": "Statistika",
+    "settings": "Nustatymai",
+    "admin": "Administravimas"
+  },
+  "tour": {
+    "practiceTitle": "Praktika vėliau",
+    "practiceBody": "Eikite į skirtuką „Praktika“, kad vėliau peržiūrėtumėte žodžius.",
+    "vocabTitle": "Jūsų žodynas",
+    "vocabBody": "Peržiūrėkite žodyną, su kuriuo dirbote, skirtuke „Žodynas“."
+  },
+  "sidebar": {
+    "expand": "Išplėsti šoninę juostą",
+    "collapse": "Sutraukti šoninę juostą"
+  },
+  "account": {
+    "signOut": "Atsijungti"
+  },
+  "theme": {
+    "light": "Šviesi",
+    "dark": "Tamsi",
+    "system": "Sistemos"
+  },
+  "languagePicker": {
+    "triggerLabel": "Kalba: {language}",
+    "menuLabel": "Pasirinkti kalbą",
+    "add": "Pridėti kalbą",
+    "knownWords": "Žinomi žodžiai: {count}",
+    "knownWordsThousands": "{thousands} tūkst.",
+    "changeFailed": "Nepavyko pakeisti kalbos"
+  }
+}

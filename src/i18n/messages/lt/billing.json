@@ -1,0 +1,334 @@
+{
+  "plans": {
+    "free": "Nemokamas",
+    "cloud": "Cloud",
+    "plus": "Cloud Plus",
+    "unlimited": "Neribotas"
+  },
+  "guard": {
+    "loading": "Įkeliama prenumerata"
+  },
+  "cloudPlan": {
+    "heading": "Lector planas",
+    "active": "{plan} aktyvus šiai paskyrai.",
+    "activeWithCycle": "{plan} ({cycle, select, year {metinis} other {mėnesinis}} atsiskaitymas) aktyvus šiai paskyrai.",
+    "loading": "Įkeliamas jūsų planas…",
+    "ownKey": "Savas AI raktas",
+    "unlimited": "neribotas",
+    "lapsed": "Jūsų mokama prenumerata baigėsi, todėl paskyra perėjo į nemokamą. Jūsų tekstai, išsaugotas žodynas, Anki nuorodos, istorija ir eksportai vis dar čia.",
+    "freeSummary": "Nemokamas išlaiko visą mokymosi ciklą: pradinius ir importuotus tekstus, frazių paieškas, išsaugotą žodyną, praktiką, Anki sinchronizavimą ir perkeliamus duomenis.",
+    "libraryAllowance": "Bibliotekos limitas: {collections} rinkiniai, {lessons} pamokos ir {journalWords} žurnalo žodžių kas mėnesį. Esami duomenys niekada neištrinami, kai mokamas planas baigiasi.",
+    "fairUse": "Dideliems atskiriems tekstams ir masiniam išsaugotų duomenų augimui taikomos dosnios sąžiningo naudojimo apsaugos. Jos nepašalina esamų mokymosi duomenų ir neblokuoja eksportų.",
+    "byokActive": "Jūsų savas AI raktas aktyvus, todėl vertimai ir išplėstiniai AI veiksmai naudoja jūsų teikėją, o ne Lector valdomą limitą. Nemokamo bibliotekos ir žurnalo limitai vis dar taikomi, o garsas lieka jūsų naršyklės balsu.",
+    "managedAllowance": "Valdomas limitas: {glosses} žodyno praleidimų reikšmės kas mėnesį, {phrases} paprastos frazės ir {context} kontekstiniai vertimai kas dieną. Paieškos įrenginio žodyne ir naršyklės balsai lieka nemokami.",
+    "comparePlans": "Palyginti mokamus planus",
+    "bringKey": "Arba naudokite savo AI raktą",
+    "openingPaddle": "Atidaroma Paddle…",
+    "billingHistory": "Atsiskaitymų istorija",
+    "manageBilling": "Valdyti atsiskaitymą",
+    "paidSummary": "Jūsų planas apima didesnius valdomus AI limitus ir valdomus balsus. Naršyklės balsai ir duomenų eksportavimas lieka pasiekiami kaip atsarginiai variantai.",
+    "changePending": "Paddle priėmė jūsų pakeitimą į {plan} — {cycle, select, year {metinis} other {mėnesinis}}. Šis puslapis atsinaujins, kai tik ateis pasirašytas webhook.",
+    "paddleNote": "Paddle saugiai tvarko mokėjimo būdus, sąskaitas ir atšaukimą.",
+    "trial": "Pirmas mėnuo kainuoja 1 $. Planas atsinaujins įprasta kaina {date}. Norėdami sustabdyti atnaujinimą, atšaukite atsiskaitymo valdyme iki tos datos. Planą galite pakeisti po pirmo mėnesio.",
+    "trialEnding": "Jūsų planas neatsinaujins. Prieiga baigsis {date}. Norėdami išlaikyti planą, naudokitės atsiskaitymo valdymu iki tos datos.",
+    "changeUnavailable": "Plano keitimai nepasiekiami, kol Paddle apdoroja šią prenumeratą. Naudokitės atsiskaitymo valdymu, kad atnaujintumėte mokėjimo būdą arba peržiūrėtumėte jos būseną.",
+    "updated": "Jūsų Paddle prenumerata atnaujinta",
+    "accepted": "Paddle priėmė pakeitimą. Atnaujinamas jūsų planas…",
+    "change": {
+      "heading": "Keisti planą",
+      "intro": "Turite {plan} su {cycle, select, year {metiniu} other {mėnesiniu}} atsiskaitymu. Žemiau pasirinkite kitą planą. Prieš patvirtindami peržiūrėkite Paddle mokesčių ir proporcingo perskaičiavimo skaičiavimą.",
+      "select": "Pasirinkite naują planą",
+      "placeholder": "Pasirinkite naują planą…",
+      "option": "{plan} — {cycle, select, year {metinis} other {mėnesinis}}",
+      "calculating": "Skaičiuojama…",
+      "review": "Peržiūrėti pakeitimą",
+      "previewHeading": "Keisti į {plan} — {cycle, select, year {metinis} other {mėnesinis}}",
+      "proratedNow": "Planas pasikeičia iš karto, ir Paddle dabar pritaiko proporcingą mokestį ar kreditą.",
+      "proratedNextInvoice": "Planas pasikeičia iš karto, ir Paddle pritaiko proporcingą koregavimą jūsų kitai sąskaitai.",
+      "dueNow": "Mokėtina dabar",
+      "noImmediateCharge": "Nėra nedelsiamo mokesčio",
+      "nextInvoice": "Kita sąskaita",
+      "atRenewal": "Apskaičiuojama atnaujinimo metu",
+      "regularRenewal": "Įprastas atnaujinimas",
+      "unavailable": "Nepasiekiama",
+      "applying": "Taikoma…",
+      "confirm": "Patvirtinti su Paddle",
+      "cancel": "Atšaukti"
+    },
+    "errors": {
+      "pastDue": "Prieš keisdami planus atnaujinkite mokėjimo būdą Paddle.",
+      "ambiguous": "Paddle rado daugiau nei vieną aktyvią prenumeratą. Atidarykite atsiskaitymo valdymą, kad tai išspręstumėte.",
+      "alreadyCurrent": "Tai jau jūsų dabartinis planas.",
+      "generic": "Paddle negalėjo užbaigti to atsiskaitymo veiksmo. Bandykite dar kartą."
+    }
+  },
+  "byok": {
+    "heading": "Naudokite savo AI raktą",
+    "active": "Aktyvus",
+    "intro": "{plan, select, free {Nemokamas apima nedidelį valdomą Gemini limitą. Pridėkite savo OpenRouter arba Anthropic raktą, kad galėtumėte versti ir po to limito bei atrakintumėte išplėstinius AI veiksmus be prenumeratos.} other {Vertimams, paaiškinimams, žurnalo pataisymams ir pokalbiui naudokite savo OpenRouter arba Anthropic paskyrą, o ne valdomą AI limitą.}} Jūsų raktas užšifruotas saugykloje ir niekada nebebus rodomas. BYOK neįjungia valdomų balsų; jie lieka Cloud privalumu.",
+    "comparePlans": "Norite, kad Lector tvarkytų ir AI, ir aukštesnės kokybės garsą? <link>Palyginkite Cloud planus</link>. Naršyklės balsai lieka nemokami bet kuriuo atveju.",
+    "notConfigured": "BYOK šiame diegime dar nesukonfigūruotas.",
+    "provider": "Teikėjas",
+    "evalNote": "Įvertinti modeliai surikiuoti pagal afrikanų COMET balą Lector <link>atkuriamame vertimo vertinime</link>. Skirtumai mažesni nei maždaug 1,5 balo yra statistinės lygybės; Flash Lite yra neįvertintas mažos kainos numatytasis variantas.",
+    "model": "Modelis",
+    "replace": "Pakeisti raktą arba modelį",
+    "useManaged": "Naudoti valdomą limitą",
+    "keyLabel": "{provider} API raktas {keep, select, yes {<hint>(palikite tuščią, kad išlaikytumėte)</hint>} other {}}",
+    "saving": "Saugoma…",
+    "saveChanges": "Išsaugoti pakeitimus",
+    "enable": "Patvirtinti ir įjungti",
+    "cancel": "Atšaukti",
+    "validationNote": "Lector patvirtina raktą su {provider} prieš jį išsaugodamas. Teikėjo klaidos niekada neapima jūsų rakto.",
+    "loading": "Įkeliama…",
+    "loadFailed": "Nepavyko įkelti BYOK nustatymų",
+    "enableFailed": "Nepavyko įjungti BYOK",
+    "disableFailed": "Nepavyko išjungti BYOK",
+    "keyActive": "Jūsų {provider} raktas aktyvus",
+    "reverted": "Grąžinta į jūsų Lector valdomą AI limitą",
+    "protection": {
+      "summary": "Kaip apsaugomas jūsų API raktas",
+      "encryption": "Raktai užšifruojami prieš jiems pasiekiant duomenų bazę, naudojant AES-256-GCM su nauju atsitiktiniu nonce. Autentifikavimo duomenys susieja kiekvieną šifruotą tekstą su jūsų paskyra ir pasirinktu teikėju, todėl užšifruotos eilutės negalima perkelti į kitą paskyrą.",
+      "storage": "Diegimo šifravimo raktas laikomas atskirai AWS Parameter Store. Jūsų API raktas yra tik rašymui: Lector niekada nesiunčia jo atgal į naršyklę, neįtraukia į eksportus ir neįrašo į žurnalus tiekėjo kredencialų duomenų.",
+      "openSource": "Lector yra atvirojo kodo, todėl galite patikrinti, kaip kredencialai šifruojami, saugomi ir parenkami užklausos metu. <link>Peržiūrėkite įgyvendinimą</link>."
+    }
+  },
+  "subscribe": {
+    "heading": {
+      "suspended": "Jūsų paskyra sustabdyta",
+      "lapsedFree": "Dabar naudojate Lector Free",
+      "lapsed": "Jūsų prenumerata baigėsi",
+      "free": "Pasirinkite, kaip norite mokytis",
+      "trial": "Išbandykite Lector Cloud už 1 $",
+      "paid": "Prenumeruokite Lector Cloud"
+    },
+    "intro": {
+      "suspended": "Prieiga prie programos pristabdyta. Vis dar galite eksportuoti savo mokymosi duomenis arba atsijungti žemiau.",
+      "lapsedFree": "Jūsų tekstai, žodynas, Anki nuorodos ir mokymosi istorija nepažeisti. Toliau naudokitės ribotu nemokamu planu arba atnaujinkite, kad gautumėte didesnius valdomus limitus ir balsus.",
+      "lapsed": "Viskas, ką sukūrėte, saugu ir lygiai taip, kaip palikote — atnaujinkite, kad tęstumėte ten, kur buvote.",
+      "free": "Nemokamas yra išsamus, ribotas skaitymo ciklas. Atnaujinkite, kai norite daugiau valdomo AI, turtingesnių vertimų ir valdomų balsų.",
+      "trial": "Pirmas mėnuo kainuoja 1 $. Tada jūsų planas atsinaujins įprasta kaina, ir galite atšaukti bet kada. Lector taip pat yra atvirojo kodo, todėl galite jį talpinti patys be jokių mokesčių.",
+      "paid": "Lector Cloud yra mokama paslauga. Norite nemokamai? Lector yra atvirojo kodo ir savarankiškai talpinamas."
+    },
+    "loading": "Įkeliami prenumeratos planai",
+    "unavailable": "Atsiskaitymas šiuo metu nepasiekiamas — bandykite dar kartą po kurio laiko. Jūsų paskyra ir duomenys nepažeisti.",
+    "suspended": "Jei manote, kad tai klaida, susisiekite su palaikymu. Jokie mokymosi duomenys nebuvo ištrinti.",
+    "promoReady": "Kodas <strong>{promo}</strong> paruoštas. Jį pritaikysime, kai tęsite, o suma su nuolaida bus rodoma atsiskaitymo metu.",
+    "promoUnknown": "Kodas <strong>{promo}</strong> negalioja arba jo galiojimas baigėsi. Kiekvienas žemiau esantis planas vis dar pasiekiamas įprasta kaina.",
+    "trialUnavailable": "1 $ pirmas mėnuo šiai paskyrai nepasiekiamas. Kiekvienas žemiau esantis planas vis dar pasiekiamas įprasta kaina.",
+    "activating": "Mokėjimas gautas — aktyvuojama jūsų paskyra…",
+    "activationSlow": "Mokėjimas gautas. Aktyvavimas trunka ilgiau nei įprastai — šis puslapis tikrina toliau, arba grįžkite po kelių minučių.",
+    "checkoutFailed": "Nepavyko pradėti atsiskaitymo. Bandykite dar kartą po akimirkos.",
+    "cycle": {
+      "label": "Atsiskaitymo ciklas",
+      "month": "Kas mėnesį",
+      "year": "Kas metus (2 mėnesiai nemokamai)",
+      "trialNote": "1 $ bandomoji versija pasiekiama tik su mėnesiniu atsiskaitymu."
+    },
+    "price": {
+      "free": "<amount>0 $</amount><rest> visam laikui</rest>",
+      "trial": "<amount>1 $</amount><rest> už pirmą mėnesį, <nowrap>tada {price}/mėn.</nowrap></rest>",
+      "annual": "<amount>{price}</amount><rest>/metus — du mėnesiai nemokamai</rest>",
+      "monthly": "<amount>{price}</amount><rest>/mėn.</rest>"
+    },
+    "action": {
+      "trial": "Pradėti 1 $ bandomąją versiją — atsinaujina {price}/mėn.",
+      "annual": "Prenumeruoti — {price}/metus",
+      "monthly": "Prenumeruoti — {price}/mėn.",
+      "opening": "Atidaromas atsiskaitymas",
+      "openingProgress": "Atidaromas atsiskaitymas…"
+    },
+    "selected": "Pasirinkta",
+    "free": {
+      "currentPlan": "Dabartinis planas",
+      "tagline": "Skaitykite, ieškokite žodžių, išsaugokite tai, ko mokotės, ir pasiimkite duomenis su savimi.",
+      "continue": "Tęsti su nemokamu",
+      "features": {
+        "read": "Skaitykite pradines pamokas ir patys importuotus tekstus",
+        "vocabulary": "Išsaugokite žodyną, praktikuokitės ir sinchronizuokite su Anki",
+        "library": "Iki 10 rinkinių, 200 pamokų ir 1 000 žurnalo žodžių kas mėnesį",
+        "dictionary": "Neribotos paieškos įrenginio žodyne",
+        "glosses": "1 000 valdomų žodyno praleidimų reikšmių kas mėnesį",
+        "phrases": "10 paprastų frazių vertimų (iki 6 žodžių) kas dieną",
+        "context": "10 glaustų kontekstinių vertimų kas dieną",
+        "voices": "Nemokami naršyklės balsai skaitymui ir diktantui",
+        "ownKey": "Naudokite savo AI raktą, kai norite daugiau",
+        "export": "Eksportuokite savo mokymosi duomenis bet kada"
+      }
+    },
+    "tiers": {
+      "cloud": {
+        "badge": "Beta",
+        "tagline": "Mes talpiname už jus — jokio Docker, jokio nustatymo. Kai norite tiesiog skaityti.",
+        "features": {
+          "managed": "Visiškai valdoma — nieko nereikia diegti ar prižiūrėti",
+          "allowance": "Didesnis valdomo vertimo limitas ir išplėstiniai AI įrašai",
+          "voices": "Valdomi aukštos kokybės balsai su naršyklės balso atsarginiu variantu",
+          "room": "Daugiau vietos tekstams, žodynui ir žurnalo rašymui",
+          "backups": "Automatinės atsarginės kopijos ir atnaujinimai",
+          "support": "Palaikymas el. paštu"
+        }
+      },
+      "plus": {
+        "tagline": "Dideliems skaitytojams, norintiems, kad viskas būtų sutvarkyta.",
+        "features": {
+          "everything": "Viskas, kas yra Cloud",
+          "allowance": "Daug didesnis valdomo AI ir balso limitas",
+          "support": "Prioritetinis palaikymas",
+          "earlyAccess": "Ankstyva prieiga prie naujų kalbų paketų"
+        }
+      }
+    },
+    "selfHost": {
+      "name": "Savarankiškas talpinimas",
+      "badge": "Atvirojo kodo",
+      "tagline": "Paleiskite Lector savo kompiuteryje ar serveryje. Paskyros nereikia.",
+      "installGuide": "Skaitykite diegimo vadovą",
+      "features": {
+        "everything": "Kiekviena funkcija be apribojimų",
+        "data": "Jūsų duomenys lieka jūsų aparatinėje įrangoje",
+        "keys": "Naudokite savo AI raktus arba vietinį modelį"
+      }
+    },
+    "exportCard": {
+      "title": "Atsisiųskite savo duomenis",
+      "body": "Bet kada galite atsisiųsti savo mokymosi duomenų kopiją. Tam nereikia plano."
+    },
+    "export": "Eksportuoti mano duomenis",
+    "signOut": "Atsijungti"
+  },
+  "planLimit": {
+    "action": {
+      "cloud": "Pereiti į Cloud",
+      "byok": "Pridėti API raktą"
+    },
+    "upgrade": {
+      "cloudOrKey": "Cloud panaikina šį limitą, arba galite pridėti savo AI raktą nustatymuose.",
+      "cloud": "Cloud panaikina šį limitą.",
+      "plus": "Plus panaikina šį limitą.",
+      "byok": "Pridėjus savo API raktą šis limitas panaikinamas."
+    },
+    "size": {
+      "mebibytes": "{value, number} MiB",
+      "kibibytes": "{value, number} KiB",
+      "bytes": "{value, number} baitų"
+    },
+    "fallback": {
+      "title": "Pasiektas plano limitas",
+      "body": "Šis veiksmas viršija jūsų plano limitą."
+    },
+    "metrics": {
+      "phraseSelectionWords": {
+        "title": "Frazė per ilga jūsų planui",
+        "body": "Fazių paieškos jūsų plane apribotos iki {limit} žodžių."
+      },
+      "journalWordsPerMonth": {
+        "title": "Pasiektas mėnesio žurnalo limitas",
+        "body": "Šį mėnesį parašėte {used, number} iš {limit, number} žurnalo žodžių."
+      },
+      "llmRequestsPerMonth": {
+        "title": "Panaudotas mėnesio AI limitas",
+        "body": "{limit, plural, =0 {Išplėstiniai AI paaiškinimai naudoja Cloud arba jūsų API raktą.} other {Šį mėnesį panaudojote # AI paieškų.}}"
+      },
+      "wordGlossesPerMonth": {
+        "title": "Panaudotas mėnesio valdomų reikšmių limitas",
+        "body": "Šį mėnesį panaudojote {limit, number} valdomų žodyno praleidimų reikšmių. Paieškos įrenginio žodyne vis dar veikia."
+      },
+      "phraseTranslationsPerDay": {
+        "title": "Panaudotas dienos frazių limitas",
+        "body": "Šiandien panaudojote {limit, number} valdomų frazių vertimų. Jis atsinaujina vidurnaktį UTC."
+      },
+      "contextTranslationsPerDay": {
+        "title": "Panaudotas dienos konteksto limitas",
+        "body": "Šiandien panaudojote {limit, number} kontekstinių vertimų. Jis atsinaujina vidurnaktį UTC."
+      },
+      "ttsCharsPerMonth": {
+        "title": "Panaudotas mėnesio garso limitas",
+        "body": "Teksto vertimas į kalbą grįžta prie jūsų naršyklės balso likusį mėnesį."
+      },
+      "maxCollections": {
+        "title": "Pasiektas bibliotekos limitas",
+        "body": "Jūsų planas talpina iki {limit, number} rinkinių."
+      },
+      "maxLessons": {
+        "title": "Pasiektas bibliotekos limitas",
+        "body": "Jūsų planas talpina iki {limit, number} pamokų."
+      },
+      "maxCollectionGroups": {
+        "title": "Pasiektas bibliotekos tvarkymo limitas",
+        "body": "Nemokamas apima sąžiningo naudojimo lubas — {limit, number} grupių."
+      },
+      "maxVocabEntries": {
+        "title": "Pasiektas išsaugoto žodyno sąžiningo naudojimo limitas",
+        "body": "Nemokamas talpina iki {limit, number} žodyno įrašų."
+      },
+      "maxKnownWords": {
+        "title": "Pasiektas žodžių būsenos sąžiningo naudojimo limitas",
+        "body": "Nemokamas talpina iki {limit, number} žodžių būsenų."
+      },
+      "maxClozeSentences": {
+        "title": "Pasiektas praktikos duomenų sąžiningo naudojimo limitas",
+        "body": "Nemokamas talpina iki {limit, number} praktikos sakinių."
+      },
+      "maxAcceptedDictionaryEntries": {
+        "title": "Pasiektas išsaugotų reikšmių sąžiningo naudojimo limitas",
+        "body": "Nemokamas talpina iki {limit, number} priimtų žodyno įrašų."
+      },
+      "maxLessonTextBytes": {
+        "title": "Ši pamoka neįprastai didelė",
+        "body": "Nemokama pamoka gali turėti iki {size} teksto."
+      },
+      "maxVocabEntryBytes": {
+        "title": "Šis žodyno įrašas neįprastai didelis",
+        "body": "Nemokamas žodyno įrašas gali turėti iki {size} teksto."
+      },
+      "maxKnownWordBytes": {
+        "title": "Šis žodžio raktas neįprastai didelis",
+        "body": "Nemokamas žodžio raktas gali turėti iki {size}."
+      },
+      "maxClozeEntryBytes": {
+        "title": "Šis praktikos sakinys neįprastai didelis",
+        "body": "Nemokama praktikos eilutė gali turėti iki {size} teksto."
+      },
+      "maxGroupNameBytes": {
+        "title": "Šis grupės pavadinimas neįprastai didelis",
+        "body": "Nemokamas grupės pavadinimas gali turėti iki {size}."
+      },
+      "maxCollectionMetadataBytes": {
+        "title": "Ši rinkinio metaduomenų dalis neįprastai didelė",
+        "body": "Nemokami rinkinio metaduomenys gali turėti iki {size}."
+      },
+      "maxJournalEntryBytes": {
+        "title": "Šis žurnalo įrašas neįprastai didelis",
+        "body": "Nemokamas žurnalo įrašas gali turėti iki {size}."
+      },
+      "maxWriteBatchBytes": {
+        "title": "Šis masinis išsaugojimas neįprastai didelis",
+        "body": "Nemokamas masinis išsaugojimas vienu metu gali pridėti iki {size}."
+      },
+      "maxLessonTextBytesTotal": {
+        "title": "Pasiektas pamokos teksto sąžiningo naudojimo limitas",
+        "body": "Nemokamas saugo iki {size} pamokos teksto."
+      },
+      "maxVocabTextBytesTotal": {
+        "title": "Pasiektas žodyno sąžiningo naudojimo limitas",
+        "body": "Nemokamas saugo iki {size} žodyno teksto."
+      },
+      "maxKnownWordsTextBytesTotal": {
+        "title": "Pasiektas žodžių būsenos sąžiningo naudojimo limitas",
+        "body": "Nemokamas saugo iki {size} žodžių raktų."
+      },
+      "maxClozeTextBytesTotal": {
+        "title": "Pasiektas praktikos duomenų sąžiningo naudojimo limitas",
+        "body": "Nemokamas saugo iki {size} praktikos teksto."
+      },
+      "maxAcceptedDictionaryBytesTotal": {
+        "title": "Pasiektas išsaugotų reikšmių sąžiningo naudojimo limitas",
+        "body": "Nemokamas saugo iki {size} priimtų žodyno duomenų."
+      },
+      "maxJournalTextBytesTotal": {
+        "title": "Pasiektas žurnalo sąžiningo naudojimo limitas",
+        "body": "Nemokamas saugo iki {size} žurnalo teksto."
+      }
+    }
+  }
+}

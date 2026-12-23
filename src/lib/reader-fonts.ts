@@ -42,6 +42,7 @@ export const LANGUAGE_WRITING_SYSTEMS: Record<LanguageCode, WritingSystem> = {
   ja: 'japanese',
   ko: 'korean',
   la: 'latin',
+  lt: 'latin',
   nb: 'latin',
   nl: 'latin',
   pl: 'latin',

@@ -1,0 +1,11 @@
+{
+  "appName": "Lector",
+  "unknownError": "Nežinoma klaida",
+  "actions": {
+    "cancel": "Atšaukti",
+    "save": "Išsaugoti"
+  },
+  "onboardingTip": {
+    "dismiss": "Atmesti patarimą"
+  }
+}

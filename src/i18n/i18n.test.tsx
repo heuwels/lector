@@ -18,6 +18,7 @@ import { languageName } from './language-names';
 import { DEFAULT_CATALOGUE, loadCatalogue, mergeMessages } from './messages';
 import en from './messages/en';
 import es from './messages/es';
+import lt from './messages/lt';
 import I18nProvider from './provider';
 import { getFormatter, getTranslator, setActiveCatalogue } from './translator';
 
@@ -27,6 +28,64 @@ function leaves(tree: Tree, prefix = ''): [string, string][] {
   return Object.entries(tree).flatMap(([key, value]) =>
     typeof value === 'string' ? [[prefix + key, value]] : leaves(value, `${prefix}${key}.`),
   );
+}
+
+// A brace opens an argument at the top level and inside a branch. A brace that is directly
+// inside an argument opens a branch of a plural or a select, so its first word is text.
+function argumentNames(message: string): string[] {
+  const names = new Set<string>();
+  const stack: ('argument' | 'branch')[] = [];
+  for (let index = 0; index < message.length; index += 1) {
+    if (message[index] === '}') stack.pop();
+    if (message[index] !== '{') continue;
+    if (stack.at(-1) === 'argument') {
+      stack.push('branch');
+      continue;
+    }
+    stack.push('argument');
+    const name = /^\s*(\w+)/.exec(message.slice(index + 1));
+    if (name) names.add(name[1]);
+  }
+  return [...names].sort();
+}
+
+/** The argument names and the tags of a message, so a translation must keep both. */
+function messageParts(message: string): string {
+  const tags = [...message.matchAll(/<\/?(\w+)>/g)].map((match) => match[0]).sort();
+  return [...argumentNames(message), ...tags].join();
+}
+
+/** The keys a locale holds that English does not, and the English keys it misses. */
+function keyDiff(locale: [string, string][], english: Map<string, string>) {
+  const held = new Set(locale.map(([key]) => key));
+  return {
+    extra: locale.filter(([key]) => !english.has(key)).map(([key]) => key),
+    missing: [...english.keys()].filter((key) => !held.has(key)),
+  };
+}
+
+/** The keys whose arguments or tags differ from the English message. */
+function partDiff(locale: [string, string][], english: Map<string, string>): string[] {
+  return locale
+    .filter(([key, message]) => messageParts(message) !== messageParts(english.get(key)!))
+    .map(([key]) => key);
+}
+
+/** The ICU errors that a catalogue raises when each message is formatted. */
+function formatErrors(locale: string, messages: Tree): string[] {
+  const errors: string[] = [];
+  const t = createTranslator({
+    locale,
+    messages,
+    onError: (error) => errors.push(error.message),
+  }) as unknown as { markup: (key: string, values: Record<string, unknown>) => string };
+  for (const [key, message] of leaves(messages)) {
+    const values: Record<string, unknown> = {};
+    for (const [, name] of message.matchAll(/\{\s*(\w+)/g)) values[name] = 1;
+    for (const [, name] of message.matchAll(/<(\w+)>/g)) values[name] = (chunks: string) => chunks;
+    t.markup(key, values);
+  }
+  return errors;
 }
 
 describe('locale resolution', () => {
@@ -81,34 +140,14 @@ describe('Spanish catalogue (#592)', () => {
   const spanish = leaves(es as Tree);
 
   it('holds only keys that the English catalogue holds', () => {
-    expect(spanish.filter(([key]) => !english.has(key)).map(([key]) => key)).toEqual([]);
+    expect(keyDiff(spanish, english).extra).toEqual([]);
   });
 
   // Spanish is a complete locale (#592). An extraction PR must add the Spanish text beside the
   // English text, or add the locale to PARTIAL_LOCALES.
   it('translates each message of the English catalogue', () => {
-    const held = new Set(spanish.map(([key]) => key));
-    expect([...english.keys()].filter((key) => !held.has(key))).toEqual([]);
+    expect(keyDiff(spanish, english).missing).toEqual([]);
   });
-
-  // A brace opens an argument at the top level and inside a branch. A brace that is directly
-  // inside an argument opens a branch of a plural or a select, so its first word is text.
-  const argumentNames = (message: string) => {
-    const names = new Set<string>();
-    const stack: ('argument' | 'branch')[] = [];
-    for (let index = 0; index < message.length; index += 1) {
-      if (message[index] === '}') stack.pop();
-      if (message[index] !== '{') continue;
-      if (stack.at(-1) === 'argument') {
-        stack.push('branch');
-        continue;
-      }
-      stack.push('argument');
-      const name = /^\s*(\w+)/.exec(message.slice(index + 1));
-      if (name) names.add(name[1]);
-    }
-    return [...names].sort();
-  };
 
   it('reads the argument names of a message', () => {
     expect(argumentNames('{count, plural, one {# día} other {{count} días}} de {total}')).toEqual([
@@ -119,36 +158,47 @@ describe('Spanish catalogue (#592)', () => {
   });
 
   it('keeps the arguments and the tags of each English message', () => {
-    const tags = (message: string) =>
-      [...message.matchAll(/<\/?(\w+)>/g)].map((match) => match[0]).sort();
-    const parts = (message: string) => [...argumentNames(message), ...tags(message)].join();
-    const different = spanish
-      .filter(([key, message]) => parts(message) !== parts(english.get(key)!))
-      .map(([key]) => key);
-    expect(different).toEqual([]);
+    expect(partDiff(spanish, english)).toEqual([]);
   });
 
   it('formats every message', () => {
-    const errors: string[] = [];
-    const t = createTranslator({
-      locale: 'es',
-      messages: es as Tree,
-      onError: (error) => errors.push(error.message),
-    }) as unknown as { markup: (key: string, values: Record<string, unknown>) => string };
-    for (const [key, message] of spanish) {
-      const values: Record<string, unknown> = {};
-      for (const [, name] of message.matchAll(/\{\s*(\w+)/g)) values[name] = 1;
-      for (const [, name] of message.matchAll(/<(\w+)>/g))
-        values[name] = (chunks: string) => chunks;
-      t.markup(key, values);
-    }
-    expect(errors).toEqual([]);
+    expect(formatErrors('es', es as Tree)).toEqual([]);
   });
 
   it('applies the Spanish plural rules', () => {
     const t = createTranslator({ locale: 'es', messages: es, namespace: 'settings.export' });
     expect(t('knownWordsDone', { count: 1 })).toBe('Se exportó 1 palabra conocida.');
     expect(t('knownWordsDone', { count: 2 })).toBe('Se exportaron 2 palabras conocidas.');
+  });
+});
+
+describe('Lithuanian catalogue', () => {
+  const english = new Map(leaves(en as Tree));
+  const lithuanian = leaves(lt as Tree);
+
+  it('holds only keys that the English catalogue holds', () => {
+    expect(keyDiff(lithuanian, english).extra).toEqual([]);
+  });
+
+  // Lithuanian is a complete locale. An extraction PR must add the Lithuanian text beside the
+  // English text, or add the locale to PARTIAL_LOCALES.
+  it('translates each message of the English catalogue', () => {
+    expect(keyDiff(lithuanian, english).missing).toEqual([]);
+  });
+
+  it('keeps the arguments and the tags of each English message', () => {
+    expect(partDiff(lithuanian, english)).toEqual([]);
+  });
+
+  it('formats every message', () => {
+    expect(formatErrors('lt', lt as Tree)).toEqual([]);
+  });
+
+  it('applies the Lithuanian plural rules', () => {
+    const t = createTranslator({ locale: 'lt', messages: lt, namespace: 'settings.export' });
+    expect(t('knownWordsDone', { count: 1 })).toBe('Eksportuota 1 žinomas žodis.');
+    expect(t('knownWordsDone', { count: 2 })).toBe('Eksportuota 2 žinomi žodžiai.');
+    expect(t('knownWordsDone', { count: 10 })).toBe('Eksportuota 10 žinomų žodžių.');
   });
 });
 
@@ -172,6 +222,7 @@ describe('locale selection', () => {
   it('follows the browser language for a complete locale', () => {
     expect(PARTIAL_LOCALES).toEqual([]);
     expect(resolveLocale(null, ['es-ES'])).toBe('es');
+    expect(resolveLocale(null, ['lt-LT'])).toBe('lt');
     expect(resolveLocale(null, ['fr-FR', 'es-MX', 'en-GB'])).toBe('es');
     expect(resolveLocale(null, ['fr-FR'])).toBe('en');
   });
@@ -182,7 +233,7 @@ describe('locale selection', () => {
   });
 
   it('has a name in its own language for each locale', () => {
-    expect(LOCALES.map((code) => LOCALE_NAMES[code])).toEqual(['English', 'Español']);
+    expect(LOCALES.map((code) => LOCALE_NAMES[code])).toEqual(['English', 'Español', 'Lietuvių']);
   });
 });
 

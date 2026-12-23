@@ -187,6 +187,14 @@ const CORPUS: Record<
     'Hun leste avisen — deretter drakk hun kaffe.',
     'Han sa: „Dette er huset mitt.“',
   ],
+  lt: [
+    // Every Lithuanian diacritic (ą č ę ė į š ų ū ž) sits inside the legacy
+    // ø-ž range, so lt tokenizes byte-identically with the old pattern too.
+    'Sveiki! Kaip sekasi?',
+    'Ji nusipirko naują knygą už penkiasdešimt eurų 1999 metais.',
+    'Jis skaitė laikraštį — paskui gėrė kavą.',
+    'Senelis pasakė: „Čia yra mano namas.“',
+  ],
 };
 
 describe('tokenize — byte-identical with the legacy reader for shipped languages', () => {

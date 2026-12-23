@@ -1,0 +1,15 @@
+{
+  "widget": {
+    "open": "Atidaryti pokalbį",
+    "close": "Uždaryti pokalbį",
+    "heading": "{language} mokytojas",
+    "subheading": "Klauskite bet ko apie {language}",
+    "clearTitle": "Išvalyti pokalbį",
+    "clear": "Išvalyti",
+    "loadingOlder": "Įkeliami senesni pranešimai...",
+    "empty": "Užduokite klausimą apie {language}",
+    "provider": "per {provider}",
+    "placeholder": "Klauskite apie {nativeName}...",
+    "sendFailed": "Atsiprašome, negalėjau atsakyti. Patikrinkite, ar nustatymuose sukonfigūruotas LLM teikėjas."
+  }
+}
