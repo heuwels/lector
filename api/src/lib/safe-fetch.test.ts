@@ -88,3 +88,36 @@ describe('safeFetch redirect validation', () => {
     }
   });
 });
+
+describe('IPv6 forms that carry an IPv4 address', () => {
+  test('blocks each internal form, as a literal and in a URL', async () => {
+    for (const ip of [
+      '0:0:0:0:0:0:0:1',
+      '::ffff:7f00:1',
+      '::ffff:a9fe:a9fe',
+      '::ffff:0:7f00:1',
+      '::7f00:1',
+      '64:ff9b::7f00:1',
+      '64:ff9b::10.0.0.1',
+      '64:ff9b:1::1',
+      '2002:7f00:1::',
+      '2001:0:7f00:1::',
+      '2001:db8::1',
+      'fec0::1',
+      'ff02::1',
+    ]) {
+      expect([ip, isBlockedAddress(ip)]).toEqual([ip, true]);
+      await expect(assertSafePublicUrl(`http://[${ip}]/`)).rejects.toBeInstanceOf(SsrfError);
+    }
+  });
+  test('allows public addresses', () => {
+    for (const ip of [
+      '2606:4700:4700::1111',
+      '2001:4860:4860::8888',
+      '2a00:1450:4009:81f::200e',
+      '64:ff9b::808:808',
+    ]) {
+      expect([ip, isBlockedAddress(ip)]).toEqual([ip, false]);
+    }
+  });
+});
