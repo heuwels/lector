@@ -16,16 +16,20 @@ import * as journalCorrect from '../lib/journal-correct';
 // other exports. Without them, a test file that runs after this one and
 // imports a prompt builder fails with "Export named ... not found".
 const realJournalCorrect = { ...journalCorrect };
+let beforeCorrectionReturns: (() => Promise<void>) | null = null;
 mock.module('../lib/journal-correct', () => ({
   ...realJournalCorrect,
-  correctJournalText: async () => ({
-    correctedBody: 'Reggestelde teks.',
-    corrections: [{ original: 'fout', corrected: 'reg', explanation: 'x', type: 'spelling' }],
-    critique: {
-      strengths: ['Clear sentence rhythm.'],
-      weaknesses: ['Verb agreement needs work.'],
-    },
-  }),
+  correctJournalText: async () => {
+    await beforeCorrectionReturns?.();
+    return {
+      correctedBody: 'Reggestelde teks.',
+      corrections: [{ original: 'fout', corrected: 'reg', explanation: 'x', type: 'spelling' }],
+      critique: {
+        strengths: ['Clear sentence rhythm.'],
+        weaknesses: ['Verb agreement needs work.'],
+      },
+    };
+  },
 }));
 
 const { default: app } = await import('../routes/journal');
@@ -461,6 +465,25 @@ describe('journal data safety (#616)', () => {
 
     const one = await app.request('/bad?language=af');
     expect(one.status).toBe(200);
+  });
+
+  test('a correction that finishes after an edit is not stored on the new text', async () => {
+    insertEntry('race', 'Ek is moeg', '2026-03-15', 'draft');
+    beforeCorrectionReturns = async () => {
+      expect((await put('race', { body: 'Ek is baie moeg' })).status).toBe(200);
+    };
+    try {
+      const res = await app.request('/race/correct', { method: 'POST' });
+      expect(res.status).toBe(409);
+    } finally {
+      beforeCorrectionReturns = null;
+    }
+    expect(stored('race')).toMatchObject({
+      body: 'Ek is baie moeg',
+      correctedBody: null,
+      corrections: null,
+      status: 'draft',
+    });
   });
 
   test('a draft that already has a correction keeps its text', async () => {

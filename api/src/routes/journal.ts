@@ -390,19 +390,31 @@ app.post('/:id/correct', async (c) => {
       ...batchGrowthCheck(Math.max(0, nextContentBytes - previousContentBytes)),
     ];
     const now = new Date().toISOString();
+    let written = false;
     const storageVerdict = entitlements.reserveCount(userId, checks, () => {
-      db.prepare(
-        `UPDATE journal_entries
-         SET correctedBody = ?, corrections = ?, critique = ?, status = 'submitted', updatedAt = ?
-         WHERE id = ? AND userId = ? AND language = ?`,
-      ).run(correctedBody, corrections, critiqueJson, now, id, userId, lang);
+      // The body guard keeps a correction off text the learner edited while the LLM ran.
+      const result = db
+        .prepare(
+          `UPDATE journal_entries
+           SET correctedBody = ?, corrections = ?, critique = ?, status = 'submitted', updatedAt = ?
+           WHERE id = ? AND userId = ? AND language = ? AND body = ?`,
+        )
+        .run(correctedBody, corrections, critiqueJson, now, id, userId, lang, entry.body);
+      written = result.changes > 0;
     });
-    if (!storageVerdict.allowed) {
+    if (!storageVerdict.allowed || !written) {
       // A correction the learner cannot save is not useful consumption. Return
       // the reserved allowance just as we do when the provider call fails.
       entitlements.refund(reservation);
       reservation = null;
-      return planLimitResponse(c, storageVerdict);
+      if (!storageVerdict.allowed) return planLimitResponse(c, storageVerdict);
+      return c.json(
+        {
+          error: 'This entry changed while the correction ran. Ask for a correction again.',
+          code: 'journal_conflict',
+        },
+        409,
+      );
     }
 
     reservation = null; // provider output was persisted, so the usage is earned
