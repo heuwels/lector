@@ -549,7 +549,7 @@ app.post('/ack', async (c) => {
 });
 
 interface ReviewItem {
-  lectorId?: string;
+  lectorId?: string | null;
   word?: string;
   lang?: string;
   type: number;
@@ -751,14 +751,13 @@ app.post('/reviews', async (c) => {
         optional: false,
       });
       if (intervalError) return c.json({ error: intervalError }, 400);
-      const languageError = validateOptionalLanguage(item.lang, `reviews[${index}].lang`);
-      if (languageError) return c.json({ error: languageError }, 400);
-      if (item.lectorId !== undefined && typeof item.lectorId !== 'string') {
+      if (item.lectorId != null && typeof item.lectorId !== 'string') {
         return c.json({ error: `reviews[${index}].lectorId must be a string` }, 400);
       }
-      if (item.word !== undefined) {
-        const wordError = validateWordKey(item.word, `reviews[${index}].word`);
-        if (wordError) return c.json({ error: wordError }, 400);
+      // The user types these two fields in Anki. A value that Lector cannot use
+      // must not reject the other cards, so this card can match by lectorId only.
+      if (validateOptionalLanguage(item.lang) || validateWordKey(item.word)) {
+        item.word = undefined;
       }
       for (const field of ['sentence', 'translation'] as const) {
         if (item[field] !== undefined && typeof item[field] !== 'string') {
