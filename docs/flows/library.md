@@ -141,12 +141,14 @@ The Import menu on the home page is the entry. Destination group is `importGroup
 ```mermaid
 flowchart TD
   menu[Import menu] --> epub[".epub file"]
-  menu --> md[".md file or paste"]
+  menu --> md[".md, .markdown, or .txt file"]
+  menu --> paste[Paste text]
   menu --> url[Web URL]
   menu --> yt[YouTube URL]
   menu --> audio[Audio file]
   epub --> epubApi["POST /api/import/epub"]
   md --> coll["POST /api/collections"]
+  paste --> coll
   coll --> lesson["POST /api/collections/:id/lessons"]
   url --> extract["POST /api/extract-url"]
   extract --> coll
@@ -219,7 +221,7 @@ flowchart TD
 
 One collection, one lesson per chapter. Caps: 50 MB body, 100 MB uncompressed.
 
-### Paste and markdown
+### Paste, Markdown, and plain text
 
 | Role | Path | Function |
 | --- | --- | --- |
