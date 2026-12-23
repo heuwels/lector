@@ -630,6 +630,27 @@ describe('POST /api/anki/reviews', () => {
     expect(vocabRow('v1')!.state).toBe('known');
   });
 
+  test('a hand-made card does not reject the other cards of the push', async () => {
+    seedVocab('v1', 'huis', { state: 'new' });
+    const studied = { type: 2, interval: 30 };
+
+    const res = await post('/reviews', {
+      reviews: [
+        { ...studied, lectorId: null, word: 'berge', lang: 'af', noteId: 7 },
+        { ...studied, lectorId: null, word: '', lang: 'af', noteId: 8 },
+        { ...studied, lectorId: null, word: 'boom', lang: 'Afrikaans', noteId: 9 },
+        { ...studied, lectorId: 'v1', word: '', lang: 'af', noteId: 10 },
+      ],
+    });
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ updated: 1, created: 1 });
+    expect(vocabRow('v1')!.state).toBe('known');
+    expect(db.prepare("SELECT text FROM vocab WHERE id != 'v1'").all()).toEqual([
+      { text: 'berge' },
+    ]);
+  });
+
   test('imports studied words that have no entry, marked as pushed', async () => {
     const res = await post('/reviews', {
       reviews: [
