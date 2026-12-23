@@ -194,14 +194,18 @@ def review_state_for_card(note, card) -> dict:
     interval = card.ivl if card.ivl and card.ivl > 0 else 0  # learning ivls are negative seconds
     lector_id = field(note, "LectorId").strip()
     state = {
-        "lectorId": lector_id or None,
-        "word": field(note, "Word"),
         "lang": field(note, "Lang") or None,
         "type": card.type,
         "interval": interval,
         "noteId": note.id,
     }
-    if not lector_id:
+    # The server rejects the full push for a null lectorId or an empty word.
+    word = field(note, "Word").strip()
+    if word:
+        state["word"] = word
+    if lector_id:
+        state["lectorId"] = lector_id
+    else:
         raw_sentence = field(note, "Sentence") or strip_cloze(field(note, "Text"))
         state["sentence"] = strip_html(raw_sentence)
         state["translation"] = strip_html(field(note, "Translation"))
