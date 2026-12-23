@@ -36,19 +36,34 @@ function ipv4IsBlocked(ip: string): boolean {
   return false;
 }
 
-function ipv6IsBlocked(ip: string): boolean {
-  const lower = ip.toLowerCase().replace(/^\[|\]$/g, '');
-  // IPv4-mapped/-embedded (::ffff:1.2.3.4 or ::1.2.3.4) → classify the IPv4.
-  const embedded = lower.match(/((?:\d{1,3}\.){3}\d{1,3})$/);
-  if (embedded && (lower.startsWith('::ffff:') || lower.startsWith('::'))) {
-    return ipv4IsBlocked(embedded[1]);
+/** The eight 16-bit groups of an IPv6 literal. `new URL()` gives the canonical hex form. */
+function ipv6Groups(ip: string): number[] | null {
+  let host: string;
+  try {
+    host = new URL(`http://[${ip.split('%')[0]}]/`).hostname.slice(1, -1);
+  } catch {
+    return null;
   }
-  if (lower === '::1' || lower === '::') return true; // loopback / unspecified
-  // fe80::/10 link-local (fe8/fe9/fea/feb prefixes)
-  if (/^fe[89ab]/.test(lower)) return true;
-  // fc00::/7 unique-local
-  if (/^f[cd]/.test(lower)) return true;
-  return false;
+  const [head, tail] = host.split('::').map((h) => (h ? h.split(':') : []));
+  const fill = tail ? Array(8 - head.length - tail.length).fill('0') : [];
+  return [...head, ...fill, ...(tail ?? [])].map((g) => Number.parseInt(g, 16));
+}
+
+/**
+ * Only global unicast (2000::/3) is public. That leaves out loopback, ULA,
+ * link-local, multicast and each form that embeds an IPv4 address. Inside
+ * 2000::/3, Teredo and 6to4 also carry an IPv4 address, and 2001:db8::/32 is
+ * for documentation.
+ */
+function ipv6IsBlocked(ip: string): boolean {
+  const g = ipv6Groups(ip);
+  if (!g || g.length !== 8) return true; // malformed → block
+  // NAT64 (64:ff9b::/96): an IPv6-only network gives these for public IPv4 hosts.
+  if (g[0] === 0x64 && g[1] === 0xff9b && g.slice(2, 6).every((n) => n === 0)) {
+    return ipv4IsBlocked([g[6] >> 8, g[6] & 0xff, g[7] >> 8, g[7] & 0xff].join('.'));
+  }
+  if ((g[0] & 0xe000) !== 0x2000) return true;
+  return g[0] === 0x2002 || (g[0] === 0x2001 && (g[1] === 0 || g[1] === 0xdb8));
 }
 
 /** True if `ip` (a literal IPv4/IPv6) is in a range we must not fetch. */
