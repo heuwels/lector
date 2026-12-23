@@ -100,6 +100,7 @@ export function calculateFreeTakeoutUpperBound(limits: PlanLimits) {
     textContent: '',
     progress_scrollPosition: MAX_FINITE_NUMBER,
     progress_percentComplete: MAX_FINITE_NUMBER,
+    completedAt: HOSTILE_TIMESTAMP,
     wordCount: MAX_FINITE_NUMBER,
     language: HOSTILE_LANGUAGE,
     createdAt: HOSTILE_TIMESTAMP,
