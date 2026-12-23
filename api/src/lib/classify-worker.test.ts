@@ -17,7 +17,8 @@ import {
   type BatchClassifyProvider,
 } from './classify-worker';
 import type { ClassifyItem, ClassifyResult } from './word-classifier';
-import type { BatchRequest, BatchStatus } from './llm';
+import type { BatchRequest, BatchStatus, LLMProvider } from './llm';
+import { classifyWords } from './word-classifier';
 
 // Minimal mirror of the real schema — just the columns the worker's query and
 // writes touch (knownWords compound PK + domain; vocab text/language/context),
@@ -95,7 +96,7 @@ function stubFood(
 ): (items: ClassifyItem[]) => Promise<ClassifyResult[]> {
   return async (items) => {
     captured.push(items);
-    return items.map((it) => ({ word: it.word, domain: 'food' as const }));
+    return items.map((it, index) => ({ index, word: it.word, domain: 'food' as const }));
   };
 }
 
@@ -212,6 +213,46 @@ describe('classifyPendingBatch', () => {
     ]);
   });
 
+  test('one batch with the same spelling in two languages gives each row its own domain', async () => {
+    const db = freshDb();
+    addKnown(db, 'gift', 'known', { language: 'de' });
+    addKnown(db, 'gift', 'known', { language: 'nl' });
+    const modelText = JSON.stringify([
+      { id: 1, word: 'gift', domain: 'general' },
+      { id: 2, word: 'gift', domain: 'health' },
+    ]);
+    const provider = {
+      name: 'mock',
+      complete: async () => modelText,
+      stream(): AsyncIterable<string> {
+        throw new Error('not used');
+      },
+      healthCheck: async () => ({ ok: true }),
+    } as unknown as LLMProvider;
+    await classifyPendingBatch(db, 30, (items) => classifyWords(items, provider));
+    const rows = db
+      .prepare('SELECT language, domain FROM knownWords WHERE word = ? ORDER BY language')
+      .all('gift') as { language: string; domain: string }[];
+    expect(rows).toEqual([
+      { language: 'de', domain: 'general' },
+      { language: 'nl', domain: 'health' },
+    ]);
+  });
+
+  test('two accounts with the same word each get the domain of their own context', async () => {
+    const db = freshDb();
+    addKnown(db, 'bank', 'known', { userId: 'user-a', language: 'nl' });
+    addKnown(db, 'bank', 'known', { userId: 'user-b', language: 'nl' });
+    await classifyPendingBatch(db, 30, async () => [
+      { index: 0, word: 'bank', domain: 'work' },
+      { index: 1, word: 'bank', domain: 'society' },
+    ]);
+    expect(db.prepare('SELECT userId, domain FROM knownWords ORDER BY userId').all()).toEqual([
+      { userId: 'user-a', domain: 'work' },
+      { userId: 'user-b', domain: 'society' },
+    ]);
+  });
+
   test('writes each row to its own tenant — same word for two users updates both, in place (#220)', async () => {
     const db = freshDb();
     addKnown(db, 'kos', 'known', { userId: 'user-a' });
@@ -240,8 +281,8 @@ describe('classifyPendingBatch', () => {
     addKnown(db, 'raaisel', 'known');
     const n = await classifyPendingBatch(db, 30, async (items) =>
       items
-        .filter((it) => it.word === 'koffie')
-        .map((it) => ({ word: it.word, domain: 'food' as const })),
+        .map((it, index) => ({ index, word: it.word, domain: 'food' as const }))
+        .filter((result) => result.word === 'koffie'),
     );
     expect(n).toBe(1);
     expect(db.prepare('SELECT domain FROM knownWords WHERE word = ?').get('raaisel')).toEqual({
@@ -409,7 +450,7 @@ describe('pollClassifyBatch', () => {
     addKnown(db, 'raaisel', 'known'); // model will omit this one
     const provider = stubBatchProvider(() => ({
       state: 'ended',
-      results: new Map([['req-0', foodText(['kos'])]]),
+      results: new Map([['req-0', foodText(['kos', 'kos'])]]),
     }));
     await submitClassifyBatch(db, provider, 30, 40);
 
@@ -444,9 +485,10 @@ describe('pollClassifyBatch', () => {
 
     const outcome = await pollClassifyBatch(db, provider);
     expect(outcome).toEqual({ state: 'ended', updated: 2 });
-    const domains = db
-      .prepare('SELECT word, domain FROM knownWords ORDER BY word')
-      .all() as { word: string; domain: string | null }[];
+    const domains = db.prepare('SELECT word, domain FROM knownWords ORDER BY word').all() as {
+      word: string;
+      domain: string | null;
+    }[];
     expect(domains).toEqual([
       { word: 'appel', domain: null },
       { word: 'brood', domain: null },

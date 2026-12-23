@@ -88,6 +88,7 @@ export function selectPending(database: Database, limit: number): PendingRow[] {
 function itemsFromRows(rows: PendingRow[]): ClassifyItem[] {
   return rows.map((r) => ({
     word: r.word,
+    language: r.language,
     translation: r.translation || undefined,
     sentence: r.sentence || undefined,
   }));
@@ -95,25 +96,22 @@ function itemsFromRows(rows: PendingRow[]): ClassifyItem[] {
 
 /**
  * Write classified domains back to the exact rows that were submitted, keyed by
- * word text within the submitted set. `AND domain IS NULL` keeps this safe to
+ * position within the submitted set. `AND domain IS NULL` keeps this safe to
  * replay: a row classified elsewhere in the meantime is never rewritten.
  */
 function applyResults(database: Database, rows: PendingRow[], results: ClassifyResult[]): number {
   if (results.length === 0) return 0;
-  const domainByWord = new Map(results.map((r) => [r.word, r.domain]));
   const update = database.prepare(
     'UPDATE knownWords SET domain = ? WHERE userId = ? AND word = ? AND language = ? AND domain IS NULL',
   );
   let updated = 0;
-  const apply = database.transaction((batch: PendingRow[]) => {
-    for (const r of batch) {
-      const domain = domainByWord.get(r.word);
-      if (domain) {
-        updated += update.run(domain, r.userId, r.word, r.language).changes;
-      }
+  const apply = database.transaction(() => {
+    for (const { index, domain } of results) {
+      const r = rows[index];
+      if (r) updated += update.run(domain, r.userId, r.word, r.language).changes;
     }
   });
-  apply(rows);
+  apply();
   return updated;
 }
 
@@ -317,32 +315,29 @@ export function startClassifyWorker(): boolean {
       // span means a failed LLM classification surfaces in Sentry with a full
       // worker stack trace + timing, instead of being swallowed as a console
       // line — this background loop has no request handler to bubble errors to.
-      await Sentry.startSpan(
-        { name: 'classify-worker.tick', op: 'queue.process' },
-        async () => {
-          // Resolved per tick, not at boot: settings changes (resetProvider)
-          // can swap the provider — and with it batch support — under a
-          // long-lived loop.
-          const provider = getClassificationProvider();
-          if (batchClassificationEnabled(provider)) {
-            const poll = await pollClassifyBatch(db, provider);
-            if (poll.state === 'ended') {
-              console.log(`[classify-worker] batch classified ${poll.updated} word(s)`);
-            } else if (poll.state === 'failed') {
-              console.warn(`[classify-worker] batch failed (${poll.error}) — will resubmit`);
-            } else if (poll.state === 'none') {
-              const submitted = await submitClassifyBatch(db, provider, batchSize, maxBatchRequests);
-              if (submitted > 0) {
-                console.log(`[classify-worker] submitted batch of ${submitted} word(s)`);
-              }
+      await Sentry.startSpan({ name: 'classify-worker.tick', op: 'queue.process' }, async () => {
+        // Resolved per tick, not at boot: settings changes (resetProvider)
+        // can swap the provider — and with it batch support — under a
+        // long-lived loop.
+        const provider = getClassificationProvider();
+        if (batchClassificationEnabled(provider)) {
+          const poll = await pollClassifyBatch(db, provider);
+          if (poll.state === 'ended') {
+            console.log(`[classify-worker] batch classified ${poll.updated} word(s)`);
+          } else if (poll.state === 'failed') {
+            console.warn(`[classify-worker] batch failed (${poll.error}) — will resubmit`);
+          } else if (poll.state === 'none') {
+            const submitted = await submitClassifyBatch(db, provider, batchSize, maxBatchRequests);
+            if (submitted > 0) {
+              console.log(`[classify-worker] submitted batch of ${submitted} word(s)`);
             }
-          } else {
-            purgeOrphanedBatches(db);
-            const n = await classifyPendingBatch(db, batchSize);
-            if (n > 0) console.log(`[classify-worker] classified ${n} word(s)`);
           }
-        },
-      );
+        } else {
+          purgeOrphanedBatches(db);
+          const n = await classifyPendingBatch(db, batchSize);
+          if (n > 0) console.log(`[classify-worker] classified ${n} word(s)`);
+        }
+      });
     } catch (err) {
       Sentry.captureException(err);
       console.error('[classify-worker] tick failed:', err);
