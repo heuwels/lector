@@ -977,6 +977,17 @@ app.post(
         translation: row.translation || '',
       });
     }
+    // The link from a practice card to its word is optional, so a card whose
+    // word was deleted keeps everything but the link.
+    const clozeVocabReferences = (data.clozeSentences ?? [])
+      .map((row) => row.vocabEntryId)
+      .filter((value): value is string => typeof value === 'string' && value.length > 0);
+    const existingVocabIds = existingOwnedIds('vocab', userId, clozeVocabReferences);
+    for (const row of data.clozeSentences ?? []) {
+      if (!finalVocab.has(row.vocabEntryId) && !existingVocabIds.has(row.vocabEntryId)) {
+        row.vocabEntryId = null;
+      }
+    }
     const finalCloze = new Map<string, RestoreRow>();
     for (const row of data.clozeSentences ?? []) finalCloze.set(row.id as string, row);
     // A backup made before #616 has no title, revision or critique. An absent
@@ -1070,13 +1081,6 @@ app.post(
         rows: [...finalLessons.values()],
         field: 'collectionId',
         incomingTargets: new Set(finalCollections.keys()),
-      },
-      {
-        label: 'clozeSentences.vocabEntryId',
-        table: 'vocab' as const,
-        rows: [...finalCloze.values()],
-        field: 'vocabEntryId',
-        incomingTargets: new Set(finalVocab.keys()),
       },
     ];
     for (const check of referenceChecks) {
@@ -1306,7 +1310,8 @@ app.post(
       ON CONFLICT(userId, id) DO UPDATE SET
         collectionId = excluded.collectionId, title = excluded.title, sortOrder = excluded.sortOrder,
         textContent = excluded.textContent, progress_scrollPosition = excluded.progress_scrollPosition,
-        progress_percentComplete = excluded.progress_percentComplete, completedAt = excluded.completedAt,
+        progress_percentComplete = excluded.progress_percentComplete,
+        completedAt = CASE WHEN ? THEN excluded.completedAt ELSE completedAt END,
         wordCount = excluded.wordCount,
         segmentWords = excluded.segmentWords,
         language = excluded.language, createdAt = excluded.createdAt, lastReadAt = excluded.lastReadAt
@@ -1331,6 +1336,8 @@ app.post(
             l.createdAt || new Date().toISOString(),
             l.lastReadAt || new Date().toISOString(),
             userId,
+            // An older backup has no completedAt key, so the stored value stays.
+            l.completedAt === undefined ? 0 : 1,
           );
           results.lessons++;
         }

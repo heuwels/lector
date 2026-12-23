@@ -6,7 +6,7 @@ This domain is speech and audio lessons. YouTube captions share the Reader. They
 
 **App domain:** Listen
 
-The drawer, the reader tap, and practice call `speak`.
+The drawer, the reader tap, and practice call `speak`. The reader tap is silent when the `lector-tts-speak-on-click` key in `localStorage` is `0`.
 
 ```mermaid
 flowchart TD

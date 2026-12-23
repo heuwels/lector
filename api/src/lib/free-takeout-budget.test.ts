@@ -19,7 +19,7 @@ describe('Free takeout serialization budget', () => {
     // Grows by ~466 bytes per language pack (the witness enumerates them), so
     // this constant moves with every pack that lands. It also moves with every
     // settings key, by that key's value ceiling times the escape factor.
-    expect(proof.totalBytes).toBe(93_338_157);
+    expect(proof.totalBytes).toBe(93_367_157);
     expect(proof.totalBytes).toBeLessThanOrEqual(FREE_RESTORE_ENVELOPE_BYTES);
     // The gloss language of each accepted entry adds 22 KB (#584), which takes the margin
     // under 1 MiB. #679 chose 1 MB as the new line. The envelope itself does not change.
