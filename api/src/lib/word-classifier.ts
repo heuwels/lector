@@ -25,6 +25,8 @@ import {
 
 export interface ClassifyItem {
   word: string;
+  /** Language code. The same spelling can mean different things in two languages. */
+  language?: string;
   /** English gloss — the cross-language anchor; lets a local model place a word it doesn't know. */
   translation?: string;
   /** An example sentence, used only to disambiguate the intended sense. */
@@ -32,6 +34,8 @@ export interface ClassifyItem {
 }
 
 export interface ClassifyResult {
+  /** Position in the submitted batch. The only identity that is unique per account row. */
+  index: number;
   word: string;
   domain: ClassifiedDomain;
 }
@@ -49,6 +53,7 @@ export function buildClassifyPrompt(items: ClassifyItem[]): string {
   const wordLines = items
     .map((it, i) => {
       const parts = [`${i + 1}. "${it.word}"`];
+      if (it.language) parts.push(`language: "${it.language}"`);
       if (it.translation) parts.push(`translation: "${it.translation}"`);
       if (it.sentence) parts.push(`example: "${it.sentence}"`);
       return parts.join(' — ');
@@ -65,9 +70,10 @@ Rules:
 - Pick exactly one domain key per word, taken verbatim from the list above.
 - Classify the word's own core meaning. Use the example sentence only to disambiguate which sense is meant — never to inherit the sentence's overall topic.
 - Use "${GENERAL}" for function words, very common core vocabulary, or anything topic-neutral.
+- Each word states its language. Classify it in that language, even when another language spells it the same.
 - Respond with ONLY a JSON array — no markdown, no commentary:
-  [{"word": "<word>", "domain": "<key>"}]
-- One object per input word, in the same order, with the word spelled exactly as given.
+  [{"id": <number>, "word": "<word>", "domain": "<key>"}]
+- One object per numbered line, in the same order, also when a word repeats. "id" is the number of the line. Spell the word exactly as given.
 
 Words:
 ${wordLines}`;
@@ -85,46 +91,57 @@ export function classifyMaxTokens(count: number): number {
   return envMax > 0 ? envMax : Math.min(8192, Math.max(2048, count * 64));
 }
 
+/** The item number the model echoed, as a zero-based index. Models may quote the number. */
+function echoedIndex(id: unknown): number | null {
+  const value = typeof id === 'string' && id.trim() ? Number(id) : id;
+  return typeof value === 'number' && Number.isInteger(value) ? value - 1 : null;
+}
+
 /**
  * Validate a parsed model response against the input items: strict-but-lenient
- * mapping of returned {word, domain} entries onto the exact input spellings.
+ * mapping of returned {id, word, domain} entries onto the exact input rows.
  * Shared by the sync path (classifyWords) and the batch ingester so both apply
  * identical drop rules.
  */
 export function selectClassifyResults(items: ClassifyItem[], parsed: unknown[]): ClassifyResult[] {
-  // Normalised input word → exact stored spelling, so the returned domain UPDATEs
-  // the right knownWords row no matter how the model re-cased/echoed the word.
-  const byNormalised = new Map<string, string>();
-  for (const it of items) byNormalised.set(it.word.trim().toLowerCase(), it.word);
+  const norm = (s: string) => s.trim().toLowerCase();
+  const indexesByWord = new Map<string, number[]>();
+  items.forEach((it, i) => {
+    const key = norm(it.word);
+    indexesByWord.set(key, [...(indexesByWord.get(key) ?? []), i]);
+  });
 
-  const assigned = new Map<string, ClassifiedDomain>(); // exact word → domain, first valid wins
-  for (const entry of parsed) {
-    if (!entry || typeof entry !== 'object') continue;
-    const rawWord = (entry as { word?: unknown }).word;
-    const rawDomain = (entry as { domain?: unknown }).domain;
-    if (typeof rawWord !== 'string' || typeof rawDomain !== 'string') continue;
+  const assigned = new Map<number, ClassifiedDomain>(); // item index → domain, first valid wins
+  parsed.forEach((entry, position) => {
+    if (!entry || typeof entry !== 'object') return;
+    const { id, word, domain: rawDomain } = entry as Record<string, unknown>;
+    if (typeof word !== 'string' || typeof rawDomain !== 'string') return;
 
-    const exact = byNormalised.get(rawWord.trim().toLowerCase());
-    if (!exact || assigned.has(exact)) continue; // hallucinated word, or already set
+    const candidates = indexesByWord.get(norm(word));
+    if (!candidates) return; // hallucinated
 
     const domain = rawDomain.trim().toLowerCase().replace(/\s+/g, '_');
-    if (!isClassifiedDomain(domain)) continue; // out-of-enum → drop, retried next sweep
+    if (!isClassifiedDomain(domain)) return; // out-of-enum → drop, retried next sweep
 
-    assigned.set(exact, domain);
-  }
-
-  // Emit in input order (deterministic), de-duping any repeated input word.
-  const emitted = new Set<string>();
-  const results: ClassifyResult[] = [];
-  for (const it of items) {
-    if (emitted.has(it.word)) continue;
-    const domain = assigned.get(it.word);
-    if (domain) {
-      results.push({ word: it.word, domain });
-      emitted.add(it.word);
+    // The word must agree with the number, so a miscounted number cannot tag a
+    // different word. A complete response is in input order, so its position
+    // replaces a missing number.
+    const numbered = echoedIndex(id) ?? (parsed.length === items.length ? position : null);
+    let target = candidates.find((i) => i === numbered);
+    if (target === undefined) {
+      // No usable number: place the entry only if the spelling has one language here.
+      if (new Set(candidates.map((i) => items[i].language)).size > 1) return;
+      target = candidates.find((i) => !assigned.has(i));
     }
-  }
-  return results;
+    if (target === undefined || assigned.has(target)) return;
+    assigned.set(target, domain);
+  });
+
+  // Emit in input order (deterministic).
+  return items.flatMap((it, index) => {
+    const domain = assigned.get(index);
+    return domain ? [{ index, word: it.word, domain }] : [];
+  });
 }
 
 /**
