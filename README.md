@@ -109,6 +109,7 @@ Open [http://localhost:3456](http://localhost:3456).
 
 - **Sentence banks.** [Tatoeba](https://tatoeba.org), [CC BY 2.0 FR](https://creativecommons.org/licenses/by/2.0/fr/).
 - **Dictionaries and frequency lists.** Wiktionary extracts through [kaikki.org](https://kaikki.org), Wikipedia dumps, and OpenSubtitles, plus pack-specific sources listed on [lector.dev](https://lector.dev/reference-data/).
+- **English–Lithuanian dictionary.** Adapted from [WikDict](https://www.wikdict.com/page/download), derived from Wiktionary via DBnary. The source and adaptation are licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 ## License
 

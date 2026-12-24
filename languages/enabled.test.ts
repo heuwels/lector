@@ -73,28 +73,4 @@ describe('availableLanguages', () => {
   it('ignores unknown stored codes', () => {
     expect(availableLanguages(['xx'], [])).toEqual(LIVE);
   });
-
-  it('never offers a hidden pack', () => {
-    expect(availableLanguages([], [])).not.toContain('en');
-  });
-
-  it('offers a hidden pack that the preview list names', () => {
-    expect(availableLanguages([], ['en'])).toContain('en');
-  });
-});
-
-// An account can hold a hidden pack: the API accepts it, and a preview
-// deployment can end. The app must keep working in it, with no fallback.
-describe('an account that already uses a hidden pack', () => {
-  it('keeps the hidden pack in the opted-in list', () => {
-    expect(normalizeEnabledLanguages(['af', 'en'])).toEqual(['af', 'en']);
-  });
-
-  it('does not offer the hidden pack again under add', () => {
-    expect(availableLanguages(['af', 'en'], [])).not.toContain('en');
-  });
-
-  it('removes the hidden pack like any other pack', () => {
-    expect(withLanguageDisabled(['af', 'en'], 'en')).toEqual(['af']);
-  });
 });

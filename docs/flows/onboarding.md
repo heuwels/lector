@@ -124,7 +124,7 @@ sequenceDiagram
 
 **App domain:** Onboarding
 
-A pack manifest can set `availability: 'hidden'`. The setup page does not show a hidden pack. The add choices in the picker and in Settings do not show it. Today only English (`en`) is hidden.
+A pack manifest can set `availability: 'hidden'`. The setup page does not show a hidden pack. The add choices in the picker and in Settings do not show it. No pack is hidden today. English (`en`) was the last one, until its Lithuanian pair dictionary and cloze bank landed.
 
 The gate is for the interface only. The owner made this decision. The API accepts a hidden pack like any other registry code. An account can set a hidden pack through the API.
 

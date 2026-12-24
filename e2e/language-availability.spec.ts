@@ -1,10 +1,14 @@
 import { test, expect, type Page } from '@playwright/test';
 import { apiUrl } from './api';
 
-// The availability gate (#585). English ships as a hidden pack: no picker
-// offers it unless the deployment lists it in LECTOR_PREVIEW_LANGUAGES. The
-// gate is for the interface only. An account that already uses English, set
-// through the API, keeps working in it.
+// The availability gate (#585). A pack that is not ready for learners ships
+// hidden, and no picker offers it unless the deployment lists it in
+// LECTOR_PREVIEW_LANGUAGES. The gate is for the interface only. An account
+// that already uses a hidden pack, set through the API, keeps working in it.
+//
+// No pack is hidden today. English was the last one, until its Lithuanian
+// pair dictionary and cloze bank landed, so these tests cover the live side
+// of the gate and the preview override a future hidden pack would use.
 
 // A screenshot in the HTML report, as proof of what the picker offers.
 async function attachProof(page: Page, name: string) {
@@ -59,7 +63,7 @@ async function openSidebarPicker(page: Page) {
   return selector;
 }
 
-test.describe('Hidden language packs', () => {
+test.describe('Language pack availability', () => {
   test.beforeEach(async ({ page }) => {
     await resetToAfrikaans(page);
   });
@@ -68,14 +72,14 @@ test.describe('Hidden language packs', () => {
     await resetToAfrikaans(page);
   });
 
-  test('the setup page does not offer English by default', async ({ page }) => {
+  test('the setup page offers English', async ({ page }) => {
     await openSetup(page);
     await expect(page.getByTestId('setup-language-de')).toBeVisible();
-    await expect(page.getByTestId('setup-language-en')).toHaveCount(0);
-    await attachProof(page, 'setup-default');
+    await expect(page.getByTestId('setup-language-en')).toBeVisible();
+    await attachProof(page, 'setup-english');
   });
 
-  test('the setup page offers English under the preview override', async ({ page }) => {
+  test('the setup page offers English under the preview override too', async ({ page }) => {
     await previewEnglish(page);
     await openSetup(page);
     await expect(page.getByTestId('setup-language-en')).toBeVisible();
@@ -83,19 +87,10 @@ test.describe('Hidden language packs', () => {
     await attachProof(page, 'setup-preview');
   });
 
-  test('the language selector does not offer English by default', async ({ page }) => {
-    await openSidebarPicker(page);
-    await expect(page.getByTestId('language-add-option-en')).toHaveCount(0);
-    await expect(page.getByTestId('language-option-en')).toHaveCount(0);
-    await attachProof(page, 'selector-default');
-  });
-
-  test('the language selector offers English under the preview override', async ({ page }) => {
-    await previewEnglish(page);
+  test('the language selector offers English under add', async ({ page }) => {
     await openSidebarPicker(page);
     await expect(page.getByTestId('language-add-option-en').first()).toBeVisible();
-    await page.getByTestId('language-add-option-en').first().scrollIntoViewIfNeeded();
-    await attachProof(page, 'selector-preview');
+    await attachProof(page, 'selector-english');
   });
 
   test('an account that opted into English through the API keeps it listed', async ({ page }) => {
