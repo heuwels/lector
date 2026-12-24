@@ -354,6 +354,8 @@ app.put('/:id/progress', async (c) => {
     max: 100,
   });
   if (percentError) return c.json({ error: percentError }, 400);
+  const playbackError = validateFiniteNumber(body.playbackPosition, 'playbackPosition', { min: 0 });
+  if (playbackError) return c.json({ error: playbackError }, 400);
 
   const existing = db
     .prepare('SELECT id, collectionId FROM lessons WHERE id = ? AND userId = ? AND language = ?')
@@ -367,6 +369,7 @@ app.put('/:id/progress', async (c) => {
     UPDATE lessons SET
       progress_scrollPosition = ?,
       progress_percentComplete = ?,
+      progress_playbackPosition = COALESCE(?, progress_playbackPosition),
       completedAt = CASE WHEN ? >= ? THEN COALESCE(completedAt, ?) ELSE completedAt END,
       lastReadAt = ?
     WHERE id = ? AND userId = ? AND language = ?
@@ -374,6 +377,9 @@ app.put('/:id/progress', async (c) => {
   ).run(
     body.scrollPosition ?? 0,
     body.percentComplete ?? 0,
+    // Absent means "this caller does not track playback", so a scroll-only
+    // update from a text lesson never clears a stored timestamp.
+    body.playbackPosition ?? null,
     body.percentComplete ?? 0,
     COMPLETE_PERCENT,
     now,

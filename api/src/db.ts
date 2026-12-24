@@ -67,6 +67,9 @@ function getDb(): Database {
       textContent TEXT NOT NULL DEFAULT '',
       progress_scrollPosition INTEGER DEFAULT 0,
       progress_percentComplete REAL DEFAULT 0,
+      -- Where playback stopped, in seconds, for a lesson that has a player
+      -- (#334 YouTube transcripts). NULL for a text lesson.
+      progress_playbackPosition REAL,
       wordCount INTEGER DEFAULT 0,
       -- Non-text lesson kinds (#334). sourceType NULL = an ordinary markdown
       -- lesson; 'youtube' = an imported transcript whose timestamped cues live
@@ -670,6 +673,10 @@ function getDb(): Database {
   if (!simplifiedCols.some((c) => c.name === 'simplifiedStatus')) {
     _db.exec('ALTER TABLE lessons ADD COLUMN simplifiedStatus TEXT');
   }
+  // Where playback stopped in a lesson with a player (#334 YouTube transcripts).
+  if (!simplifiedCols.some((c) => c.name === 'progress_playbackPosition')) {
+    _db.exec('ALTER TABLE lessons ADD COLUMN progress_playbackPosition REAL');
+  }
 
   // Cloze display tokens (#289 4.3). `clozeIndex` indexes into this array. A
   // NULL means "derive it", which for every spaced pack is the whitespace split
@@ -1122,6 +1129,7 @@ export function migrateCompositeTenantKeys(database: Database) {
           textContent TEXT NOT NULL DEFAULT '',
           progress_scrollPosition INTEGER DEFAULT 0,
           progress_percentComplete REAL DEFAULT 0,
+          progress_playbackPosition REAL,
           wordCount INTEGER DEFAULT 0,
           sourceType TEXT,
           sourceMeta TEXT,
@@ -1142,6 +1150,7 @@ export function migrateCompositeTenantKeys(database: Database) {
         'textContent',
         'progress_scrollPosition',
         'progress_percentComplete',
+        'progress_playbackPosition',
         'wordCount',
         'sourceType',
         'sourceMeta',

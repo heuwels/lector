@@ -34,6 +34,9 @@ export function createTrailingThrottle<T extends unknown[]>(
         }
     };
 
+    /** True while a call is queued that has not run yet. */
+    throttled.pending = () => timer !== null;
+
     throttled.cancel = () => {
         if (timer !== null) {
             clearTimeout(timer);

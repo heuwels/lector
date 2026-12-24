@@ -164,6 +164,35 @@ describe('lessons route', () => {
     expect(completedAt()).toBe(first);
   });
 
+  test('PUT /:id/progress stores where playback stopped, and keeps it when omitted', async () => {
+    seedLesson();
+    const row = () =>
+      db.prepare("SELECT progress_playbackPosition FROM lessons WHERE id = 'lesson-1'").get() as {
+        progress_playbackPosition: number | null;
+      };
+    const progress = (body: Record<string, unknown>) =>
+      app.request('/lesson-1/progress?language=af', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+
+    expect(row().progress_playbackPosition).toBeNull();
+
+    await progress({ scrollPosition: 0, percentComplete: 10, playbackPosition: 312.5 });
+    expect(row().progress_playbackPosition).toBe(312.5);
+    // A text lesson reports no playback position; the stored one must survive.
+    await progress({ scrollPosition: 0, percentComplete: 20 });
+    expect(row().progress_playbackPosition).toBe(312.5);
+
+    const invalid = await progress({
+      scrollPosition: 0,
+      percentComplete: 20,
+      playbackPosition: -5,
+    });
+    expect(invalid.status).toBe(400);
+  });
+
   test('PUT /:id/complete sets the progress to 100 and keeps the first completion time (#779)', async () => {
     seedLesson();
 

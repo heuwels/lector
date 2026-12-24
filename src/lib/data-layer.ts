@@ -462,12 +462,16 @@ export async function reorderLessons(collectionId: string, ids: string[]): Promi
 
 export async function updateLessonProgress(
   id: string,
-  progress: { scrollPosition?: number; percentComplete?: number },
+  progress: { scrollPosition?: number; percentComplete?: number; playbackPosition?: number },
+  options: { keepalive?: boolean } = {},
 ): Promise<boolean> {
   const res = await apiFetch(`/api/lessons/${id}/progress`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(progress),
+    // A write issued while the learner leaves races the navigation that caused
+    // it; without `keepalive` the browser cancels it and it never lands.
+    ...(options.keepalive ? { keepalive: true } : {}),
   });
   // Reader scroll persistence is intentionally best-effort. A transient
   // failure must not interrupt reading or create an unhandled rejection.

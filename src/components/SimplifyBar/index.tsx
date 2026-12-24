@@ -83,9 +83,7 @@ export default function SimplifyBar({
           className="ml-auto"
         >
           {hasMore ? <WandSparkles className="h-4 w-4" /> : <RotateCcw className="h-4 w-4" />}
-          <span className={action === 'again' ? 'sr-only sm:not-sr-only' : undefined}>
-            {t(action)}
-          </span>
+          <span className="sr-only sm:not-sr-only">{t(action)}</span>
         </Button>
       )}
     </div>
