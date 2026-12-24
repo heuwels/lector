@@ -72,7 +72,7 @@ test.describe("Collections & Lessons", () => {
     expect(lessons).toHaveLength(1);
     const lessonRes = await page.request.get(apiUrl(`/api/lessons/${lessons[0].id}`));
     const lesson = await lessonRes.json();
-    expect(lesson.markdown).toBe(
+    expect(lesson.textContent).toBe(
       "A plain-text paragraph.\n\nA second paragraph."
     );
   });
