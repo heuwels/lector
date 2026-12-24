@@ -87,6 +87,11 @@ describe('splitTrailingPunctuation', () => {
   it('strips the Hebrew sof pasuq from a pointed word', () => {
     expect(splitTrailingPunctuation('לֵאמֹֽר׃')).toEqual(['לֵאמֹֽר', '׃']);
   });
+
+  it('strips the danda from Hindi and Bengali words', () => {
+    expect(splitTrailingPunctuation('किया।')).toEqual(['किया', '।']);
+    expect(splitTrailingPunctuation('যায়।')).toEqual(['যায়', '।']);
+  });
 });
 
 describe('sentenceContainsWord', () => {
