@@ -46,7 +46,7 @@
     "audioUploaded": "«{title}» subido. La transcripción empezó",
     "audioUploadedWithDuration": "«{title}» subido. La transcripción empezó (unos {minutes} min de audio; suele tardar unos minutos)",
     "audioFailed": "No se pudo importar el archivo de audio.",
-    "unsupportedFile": "Selecciona un archivo EPUB o Markdown",
+    "unsupportedFile": "Selecciona un archivo EPUB, Markdown o TXT",
     "failed": "No se pudo importar el archivo. Comprueba que es un archivo válido."
   },
   "onboarding": {
@@ -58,7 +58,7 @@
   },
   "emptyState": {
     "heading": "No hay libros en tu biblioteca",
-    "description": "Importa un libro (EPUB o Markdown) para empezar a aprender. Lector registra tu vocabulario y tu progreso mientras lees.",
+    "description": "Importa un libro (EPUB, Markdown o texto sin formato) para empezar a aprender. Lector registra tu vocabulario y tu progreso mientras lees.",
     "importBook": "Importar un libro",
     "addStarter": "Añadir contenido inicial",
     "addingStarter": "Añadiendo…"
