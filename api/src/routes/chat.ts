@@ -112,6 +112,9 @@ app.post('/', async (c) => {
 
     const history = [...recentMessages.reverse(), userMsg];
 
+    // The trimmed window can start on a reply.
+    while (history[0].role === 'assistant') history.shift();
+
     // Prepend the system prompt to the first user message so it works
     // across all providers (Anthropic API doesn't accept role: 'system')
     const chatHistory = history.map((m, i) => {
