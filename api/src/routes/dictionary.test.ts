@@ -298,7 +298,7 @@ describe('the accepted cache keeps each gloss language apart (#584)', () => {
 describe('a pair dictionary answers a non-English gloss language (#586)', () => {
   const savedDictDir = process.env.DICT_DIR;
   const FIXTURE_DIR = path.resolve('.test-data', 'dict-pair-fixture');
-  const PAIR_KEYS = ['en', 'en-es', 'en-fr'];
+  const PAIR_KEYS = ['en', 'en-es', 'en-fr', 'es', 'es-lt', 'en-lt'];
 
   // English headwords with Spanish glosses, in the shape build-dictionary.ts writes.
   function writePairFixture() {
@@ -333,6 +333,64 @@ describe('a pair dictionary answers a non-English gloss language (#586)', () => 
       .prepare('INSERT INTO inflections (inflected_form, lemma, type) VALUES (?, ?, ?)')
       .run('ran', 'run', 'past');
     pair.close();
+
+    const spanishLithuanianPath = path.join(FIXTURE_DIR, 'dictionary-es-lt.db');
+    fs.rmSync(spanishLithuanianPath, { force: true });
+    const spanishLithuanian = new Database(spanishLithuanianPath);
+    spanishLithuanian.exec(`
+      CREATE TABLE entries (word TEXT PRIMARY KEY, rank INTEGER, ipa TEXT, etymology TEXT);
+      CREATE TABLE senses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        word TEXT NOT NULL, pos TEXT, gloss TEXT NOT NULL, sort_order INTEGER DEFAULT 0
+      );
+      CREATE TABLE related_forms (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        word TEXT NOT NULL, related_word TEXT NOT NULL, relation TEXT NOT NULL
+      );
+      CREATE TABLE inflections (
+        inflected_form TEXT NOT NULL, lemma TEXT NOT NULL, type TEXT,
+        PRIMARY KEY (inflected_form, lemma)
+      );
+    `);
+    spanishLithuanian.prepare('INSERT INTO entries (word) VALUES (?)').run('hola');
+    spanishLithuanian
+      .prepare('INSERT INTO senses (word, pos, gloss, sort_order) VALUES (?, ?, ?, ?)')
+      .run('hola', '', 'labas; sveikas', 0);
+    spanishLithuanian.close();
+
+    // English headwords with Lithuanian glosses, in the shape
+    // build-wikdict-en-lt.py writes, irregular forms included.
+    const englishLithuanianPath = path.join(FIXTURE_DIR, 'dictionary-en-lt.db');
+    fs.rmSync(englishLithuanianPath, { force: true });
+    const englishLithuanian = new Database(englishLithuanianPath);
+    englishLithuanian.exec(`
+      CREATE TABLE entries (word TEXT PRIMARY KEY, rank INTEGER, ipa TEXT, etymology TEXT);
+      CREATE TABLE senses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        word TEXT NOT NULL, pos TEXT, gloss TEXT NOT NULL, sort_order INTEGER DEFAULT 0
+      );
+      CREATE TABLE related_forms (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        word TEXT NOT NULL, related_word TEXT NOT NULL, relation TEXT NOT NULL
+      );
+      CREATE TABLE inflections (
+        inflected_form TEXT NOT NULL, lemma TEXT NOT NULL, type TEXT,
+        PRIMARY KEY (inflected_form, lemma)
+      );
+    `);
+    englishLithuanian.prepare('INSERT INTO entries (word) VALUES (?)').run('hello');
+    englishLithuanian.prepare('INSERT INTO entries (word) VALUES (?)').run('go');
+    englishLithuanian.prepare('INSERT INTO entries (word) VALUES (?)').run('city');
+    const englishSense = englishLithuanian.prepare(
+      'INSERT INTO senses (word, pos, gloss, sort_order) VALUES (?, ?, ?, ?)',
+    );
+    englishSense.run('hello', '', 'labas; sveikas', 0);
+    englishSense.run('go', 'verb', 'eiti', 0);
+    englishSense.run('city', 'noun', 'miestas', 0);
+    englishLithuanian
+      .prepare('INSERT INTO inflections (inflected_form, lemma, type) VALUES (?, ?, ?)')
+      .run('went', 'go', 'irregular,past');
+    englishLithuanian.close();
   }
 
   function clean() {
@@ -363,8 +421,11 @@ describe('a pair dictionary answers a non-English gloss language (#586)', () => 
     );
   }
 
-  async function lookup(userId: string, word: string) {
-    const response = await request(userId, `/lookup?word=${encodeURIComponent(word)}&language=en`);
+  async function lookup(userId: string, word: string, language = 'en') {
+    const response = await request(
+      userId,
+      `/lookup?word=${encodeURIComponent(word)}&language=${language}`,
+    );
     expect(response.status).toBe(200);
     return response.json();
   }
@@ -381,6 +442,8 @@ describe('a pair dictionary answers a non-English gloss language (#586)', () => 
     expect(path.basename(dictionaryPath('es'))).toBe('dictionary-es.db');
     expect(path.basename(dictionaryPath('es', 'en'))).toBe('dictionary-es.db');
     expect(path.basename(dictionaryPath('en', 'es'))).toBe('dictionary-en-es.db');
+    expect(path.basename(dictionaryPath('es', 'lt'))).toBe('dictionary-es-lt.db');
+    expect(path.basename(dictionaryPath('en', 'lt'))).toBe('dictionary-en-lt.db');
   });
 
   test('English glossed in Spanish returns the Spanish sense from the pair dictionary', async () => {
@@ -404,6 +467,45 @@ describe('a pair dictionary answers a non-English gloss language (#586)', () => 
         )
         .get(),
     ).toEqual({ dictionaryLookups: 1 });
+  });
+
+  test('Spanish glossed in Lithuanian returns the pair dictionary entry', async () => {
+    setOverrides('alice', { es: 'lt' });
+
+    const body = await lookup('alice', 'Hola', 'es');
+    expect(body.entry).toEqual({
+      word: 'hola',
+      senses: [{ partOfSpeech: '', gloss: 'labas; sveikas' }],
+      source: 'dict',
+    });
+  });
+
+  test('English glossed in Lithuanian returns the pair dictionary entry', async () => {
+    setOverrides('alice', { en: 'lt' });
+
+    const body = await lookup('alice', 'Hello');
+    expect(body.entry).toEqual({
+      word: 'hello',
+      senses: [{ partOfSpeech: '', gloss: 'labas; sveikas' }],
+      source: 'dict',
+    });
+  });
+
+  test('an irregular English form resolves to its lemma with a Lithuanian gloss', async () => {
+    setOverrides('alice', { en: 'lt' });
+
+    const body = await lookup('alice', 'went');
+    expect(body.entry.word).toBe('went');
+    expect(body.entry.senses[0].gloss).toBe('eiti');
+    expect(body.entry.lemmaInfo).toEqual({ stem: 'go', label: 'irregular past form of' });
+  });
+
+  test('a regular English plural resolves through the suffix rule', async () => {
+    setOverrides('alice', { en: 'lt' });
+
+    const body = await lookup('alice', 'cities');
+    expect(body.entry.senses[0].gloss).toBe('miestas');
+    expect(body.entry.lemmaInfo?.stem).toBe('city');
   });
 
   test('an inflected form resolves to its lemma in the pair dictionary', async () => {

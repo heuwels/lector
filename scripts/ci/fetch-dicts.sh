@@ -13,8 +13,8 @@ set -a
 set +a
 
 mkdir -p data
-for lang in $DICT_LANGS; do
-  upper=$(echo "$lang" | tr '[:lower:]' '[:upper:]')
+for lang in $DICT_LANGS ${DICT_PAIRS:-}; do
+  upper=$(echo "$lang" | tr '[:lower:]-' '[:upper:]_')
   ver_var="DICT_VERSION_$upper"
   sha_var="DICT_SHA256_$upper"
   ver="${!ver_var}"
