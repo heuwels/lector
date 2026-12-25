@@ -11,6 +11,7 @@ import { apiUrl } from './api';
  *   - A New card (type 0) upgrades to "Level 1"
  *   - The success toast shows the match/upgrade counts
  *   - Ignored entries are never touched
+ *   - A word marked as known outside the vocab list keeps its level
  *
  * AnkiConnect is mocked; no real Anki instance required.
  */
@@ -22,11 +23,7 @@ interface AnkiCardStub {
   word: string;
 }
 
-async function seedVocabEntry(
-  page: Page,
-  text: string,
-  state: string,
-): Promise<string> {
+async function seedVocabEntry(page: Page, text: string, state: string): Promise<string> {
   const id = `e2e-sync-${text}-${Date.now().toString(36)}`;
   const res = await page.request.post(apiUrl('/api/vocab'), {
     data: {
@@ -88,19 +85,39 @@ async function mockAnkiConnect(page: Page, cardStubs: AnkiCardStub[]) {
 
     switch (body.action) {
       case 'version':
-        await route.fulfill({ status: 200, headers, body: JSON.stringify({ result: 6, error: null }) });
+        await route.fulfill({
+          status: 200,
+          headers,
+          body: JSON.stringify({ result: 6, error: null }),
+        });
         break;
       case 'deckNames':
-        await route.fulfill({ status: 200, headers, body: JSON.stringify({ result: ['Afrikaans', 'Afrikaans::Cloze'], error: null }) });
+        await route.fulfill({
+          status: 200,
+          headers,
+          body: JSON.stringify({ result: ['Afrikaans', 'Afrikaans::Cloze'], error: null }),
+        });
         break;
       case 'findCards':
-        await route.fulfill({ status: 200, headers, body: JSON.stringify({ result: cardIds, error: null }) });
+        await route.fulfill({
+          status: 200,
+          headers,
+          body: JSON.stringify({ result: cardIds, error: null }),
+        });
         break;
       case 'cardsInfo':
-        await route.fulfill({ status: 200, headers, body: JSON.stringify({ result: makeCardsInfoResult(cardStubs), error: null }) });
+        await route.fulfill({
+          status: 200,
+          headers,
+          body: JSON.stringify({ result: makeCardsInfoResult(cardStubs), error: null }),
+        });
         break;
       default:
-        await route.fulfill({ status: 200, headers, body: JSON.stringify({ result: null, error: null }) });
+        await route.fulfill({
+          status: 200,
+          headers,
+          body: JSON.stringify({ result: null, error: null }),
+        });
     }
   });
 }
@@ -186,6 +203,43 @@ test.describe('Vocab → Sync with Anki back-sync', () => {
     // entry is left at "new".
     await expect(page.getByText(/upgraded 0/i)).toBeVisible({ timeout: 8000 });
     expect(await getVocabState(page, id)).toBe('new');
+  });
+
+  test('Learning cards do not lower words marked as known in the reader', async ({ page }) => {
+    const suffix = Date.now().toString(36);
+    const saved = `bekendtoets${suffix}`;
+    const unsaved = `leestoets${suffix}`;
+    ids.push(await seedVocabEntry(page, saved, 'new'));
+    const marked = await page.request.post(apiUrl('/api/known-words'), {
+      data: {
+        updates: [saved, unsaved].map((word) => ({ word, state: 'known' })),
+        onlyNew: true,
+        language: 'af',
+      },
+    });
+    expect(marked.ok()).toBeTruthy();
+
+    await mockAnkiConnect(page, [
+      { cardId: 555, type: 1, interval: 0, word: saved },
+      { cardId: 556, type: 1, interval: 0, word: unsaved },
+    ]);
+
+    await page.goto('/vocab');
+    await expect(page.getByText('Anki Connected')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('row').filter({ hasText: saved })).toBeVisible({ timeout: 10000 });
+
+    await page.getByRole('button', { name: /Sync with Anki/ }).click();
+    await expect(page.getByText(/upgraded 1/i)).toBeVisible({ timeout: 8000 });
+
+    const imported = await page.request.get(apiUrl(`/api/vocab?language=af&text=${unsaved}`));
+    const [entry] = (await imported.json()) as Array<{ id: string; state: string }>;
+    ids.push(entry.id);
+    expect(entry.state).toBe('known');
+    expect(await getVocabState(page, ids[0])).toBe('known');
+
+    const res = await page.request.get(apiUrl('/api/known-words?language=af'));
+    const states = (await res.json()) as Record<string, string>;
+    expect([states[saved], states[unsaved]]).toEqual(['known', 'known']);
   });
 
   test('ignored entry is never touched even with a Mature Anki card', async ({ page }) => {

@@ -83,6 +83,11 @@ const STATE_RANK: Record<WordState, number> = {
   ignored: 5,
 };
 
+/** The higher of two levels, for a write that must not lower what is stored. */
+function higherState(state: WordState, stored: WordState | undefined): WordState {
+  return stored !== undefined && STATE_RANK[stored] > STATE_RANK[state] ? stored : state;
+}
+
 /**
  * Map a raw Anki card (type + interval) to a lector vocab state, or `null` when
  * the card carries no learning signal yet. A New card is queued in Anki but has
@@ -105,6 +110,8 @@ export function ankiCardToState(type: number, interval: number): WordState | nul
 /**
  * Given existing vocab entries and the Anki state map, find Anki words that
  * have no matching entry in lector yet. Returns them ready to be created.
+ * `knownStates` is the known-word map: a new entry never starts below the level
+ * there, and an ignored word is skipped.
  *
  * Pure function — no side effects, easily unit-testable.
  */
@@ -114,6 +121,7 @@ export function findNewAnkiWords(
     string,
     { type: number; interval: number; sentence: string; translation: string }
   >,
+  knownStates: ReadonlyMap<string, WordState> = new Map(),
 ): Array<{ text: string; state: WordState; sentence: string; translation: string }> {
   const existingWords = new Set(existingEntries.map((e) => e.text.toLowerCase()));
   const newWords: Array<{ text: string; state: WordState; sentence: string; translation: string }> =
@@ -122,9 +130,11 @@ export function findNewAnkiWords(
     if (existingWords.has(word)) continue;
     const state = ankiCardToState(data.type, data.interval);
     if (!state) continue; // New card → don't import an unstudied word
+    const knownState = knownStates.get(word);
+    if (knownState === 'ignored') continue;
     newWords.push({
       text: word,
-      state,
+      state: higherState(state, knownState),
       sentence: data.sentence,
       translation: data.translation,
     });
@@ -135,23 +145,27 @@ export function findNewAnkiWords(
 /**
  * Given existing vocab entries and the Anki state map, compute which entries
  * should be upgraded. Only returns entries that would move to a higher state;
- * never demotes, and always skips `ignored` entries.
+ * never demotes, and always skips `ignored` entries. `knownStates` is the
+ * known-word map, which can hold a higher level than the entry.
  *
  * Pure function — no side effects, easily unit-testable.
  */
 export function reconcileAnkiStates(
   entries: ReadonlyArray<{ id: string; text: string; state: WordState }>,
   ankiStates: ReadonlyMap<string, { type: number; interval: number }>,
+  knownStates: ReadonlyMap<string, WordState> = new Map(),
 ): Array<{ id: string; newState: WordState }> {
   const updates: Array<{ id: string; newState: WordState }> = [];
   for (const entry of entries) {
-    if (entry.state === 'ignored') continue;
-    const ankiData = ankiStates.get(entry.text.toLowerCase());
+    const word = entry.text.toLowerCase();
+    const knownState = knownStates.get(word);
+    if (entry.state === 'ignored' || knownState === 'ignored') continue;
+    const ankiData = ankiStates.get(word);
     if (!ankiData) continue;
     const newState = ankiCardToState(ankiData.type, ankiData.interval);
     if (!newState) continue; // New card → no learning signal, leave entry as-is
     if (STATE_RANK[newState] > STATE_RANK[entry.state]) {
-      updates.push({ id: entry.id, newState });
+      updates.push({ id: entry.id, newState: higherState(newState, knownState) });
     }
   }
   return updates;

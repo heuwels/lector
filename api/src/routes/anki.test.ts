@@ -39,6 +39,19 @@ function post(path: string, body: unknown) {
   });
 }
 
+function setKnownWord(word: string, state: string, language = 'af') {
+  db.prepare(
+    "INSERT INTO knownWords (userId, word, language, state) VALUES ('local', ?, ?, ?)",
+  ).run(word, language, state);
+}
+
+function knownWordState(word: string, language = 'af'): string | undefined {
+  const row = db
+    .prepare("SELECT state FROM knownWords WHERE userId = 'local' AND word = ? AND language = ?")
+    .get(word, language) as { state: string } | undefined;
+  return row?.state;
+}
+
 function pendingRows(): Array<{ vocabId: string; cardType: string }> {
   return db
     .prepare('SELECT vocabId, cardType FROM anki_pending ORDER BY vocabId, cardType')
@@ -616,6 +629,63 @@ describe('POST /api/anki/reviews', () => {
     expect(known.state).toBe('known');
   });
 
+  test('keeps the level of a word that is higher in knownWords than in vocab', async () => {
+    seedVocab('marked', 'kat', { state: 'new' });
+    setKnownWord('kat', 'known');
+    seedVocab('raised', 'boom', { state: 'new' });
+    setKnownWord('boom', 'level2');
+    seedVocab('german', 'baum', { state: 'new', language: 'de' });
+    setKnownWord('baum', 'known', 'de');
+
+    const res = await post('/reviews', {
+      reviews: [
+        { lectorId: 'marked', type: 1, interval: 0 },
+        { lectorId: 'raised', type: 2, interval: 10 },
+        { lectorId: 'german', type: 1, interval: 0 },
+      ],
+    });
+    expect(await res.json()).toMatchObject({ updated: 3, created: 0, unchanged: 0 });
+
+    expect(knownWordState('kat')).toBe('known');
+    expect(vocabRow('marked')!.state).toBe('known');
+    expect(knownWordState('boom')).toBe('level4');
+    expect(vocabRow('raised')!.state).toBe('level4');
+    expect(knownWordState('baum', 'de')).toBe('known');
+    expect(vocabRow('german')!.state).toBe('known');
+  });
+
+  test('two entries of one word in a push do not lower each other', async () => {
+    seedVocab('upper', 'Huis');
+    seedVocab('lower', 'huis');
+
+    await post('/reviews', {
+      reviews: [
+        { lectorId: 'upper', type: 2, interval: 30 },
+        { lectorId: 'lower', type: 1, interval: 0 },
+      ],
+    });
+
+    expect(knownWordState('huis')).toBe('known');
+  });
+
+  test('never touches a word that is ignored in knownWords only', async () => {
+    seedVocab('muted', 'kat', { state: 'new' });
+    setKnownWord('kat', 'ignored');
+    setKnownWord('boom', 'ignored');
+
+    const res = await post('/reviews', {
+      reviews: [
+        { lectorId: 'muted', type: 2, interval: 30 },
+        { word: 'boom', lang: 'af', type: 2, interval: 30 },
+      ],
+    });
+    expect(await res.json()).toMatchObject({ updated: 0, created: 0, unchanged: 2 });
+
+    expect(knownWordState('kat')).toBe('ignored');
+    expect(vocabRow('muted')!.state).toBe('new');
+    expect(knownWordState('boom')).toBe('ignored');
+  });
+
   test('falls back to folded word matching and keeps the strongest card per target', async () => {
     seedVocab('v1', 'huis', { state: 'new' });
 
@@ -686,6 +756,20 @@ describe('POST /api/anki/reviews', () => {
     expect(row.pushedToAnki).toBe(1);
     expect(row.ankiNoteId).toBe(42);
     expect(row.language).toBe('af');
+  });
+
+  test('an import keeps the higher level the word already has', async () => {
+    setKnownWord('berge', 'known');
+
+    const res = await post('/reviews', {
+      reviews: [{ word: 'berge', lang: 'af', type: 1, interval: 0 }],
+    });
+    expect(await res.json()).toMatchObject({ created: 1 });
+
+    expect(knownWordState('berge')).toBe('known');
+    expect(db.prepare("SELECT state FROM vocab WHERE text = 'berge'").get()).toEqual({
+      state: 'known',
+    });
   });
 
   test('reviewsByDay upserts dailyStats.ankiReviews without clobbering other counters', async () => {

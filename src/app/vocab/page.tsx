@@ -11,6 +11,7 @@ import {
   updateVocabState,
   getAllVocab,
   getAllCollections,
+  getKnownWordsMap,
   deleteVocabEntry,
   markVocabPushedToAnki,
   saveVocab,
@@ -338,16 +339,17 @@ export default function VocabPage() {
       // Scoped to lector-tagged cards only (see syncWordStates) — the deck
       // configuration is used for exporting, not for back-sync.
       const ankiStates = await syncWordStates();
+      const knownStates = await getKnownWordsMap();
 
       // Upgrade existing entries.
-      const upgrades = reconcileAnkiStates(entries, ankiStates);
+      const upgrades = reconcileAnkiStates(entries, ankiStates, knownStates);
       for (const { id, newState } of upgrades) {
         await updateVocabState(id, newState);
       }
 
       // Create vocab entries for Anki words not yet in lector.
       const now = new Date();
-      const newWords = findNewAnkiWords(entries, ankiStates);
+      const newWords = findNewAnkiWords(entries, ankiStates, knownStates);
       for (const { text, state, sentence, translation } of newWords) {
         await saveVocab({
           id: crypto.randomUUID(),

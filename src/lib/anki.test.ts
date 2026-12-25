@@ -89,6 +89,35 @@ describe('reconcileAnkiStates', () => {
     expect(updates).toHaveLength(0);
   });
 
+  it('keeps the higher level that the word list has for the entry', () => {
+    const entries = [
+      { id: '1', text: 'Kat', state: 'new' as WordState },
+      { id: '2', text: 'boom', state: 'new' as WordState },
+    ];
+    const ankiStates = new Map([
+      ['kat', anki(1, 0)],
+      ['boom', anki(2, 10)],
+    ]);
+    const knownStates = new Map<string, WordState>([
+      ['kat', 'known'],
+      ['boom', 'level2'],
+    ]);
+    expect(reconcileAnkiStates(entries, ankiStates, knownStates)).toEqual([
+      { id: '1', newState: 'known' },
+      { id: '2', newState: 'level4' },
+    ]);
+  });
+
+  it('skips an entry whose word is ignored in the word list', () => {
+    const entries = [{ id: '1', text: 'kat', state: 'new' as WordState }];
+    const updates = reconcileAnkiStates(
+      entries,
+      new Map([['kat', anki(2, 100)]]),
+      new Map<string, WordState>([['kat', 'ignored']]),
+    );
+    expect(updates).toHaveLength(0);
+  });
+
   it('skips words absent from Anki', () => {
     const entries = [{ id: '1', text: 'veld', state: 'new' as WordState }];
     const updates = reconcileAnkiStates(entries, new Map());
@@ -108,9 +137,9 @@ describe('reconcileAnkiStates', () => {
       { id: '3', text: 'c', state: 'ignored' as WordState },
     ];
     const ankiStates = new Map([
-      ['a', anki(2, 25)],  // Mature → known: upgrades new
-      ['b', anki(2, 25)],  // Mature → known: upgrades level3
-      ['c', anki(2, 25)],  // ignored: skipped
+      ['a', anki(2, 25)], // Mature → known: upgrades new
+      ['b', anki(2, 25)], // Mature → known: upgrades level3
+      ['c', anki(2, 25)], // ignored: skipped
     ]);
     const updates = reconcileAnkiStates(entries, ankiStates);
     expect(updates).toHaveLength(2);
@@ -122,14 +151,17 @@ describe('reconcileAnkiStates', () => {
 
 describe('findNewAnkiWords', () => {
   const ankiWord = (type: number, interval: number) => ({
-    type, interval, sentence: 'Die hond blaf.', translation: 'The dog barks.',
+    type,
+    interval,
+    sentence: 'Die hond blaf.',
+    translation: 'The dog barks.',
   });
 
   it('returns words in Anki that are absent from lector', () => {
     const existing = [{ text: 'kat' }];
     const ankiStates = new Map([
-      ['kat', ankiWord(2, 25)],   // already in lector
-      ['hond', ankiWord(2, 25)],  // not in lector
+      ['kat', ankiWord(2, 25)], // already in lector
+      ['hond', ankiWord(2, 25)], // not in lector
     ]);
     const result = findNewAnkiWords(existing, ankiStates);
     expect(result).toHaveLength(1);
@@ -140,10 +172,10 @@ describe('findNewAnkiWords', () => {
   it('maps the Anki type to the correct state for new words (and skips New cards)', () => {
     const existing: { text: string }[] = [];
     const ankiStates = new Map([
-      ['nuut', ankiWord(0, 0)],    // New → skipped (not imported)
-      ['leer', ankiWord(1, 0)],    // Learning → level1
-      ['jong', ankiWord(2, 10)],   // Young → level4
-      ['ryp', ankiWord(2, 25)],    // Mature → known
+      ['nuut', ankiWord(0, 0)], // New → skipped (not imported)
+      ['leer', ankiWord(1, 0)], // Learning → level1
+      ['jong', ankiWord(2, 10)], // Young → level4
+      ['ryp', ankiWord(2, 25)], // Mature → known
     ]);
     const result = findNewAnkiWords(existing, ankiStates);
     expect(result.find((w) => w.text === 'nuut')).toBeUndefined();
@@ -173,10 +205,31 @@ describe('findNewAnkiWords', () => {
     expect(findNewAnkiWords(existing, ankiStates)).toHaveLength(0);
   });
 
+  it('imports a word at the higher level that the word list has', () => {
+    const result = findNewAnkiWords(
+      [],
+      new Map([['hond', ankiWord(1, 0)]]),
+      new Map<string, WordState>([['hond', 'known']]),
+    );
+    expect(result.map((w) => w.state)).toEqual(['known']);
+  });
+
+  it('does not import a word that is ignored in the word list', () => {
+    const result = findNewAnkiWords(
+      [],
+      new Map([['hond', ankiWord(2, 25)]]),
+      new Map<string, WordState>([['hond', 'ignored']]),
+    );
+    expect(result).toHaveLength(0);
+  });
+
   it('carries sentence and translation from the Anki card', () => {
     const existing: { text: string }[] = [];
     const ankiStates = new Map([
-      ['boom', { type: 2, interval: 25, sentence: 'Die boom is groot.', translation: 'The tree is big.' }],
+      [
+        'boom',
+        { type: 2, interval: 25, sentence: 'Die boom is groot.', translation: 'The tree is big.' },
+      ],
     ]);
     const result = findNewAnkiWords(existing, ankiStates);
     expect(result[0].sentence).toBe('Die boom is groot.');
