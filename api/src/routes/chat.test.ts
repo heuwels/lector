@@ -193,6 +193,24 @@ describe('chat route — per-language scoping', () => {
     expect(rows.every((r) => r.language === 'de')).toBe(true);
   });
 
+  test('POST keeps the instructions after the history window fills', async () => {
+    // 10 exchanges: the last 19 stored messages start on a reply.
+    for (let i = 0; i < 20; i++) {
+      seed({ id: `m${i}`, role: i % 2 ? 'assistant' : 'user', language: 'de', minutesAgo: 40 - i });
+    }
+
+    await app.request('/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'neue frage', language: 'de' }),
+    });
+
+    const sent = captured.messages ?? [];
+    expect(sent[0]?.role).toBe('user');
+    expect(sent[0]?.content).toContain('learn German');
+    expect(sent.at(-1)?.content).toBe('neue frage');
+  });
+
   test('POST only sends same-language history to the provider', async () => {
     // A prior conversation in af must not leak into a de turn.
     seed({ id: 'af_user', role: 'user', language: 'af', content: 'AF CONTEXT', minutesAgo: 2 });
