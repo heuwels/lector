@@ -3539,6 +3539,16 @@
               }
             }
           },
+          "404": {
+            "description": "No such record, in this account and language.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "429": {
             "description": "A plan limit or a rate limit stopped the call.",
             "content": {
@@ -7381,6 +7391,16 @@
           },
           "403": {
             "description": "The token does not carry the scope this endpoint needs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such record, in this account and language.",
             "content": {
               "application/json": {
                 "schema": {

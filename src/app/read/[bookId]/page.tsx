@@ -1384,14 +1384,14 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
 
   const handleSaveText = useCallback(
     async (newContent: string) => {
-      await updateLesson(lessonId, { textContent: newContent });
+      await updateLesson(lessonId, { textContent: newContent }, lesson?.language);
       // The API makes a new word list for the new text.
-      const saved = await getLesson(lessonId).catch(() => null);
+      const saved = await getLesson(lessonId, lesson?.language).catch(() => null);
       const segmentWords = saved?.segmentWords ?? null;
       setLesson((prev) => (prev ? { ...prev, textContent: newContent, segmentWords } : prev));
       void reloadSimplified();
     },
-    [lessonId, reloadSimplified],
+    [lessonId, lesson?.language, reloadSimplified],
   );
 
   const handleEditingChange = useCallback((editing: boolean) => {

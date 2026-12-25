@@ -249,6 +249,7 @@ app.put('/:id', async (c) => {
   const existing = db
     .prepare('SELECT title, textContent FROM lessons WHERE id = ? AND userId = ? AND language = ?')
     .get(id, userId, language) as { title: string; textContent: string } | undefined;
+  if (!existing) return c.json({ error: 'Lesson not found' }, 404);
 
   const updates: string[] = [];
   const values: SQLQueryBindings[] = [];
@@ -288,7 +289,7 @@ app.put('/:id', async (c) => {
     metric: 'maxLessonTextBytes' | 'maxLessonTextBytesTotal';
     requested: number;
   }>;
-  if (existing && (body.title !== undefined || body.textContent !== undefined)) {
+  if (body.title !== undefined || body.textContent !== undefined) {
     const nextTitle = body.title !== undefined ? normalizeText(body.title) : existing.title;
     const nextText =
       body.textContent !== undefined ? normalizeText(body.textContent) : existing.textContent;

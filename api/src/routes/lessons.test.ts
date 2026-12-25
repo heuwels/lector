@@ -76,6 +76,22 @@ describe('lessons route', () => {
     });
   });
 
+  test('PUT /:id returns 404 for a lesson in another language', async () => {
+    seedLesson();
+
+    const response = await app.request('/lesson-1?language=de', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Changed' }),
+    });
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: 'Lesson not found' });
+    expect(db.prepare("SELECT title FROM lessons WHERE id = 'lesson-1'").get()).toEqual({
+      title: 'Lesson',
+    });
+  });
+
   test('PUT /:id rejects a collection owned by another tenant without mutating the lesson', async () => {
     seedLesson();
     db.prepare(
