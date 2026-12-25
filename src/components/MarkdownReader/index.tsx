@@ -35,6 +35,7 @@ import { displayedText } from '@/lib/simplified-lesson';
 import { ANNOTATION_MODES, type AnnotationMode } from './annotation';
 import { SETTINGS_KEYS } from '@/app/settings/constants';
 import TranscriptReader from './TranscriptReader';
+import TranscriptControls from './TranscriptControls';
 import MarkRemainingKnown from '@/components/MarkRemainingKnown';
 import {
   markRemainingBlockedReason,
@@ -44,7 +45,13 @@ import {
 } from './remaining-words';
 import YouTubePlayer, { type SeekTarget } from '@/components/YouTubePlayer';
 import type { TranscriptSegment, YouTubeSourceMeta } from '@/types';
+import { useTranscriptFollow } from './useTranscriptFollow';
 import { useTranslations } from '@/i18n';
+import { cn } from '@/lib/utils';
+
+/** Stable identity for lessons with no transcript, so the follow hook's
+ *  callbacks never churn on a markdown lesson. */
+const NO_SEGMENTS: TranscriptSegment[] = [];
 
 export default function MarkdownReader({
   lesson,
@@ -100,6 +107,16 @@ export default function MarkdownReader({
   const [annotationMode, setAnnotationMode] = useState<AnnotationMode>('learning');
   const [readings, setReadings] = useState<Map<string, string> | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  // The media band, when pinned over the transcript on a narrow screen. Its
+  // height is what the follow must keep the active cue clear of (#827). On a
+  // wide screen the media is a side column (Tailwind `lg`), so nothing is inset.
+  const mediaRef = useRef<HTMLElement>(null);
+  const mediaTopInset = useCallback(() => {
+    if (typeof window === 'undefined' || window.matchMedia('(min-width: 1024px)').matches) {
+      return 0;
+    }
+    return mediaRef.current?.getBoundingClientRect().height ?? 0;
+  }, []);
   const [highlightedPhrase, setHighlightedPhrase] = useState<string[]>([]);
   // The single word the user last clicked (drawer target). Identified by its
   // block's source offset + word index within the block so we highlight the
@@ -185,13 +202,54 @@ export default function MarkdownReader({
   };
 
   const [seekTarget, setSeekTarget] = useState<SeekTarget | null>(null);
-  const [activeSegmentIndex, setActiveSegmentIndex] = useState<number | null>(null);
+  const [videoVisible, setVideoVisible] = useState(true);
   const seekNonce = useRef(0);
-  const handleSeek = useCallback((seconds: number, segmentIndex: number) => {
-    seekNonce.current += 1;
-    setSeekTarget({ seconds, nonce: seekNonce.current });
-    setActiveSegmentIndex(segmentIndex);
-  }, []);
+  // Playback follow (#827). Called for every lesson; a markdown lesson never
+  // mounts a player, so the callbacks stay dormant.
+  const {
+    playerRef: ytPlayerRef,
+    prefs: followPrefs,
+    setPref: setFollowPref,
+    activeSegmentIndex,
+    playing: ytPlaying,
+    isFollowing,
+    playerReady: ytReady,
+    onTime: ytOnTime,
+    onStateChange: ytOnStateChange,
+    onPlayerReady: ytOnPlayerReady,
+    onManualScroll: ytOnManualScroll,
+    isAutoScrolling: ytIsAutoScrolling,
+    anchorAt: ytAnchorAt,
+    resumeFollow: ytResumeFollow,
+    toggle: ytToggle,
+    pauseForLookup: ytPauseForLookup,
+    resumeAfterLookup: ytResumeAfterLookup,
+  } = useTranscriptFollow({
+    segments: transcript?.segments ?? NO_SEGMENTS,
+    containerRef,
+    getTopInset: mediaTopInset,
+  });
+  // A word click in the transcript stops the video, so the cue the learner is
+  // reading holds still; playback resumes on that same sentence. A click the
+  // page declines (an over-cap phrase) reports `false`, so the hold is released
+  // at once rather than leaving the video paused with no lookup open.
+  const handleWordClick = useCallback<MarkdownReaderProps['onWordClick']>(
+    async (...args) => {
+      ytPauseForLookup();
+      const accepted = await onWordClick(...args);
+      if (accepted === false) ytResumeAfterLookup();
+    },
+    [onWordClick, ytPauseForLookup, ytResumeAfterLookup],
+  );
+
+  const handleSeek = useCallback(
+    (seconds: number, segmentIndex: number) => {
+      seekNonce.current += 1;
+      setSeekTarget({ seconds, nonce: seekNonce.current });
+      ytAnchorAt(segmentIndex);
+    },
+    [ytAnchorAt],
+  );
 
   // Editing rewrites the flattened text, which would desync the timestamped
   // segments — so transcript correction is disabled for MVP (#334 follow-up).
@@ -317,25 +375,126 @@ export default function MarkdownReader({
   // Persist scroll progress at most once per second (trailing edge, latest
   // position wins) instead of one PUT per scroll event (#234); pending state
   // is flushed on unmount/lesson change so the final position isn't lost.
-  const progressWriter = useMemo(
-    () =>
-      createTrailingThrottle((scrollTop: number, percentage: number) => {
-        updateLessonProgress(lesson.id, { scrollPosition: scrollTop, percentComplete: percentage });
-      }, 1000),
+  // Playback seconds ride along in the same write, so a lesson with a player
+  // records both how far it was read and where the video stopped.
+  const playbackSeconds = useRef<number | null>(null);
+  const playingRef = useRef(false);
+  // The last position the scroll handler measured. The flush runs after React
+  // has detached the container on unmount, so reading it then would save 0 and
+  // send the next reader back to the top. Seeded from the stored values so a
+  // write that lands before the first scroll event cannot regress either.
+  const scrollSnapshot = useRef({ scrollTop: 0, percentComplete: 0 });
+  const seededForLesson = useRef<string | null>(null);
+  useEffect(() => {
+    if (seededForLesson.current === lesson.id) return;
+    seededForLesson.current = lesson.id;
+    scrollSnapshot.current = {
+      scrollTop: lesson.progress_scrollPosition ?? 0,
+      percentComplete: lesson.progress_percentComplete ?? 0,
+    };
+  }, [lesson.id, lesson.progress_scrollPosition, lesson.progress_percentComplete]);
+
+  const writeProgress = useCallback(
+    (keepalive = false) => {
+      const { scrollTop, percentComplete } = scrollSnapshot.current;
+      updateLessonProgress(
+        lesson.id,
+        {
+          scrollPosition: scrollTop,
+          percentComplete,
+          ...(playbackSeconds.current === null
+            ? {}
+            : { playbackPosition: playbackSeconds.current }),
+        },
+        { keepalive },
+      );
+    },
     [lesson.id],
   );
-  useEffect(() => () => progressWriter.flush(), [progressWriter]);
+  const progressWriter = useMemo(
+    () => createTrailingThrottle(() => writeProgress(), 1000),
+    [writeProgress],
+  );
+
+  // The throttle can hold a second of progress, so leaving has to flush it, and
+  // the flush has to survive the navigation it is reacting to. `pagehide` covers
+  // the hard navigation and the tab close, which tear the document down without
+  // React unmounting; the cleanup covers the in-app routes. Both are needed,
+  // because `pagehide` does not fire for a client-side route change.
+  //
+  // Only a queued write is flushed. An unconditional one would land after an
+  // action like "complete lesson" and put this older reading position back.
+  useEffect(() => {
+    const flush = () => {
+      if (!progressWriter.pending()) return;
+      // Drop the queued call rather than invoking it, so the position is sent
+      // once — with `keepalive`, which the queued form cannot use.
+      progressWriter.cancel();
+      writeProgress(true);
+    };
+    window.addEventListener('pagehide', flush);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      flush();
+    };
+  }, [progressWriter, writeProgress]);
+
+  const handlePlaybackTime = useCallback(
+    (seconds: number) => {
+      // Playback is progress on its own. A learner who watches without ever
+      // scrolling still has a position to come back to. Only a video that has
+      // actually run has one though: the player reports 0 on mount, before it
+      // has restored the stored second, and saving that would erase the very
+      // position the learner came back for.
+      //
+      // `playing` is the player's own state, not the pause that holds the
+      // restored position: the player reports playing while it seeks there, so
+      // a learner who opens the lesson and leaves without touching anything has
+      // already established the stored position.
+      if (playingRef.current) {
+        playbackSeconds.current = seconds;
+        progressWriter();
+      }
+      ytOnTime(seconds);
+    },
+    [ytOnTime, progressWriter],
+  );
+
+  // Pausing settles the position, and settling here rather than on the way out
+  // is what makes it survive: the learner pauses, then leaves. Committing on
+  // the way out cannot be relied on — a hard navigation or a tab close tears the
+  // document down without React unmounting, and an in-flight request dies with
+  // it. A paused report that carries no playback time writes no position, so a
+  // resume mount cannot clear the stored one. The write goes out with
+  // `keepalive`, so the navigation that follows the pause cannot cancel it.
+  const handleStateChange = useCallback(
+    (playing: boolean) => {
+      playingRef.current = playing;
+      if (!playing) {
+        progressWriter.cancel();
+        writeProgress(true);
+      }
+      ytOnStateChange(playing);
+    },
+    [ytOnStateChange, progressWriter, writeProgress],
+  );
 
   // Save scroll position on scroll
   const handleScroll = useCallback(() => {
     if (!containerRef.current) return;
     const { scrollTop, scrollHeight, clientHeight } = containerRef.current;
     const percentage = Math.round((scrollTop / (scrollHeight - clientHeight)) * 100) || 0;
+    // Snapshot here, while the container is still mounted, so the trailing
+    // flush can send the position even after the reader has unmounted.
+    scrollSnapshot.current = { scrollTop, percentComplete: percentage };
     position.current = readPosition(containerRef.current, paragraphs);
     onReadPosition?.(position.current);
     setScrollPercentage(percentage);
-    progressWriter(scrollTop, percentage);
-  }, [progressWriter, paragraphs, onReadPosition]);
+    progressWriter();
+    // The container also holds the video column on desktop; a scroll while our
+    // own auto-scroll is moving is not the learner's.
+    if (!ytIsAutoScrolling()) ytOnManualScroll();
+  }, [progressWriter, paragraphs, onReadPosition, ytOnManualScroll, ytIsAutoScrolling]);
 
   const findSentence = useCallback(
     (element: HTMLElement): string => {
@@ -383,8 +542,11 @@ export default function MarkdownReader({
     if (!wordPanelOpen) {
       setActiveWord(null);
       setHighlightedPhrase([]);
+      // The lookup is over, so hand playback back if the lookup is what
+      // stopped it. A pause the learner chose is left alone.
+      ytResumeAfterLookup();
     }
-  }, [wordPanelOpen]);
+  }, [wordPanelOpen, ytResumeAfterLookup]);
 
   // Look up a selected phrase, whichever gesture selected it.
   //
@@ -401,13 +563,14 @@ export default function MarkdownReader({
       setActiveWord(null);
       setHighlightedPhrase(words);
 
+      ytPauseForLookup();
       onWordClick(
         text,
         wordElement ? findSentence(wordElement) : '',
         wordElement ? wordAnchor(wordElement) : undefined,
       );
     },
-    [onWordClick, phraseWords, findSentence],
+    [onWordClick, phraseWords, findSentence, ytPauseForLookup],
   );
 
   // Handle text selection for phrases
@@ -468,6 +631,7 @@ export default function MarkdownReader({
         <button
           onClick={onClose}
           disabled={isEditing}
+          data-testid="reader-back"
           className="flex items-center gap-2 rounded-lg px-3 py-2 text-muted-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent print:hidden"
         >
           <ArrowLeft className="h-5 w-5" />
@@ -566,44 +730,61 @@ export default function MarkdownReader({
             </p>
           </div>
         ) : transcript ? (
-          <>
-            <div className="sticky top-0 z-10 mx-auto max-w-[46em] bg-card px-4 pt-4 pb-2 sm:px-8">
-              <YouTubePlayer videoId={transcript.meta.videoId} seekTarget={seekTarget} />
-              <a
-                href={transcript.meta.sourceUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="mt-2 block text-xs text-muted-foreground hover:text-foreground hover:underline"
-              >
-                {transcript.meta.channel
-                  ? t('captionSourceWithChannel', {
-                      kind: transcript.meta.captionKind,
-                      channel: transcript.meta.channel,
-                    })
-                  : t('captionSource', { kind: transcript.meta.captionKind })}
-              </a>
-            </div>
-            {sections ? null : (
-              <TranscriptReader
-                segments={transcript.segments}
-                sourceUrl={transcript.meta.sourceUrl}
-                pack={pack}
-                prose={prose}
-                segmentation={segmentation}
-                knownWordsMap={knownWordsMap}
-                readings={readings}
-                annotationMode={annotationMode}
-                highlightedPhrase={highlightedPhrase}
-                activeWord={activeWord}
-                activeSegmentIndex={activeSegmentIndex}
-                onWordClick={onWordClick}
-                onActivateWord={setActiveWord}
-                onClearPhrase={clearPhraseHighlight}
-                onSeek={handleSeek}
+          // The video is pinned over the transcript: a full-width band at the
+          // top on a narrow screen, a sticky column on the left on a wide one.
+          // The transcript scrolls underneath it, and the follow centres the
+          // active cue in the part of the pane the video does not cover (#827).
+          <div className="flex flex-col lg:flex-row lg:items-start">
+            <aside
+              ref={mediaRef}
+              data-testid="transcript-media"
+              className="sticky top-0 z-10 border-b border-border bg-card px-4 pt-3 pb-2 sm:px-8 lg:top-1/2 lg:w-[38%] lg:max-w-[40rem] lg:min-w-[22rem] lg:shrink-0 lg:-translate-y-1/2 lg:self-start lg:border-r lg:border-b-0 xl:w-[36%] print:block"
+            >
+              <YouTubePlayer
+                ref={ytPlayerRef}
+                videoId={transcript.meta.videoId}
+                startAt={lesson.progress_playbackPosition ?? 0}
+                seekTarget={seekTarget}
+                onTime={handlePlaybackTime}
+                onStateChange={handleStateChange}
+                onReady={ytOnPlayerReady}
+                className={cn('w-full lg:max-w-none', !videoVisible && 'hidden')}
               />
-            )}
-            {sections && article}
-          </>
+              <TranscriptControls
+                prefs={followPrefs}
+                onPrefChange={setFollowPref}
+                playing={ytPlaying}
+                isFollowing={isFollowing}
+                ready={ytReady}
+                onToggle={ytToggle}
+                onResync={ytResumeFollow}
+                videoVisible={videoVisible}
+                onToggleVideo={() => setVideoVisible((current) => !current)}
+              />
+            </aside>
+            <div className="min-w-0 flex-1">
+              {sections ? null : (
+                <TranscriptReader
+                  segments={transcript.segments}
+                  sourceUrl={transcript.meta.sourceUrl}
+                  pack={pack}
+                  prose={prose}
+                  segmentation={segmentation}
+                  knownWordsMap={knownWordsMap}
+                  readings={readings}
+                  annotationMode={annotationMode}
+                  highlightedPhrase={highlightedPhrase}
+                  activeWord={activeWord}
+                  activeSegmentIndex={activeSegmentIndex}
+                  onWordClick={handleWordClick}
+                  onActivateWord={setActiveWord}
+                  onClearPhrase={clearPhraseHighlight}
+                  onSeek={handleSeek}
+                />
+              )}
+              {sections && article}
+            </div>
+          </div>
         ) : (
           article
         )}

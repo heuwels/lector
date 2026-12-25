@@ -67,6 +67,9 @@ function getDb(): Database {
       textContent TEXT NOT NULL DEFAULT '',
       progress_scrollPosition INTEGER DEFAULT 0,
       progress_percentComplete REAL DEFAULT 0,
+      -- Where playback stopped, in seconds, for a lesson that has a player
+      -- (#827 YouTube transcripts). NULL for a text lesson.
+      progress_playbackPosition REAL,
       wordCount INTEGER DEFAULT 0,
       -- Non-text lesson kinds (#334). sourceType NULL = an ordinary markdown
       -- lesson; 'youtube' = an imported transcript whose timestamped cues live
@@ -574,6 +577,13 @@ function getDb(): Database {
     // timestamped cue array.
     if (!lessonCols.some((c) => c.name === 'segmentWords'))
       _db.exec('ALTER TABLE lessons ADD COLUMN segmentWords TEXT');
+    // Where playback stopped, in seconds, for a lesson that has a player (#827
+    // YouTube transcripts). NULL for a text lesson. Added here, not with the
+    // other guarded lesson ALTERs below, because migrateCompositeTenantKeys
+    // copies this column by name: on an aged DB the rebuild runs before those
+    // later ALTERs, and a missing column fails the copy.
+    if (!lessonCols.some((c) => c.name === 'progress_playbackPosition'))
+      _db.exec('ALTER TABLE lessons ADD COLUMN progress_playbackPosition REAL');
   }
 
   // anki_pending source-provenance columns (#334). anki_pending is not part of
@@ -1122,6 +1132,7 @@ export function migrateCompositeTenantKeys(database: Database) {
           textContent TEXT NOT NULL DEFAULT '',
           progress_scrollPosition INTEGER DEFAULT 0,
           progress_percentComplete REAL DEFAULT 0,
+          progress_playbackPosition REAL,
           wordCount INTEGER DEFAULT 0,
           sourceType TEXT,
           sourceMeta TEXT,
@@ -1142,6 +1153,7 @@ export function migrateCompositeTenantKeys(database: Database) {
         'textContent',
         'progress_scrollPosition',
         'progress_percentComplete',
+        'progress_playbackPosition',
         'wordCount',
         'sourceType',
         'sourceMeta',

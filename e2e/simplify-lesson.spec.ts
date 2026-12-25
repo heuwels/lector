@@ -184,6 +184,30 @@ test.describe('Simplify a lesson', () => {
       await expect(line('Kort sin 41.')).toBeInViewport();
     });
 
+    test('shows the action label on a wide screen and only its icon on a phone', async ({
+      page,
+    }) => {
+      const book = Array.from({ length: 60 }, (_, i) => `Paragraaf ${i} ${'lank '.repeat(80)}`);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`/read/${await createLesson(page, book.join('\n\n'))}`);
+      await page.getByTestId('simplify-button').click();
+
+      const action = page.getByTestId('simplify-again');
+      await expect(action).toContainText('Simplify more', { timeout: 15_000 });
+      // `sr-only` leaves a 1px box, so measure it instead of asking for hidden.
+      const labelWidth = () =>
+        action.locator('span').evaluate((el) => el.getBoundingClientRect().width);
+      expect(await labelWidth()).toBeLessThanOrEqual(1);
+      await expect(action.locator('svg')).toBeVisible();
+      const barOverflows = await page
+        .getByTestId('simplify-bar')
+        .evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+      expect(barOverflows).toBe(false);
+
+      await page.setViewportSize({ width: 1280, height: 900 });
+      expect(await labelWidth()).toBeGreaterThan(1);
+    });
+
     test('keeps the player and the timed original of a YouTube lesson', async ({ page }) => {
       const res = await page.request.post(apiUrl('/api/import/youtube'), {
         data: {

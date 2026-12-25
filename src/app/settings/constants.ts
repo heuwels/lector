@@ -12,4 +12,7 @@ export const SETTINGS_KEYS = {
   PROSE_STYLE: 'lector-prose-style',
   SIDEBAR_COLLAPSED: 'lector-sidebar-collapsed',
   WORD_PANEL_STYLE: 'lector-word-panel-style',
+  YT_FOLLOW_MODE: 'lector-yt-follow-mode',
+  YT_STOP_AFTER: 'lector-yt-stop-after',
+  YT_PAUSE_ON_LOOKUP: 'lector-yt-pause-on-lookup',
 } as const;

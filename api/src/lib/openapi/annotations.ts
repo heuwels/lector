@@ -1028,6 +1028,12 @@ const libraryOps: Record<string, OperationDoc> = {
         properties: {
           scrollPosition: { type: 'number' },
           percentComplete: { type: 'number', minimum: 0, maximum: 100 },
+          playbackPosition: {
+            type: 'number',
+            minimum: 0,
+            description:
+              'Where playback stopped, in seconds. Omit it for a lesson without a player: a stored position is then kept.',
+          },
         },
       },
       required: true,

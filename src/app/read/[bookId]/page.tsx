@@ -480,7 +480,7 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
       anchor?: WordAnchor,
       source?: WordSource,
       words: WordSegmentation | null = segmentation,
-    ) => {
+    ): Promise<boolean | void> => {
       // Remember (or clear) the transcript segment this word came from so a
       // subsequent Anki mine can attach the timestamped source link.
       currentWordSourceRef.current = source ?? null;
@@ -495,7 +495,9 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
         const limitPayload = ent ? phraseSelectionLimitPayload(ent, phraseWords) : null;
         if (limitPayload) {
           showPlanLimitToast(limitPayload);
-          return;
+          // Declined: no drawer opens, so the caller must release any playback
+          // hold it took for this click.
+          return false;
         }
       }
 
@@ -648,6 +650,8 @@ export default function ReadPage({ params }: { params: Promise<{ bookId: string 
           setWordPanel((prev) => ({ ...prev, isLoading: false }));
         }
       }
+
+      return true;
     },
     [activeLang, lessonPack, trackOnboardingLookup, t, segmentation],
   );

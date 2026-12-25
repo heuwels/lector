@@ -32,9 +32,29 @@
         "title": "Geen onderskrifte",
         "author": "Kanaal"
       }
+    },
+    "vid00000012": {
+      "videoDetails": {
+        "title": "Laat begin",
+        "author": "Kanaal"
+      },
+      "captions": {
+        "playerCaptionsTracklistRenderer": {
+          "captionTracks": [
+            {
+              "baseUrl": "https://www.youtube.com/api/timedtext?v=vid00000012&lang=af",
+              "name": {
+                "simpleText": "Afrikaans"
+              },
+              "languageCode": "af"
+            }
+          ]
+        }
+      }
     }
   },
   "transcripts": {
-    "v=vid00000010": "{\"events\":[{\"tStartMs\":0,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"Eendag was daar \"},{\"utf8\":\"n dogtertjie\"}]},{\"tStartMs\":3000,\"dDurationMs\":4000,\"segs\":[{\"utf8\":\"met die rooi kappie\"}]},{\"tStartMs\":7000,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"Sy loop deur die woud\"}]}]}"
+    "v=vid00000010": "{\"events\":[{\"tStartMs\":0,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"Eendag was daar \"},{\"utf8\":\"n dogtertjie\"}]},{\"tStartMs\":3000,\"dDurationMs\":4000,\"segs\":[{\"utf8\":\"met die rooi kappie\"}]},{\"tStartMs\":7000,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"Sy loop deur die woud\"}]}]}",
+    "v=vid00000012": "{\"events\":[{\"tStartMs\":5000,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"Eers later begin\"}]},{\"tStartMs\":9000,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"die storie hier\"}]}]}"
   }
 }
