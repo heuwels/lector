@@ -46,14 +46,39 @@ const transcript = {
 
 const noCaptionsPlayer = { videoDetails: { title: 'Geen onderskrifte', author: 'Kanaal' } };
 
+// Captions that begin after zero, so a seek back to the start lands in no cue.
+const lateCaptionsPlayer = {
+  videoDetails: { title: 'Laat begin', author: 'Kanaal' },
+  captions: {
+    playerCaptionsTracklistRenderer: {
+      captionTracks: [
+        {
+          baseUrl: 'https://www.youtube.com/api/timedtext?v=vid00000012&lang=af',
+          name: { simpleText: 'Afrikaans' },
+          languageCode: 'af',
+        },
+      ],
+    },
+  },
+};
+
+const lateTranscript = {
+  events: [
+    { tStartMs: 5000, dDurationMs: 3000, segs: [{ utf8: 'Eers later begin' }] },
+    { tStartMs: 9000, dDurationMs: 3000, segs: [{ utf8: 'die storie hier' }] },
+  ],
+};
+
 const fixtures = {
   players: {
     vid00000010: captionedPlayer,
     vid00000011: noCaptionsPlayer,
+    vid00000012: lateCaptionsPlayer,
   },
   transcripts: {
     // Matched by url.includes against the json3 caption URL, which carries the id.
     'v=vid00000010': JSON.stringify(transcript),
+    'v=vid00000012': JSON.stringify(lateTranscript),
   },
 };
 

@@ -123,6 +123,7 @@ export default function YouTubePlayer({
   }, [post]);
 
   useEffect(() => {
+    if (!ready) return;
     handlers.current.onReady?.();
   }, [ready]);
 
@@ -132,6 +133,15 @@ export default function YouTubePlayer({
   // Restore the stored position the first time the player accepts commands.
   // Only once, so a resume never fights the learner's own seeks.
   const restored = useRef(false);
+  // The delayed hold that keeps the restored position in place. A learner who
+  // starts playback inside that window cancels it, so the pause never lands on
+  // a video they have just started.
+  const holdTimer = useRef<number | null>(null);
+  const cancelHold = useCallback(() => {
+    if (holdTimer.current === null) return;
+    window.clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+  }, []);
 
   useEffect(() => {
     if (!ready || restored.current) return;
@@ -142,29 +152,44 @@ export default function YouTubePlayer({
       command('seekTo', [resumeAt.current, true]);
       command('pauseVideo');
       // The seek needs a moment to land before the pause holds it in place.
-      const hold = window.setTimeout(() => command('pauseVideo'), 250);
-      return () => window.clearTimeout(hold);
+      holdTimer.current = window.setTimeout(() => {
+        holdTimer.current = null;
+        command('pauseVideo');
+      }, 250);
+      return;
     }
     command('pauseVideo');
   }, [ready, command]);
 
+  useEffect(() => cancelHold, [cancelHold]);
+
   useImperativeHandle(
     ref,
     (): YouTubePlayerHandle => ({
-      play: () => command('playVideo'),
-      pause: () => command('pauseVideo'),
-      toggle: () => command(playingRef.current ? 'pauseVideo' : 'playVideo'),
+      play: () => {
+        cancelHold();
+        command('playVideo');
+      },
+      pause: () => {
+        cancelHold();
+        command('pauseVideo');
+      },
+      toggle: () => {
+        cancelHold();
+        command(playingRef.current ? 'pauseVideo' : 'playVideo');
+      },
       seekTo: (seconds) => command('seekTo', [Math.max(0, seconds), true]),
     }),
-    [command],
+    [command, cancelHold],
   );
 
   useEffect(() => {
     if (!seekTarget || !iframeRef.current?.contentWindow) return;
     // Seek, then play — matches YouTube's own "click a chapter" behaviour.
+    cancelHold();
     command('seekTo', [Math.max(0, seekTarget.seconds), true]);
     command('playVideo');
-  }, [seekTarget, command]);
+  }, [seekTarget, command, cancelHold]);
 
   const src = `https://www.youtube.com/embed/${encodeURIComponent(videoId)}?enablejsapi=1&rel=0`;
 

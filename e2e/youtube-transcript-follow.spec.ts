@@ -42,9 +42,9 @@ async function stubPlayer(page: Page) {
   });
 }
 
-async function importTranscript(page: Page): Promise<string> {
+async function importTranscript(page: Page, url: string = VIDEO_URL): Promise<string> {
   const res = await page.request.post(apiUrl('/api/import/youtube'), {
-    data: { url: VIDEO_URL, languageCode: 'af', kind: 'standard', language: 'af' },
+    data: { url, languageCode: 'af', kind: 'standard', language: 'af' },
   });
   expect(res.ok()).toBeTruthy();
   return (await res.json()).lessonId;
@@ -56,11 +56,15 @@ async function readLesson(page: Page, lessonId: string) {
   return res.ok() ? await res.json() : null;
 }
 
-async function openTranscript(page: Page): Promise<string> {
-  const lessonId = await importTranscript(page);
+async function openTranscript(
+  page: Page,
+  url: string = VIDEO_URL,
+  segmentCount = 3,
+): Promise<string> {
+  const lessonId = await importTranscript(page, url);
   await page.goto(`/read/${lessonId}`);
   await expect(page.getByTestId('transcript-reader')).toBeVisible({ timeout: 15000 });
-  await expect(page.getByTestId('transcript-segment')).toHaveCount(3);
+  await expect(page.getByTestId('transcript-segment')).toHaveCount(segmentCount);
   // The play button enables once the player answers the `listening` handshake.
   await expect(page.getByTestId('yt-play-pause')).toBeEnabled({ timeout: 10000 });
   return lessonId;
@@ -392,5 +396,44 @@ test.describe('YouTube transcript follow (#827)', () => {
     await seek(page, 4);
     await seek(page, 8);
     await expect.poll(() => playState(page)).toBe('playing');
+  });
+
+  test('a cue click re-anchors the sentence count', async ({ page }) => {
+    await openTranscript(page);
+
+    await page.getByTestId('yt-follow-menu').click();
+    await page.getByTestId('yt-mode-sentence').click();
+    await page.keyboard.press('Escape');
+
+    await page.getByTestId('yt-play-pause').click();
+    await seek(page, 1);
+    // One cue past the anchor: short of the two-sentence default, so it plays on.
+    await seek(page, 4);
+    await expect.poll(() => playState(page)).toBe('playing');
+
+    // Clicking a cue is the learner asking for that sentence, so the count
+    // restarts there. One cue later is then short of the count again — with the
+    // old anchor the click would leave the count at two and stop here.
+    await page.getByTestId('transcript-timestamp').nth(2).click();
+    await seek(page, 8);
+    await expect.poll(() => playState(page)).toBe('playing');
+    await expect(page.getByTestId('transcript-segment').nth(2)).toHaveAttribute(
+      'data-active-segment',
+      'true',
+    );
+  });
+
+  test('a seek before the first cue clears the highlight', async ({ page }) => {
+    // Captions here start at 5s, so the playhead is in no cue before that.
+    await openTranscript(page, 'https://www.youtube.com/watch?v=vid00000012', 2);
+    const segments = page.getByTestId('transcript-segment');
+
+    await page.getByTestId('yt-play-pause').click();
+    await seek(page, 9);
+    await expect(segments.nth(1)).toHaveAttribute('data-active-segment', 'true');
+
+    await seek(page, 1);
+    await expect(segments.nth(1)).not.toHaveAttribute('data-active-segment', 'true');
+    await expect(segments.nth(0)).not.toHaveAttribute('data-active-segment', 'true');
   });
 });

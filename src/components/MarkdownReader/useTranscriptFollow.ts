@@ -86,6 +86,13 @@ export function useTranscriptFollow({
   // wheel or touchmove cancels it at once.
   const autoScrollActive = useRef(false);
   const autoScrollEndTimer = useRef<number | null>(null);
+  // The delayed second pass of each alignment, so a manual scroll can cancel it.
+  // Without this the correction lands 400 ms after the learner has taken over
+  // and drags the view back to the playhead.
+  const alignTimers = useRef<Set<number>>(new Set());
+  // The deferred passes read the current alignment through a ref, so a timer
+  // that outlives a render never calls a stale closure.
+  const alignToVisibleRef = useRef<(index: number, behavior: ScrollBehavior) => void>(() => {});
 
   const beginAutoScroll = useCallback(() => {
     autoScrollActive.current = true;
@@ -94,6 +101,19 @@ export function useTranscriptFollow({
     autoScrollEndTimer.current = window.setTimeout(() => {
       autoScrollActive.current = false;
     }, 1500);
+  }, []);
+
+  const scheduleAlignment = useCallback((index: number) => {
+    const timer = window.setTimeout(() => {
+      alignTimers.current.delete(timer);
+      alignToVisibleRef.current(index, 'auto');
+    }, 400);
+    alignTimers.current.add(timer);
+  }, []);
+
+  const cancelAlignments = useCallback(() => {
+    for (const timer of alignTimers.current) window.clearTimeout(timer);
+    alignTimers.current.clear();
   }, []);
 
   /**
@@ -120,14 +140,20 @@ export function useTranscriptFollow({
     },
     [containerRef, getTopInset],
   );
+  useEffect(() => {
+    alignToVisibleRef.current = alignToVisible;
+  }, [alignToVisible]);
+
+  // Drop any pending correction when the reader unmounts.
+  useEffect(() => cancelAlignments, [cancelAlignments]);
 
   const scrollToActive = useCallback(() => {
     const index = activeRef.current;
     if (index === null) return;
     beginAutoScroll();
     alignToVisible(index, 'smooth');
-    window.setTimeout(() => alignToVisible(index, 'auto'), 400);
-  }, [alignToVisible, beginAutoScroll]);
+    scheduleAlignment(index);
+  }, [alignToVisible, beginAutoScroll, scheduleAlignment]);
 
   const resumeFollow = useCallback(() => {
     followingRef.current = true;
@@ -139,6 +165,11 @@ export function useTranscriptFollow({
   // following, since the learner asked for this sentence.
   const anchorAt = useCallback(
     (index: number) => {
+      // A click asks for this sentence, so the sentence count restarts here
+      // rather than from the cue that was active before the seek. Without this
+      // a click to a later cue can satisfy the old stop count at once, and a
+      // backward seek can play too many cues.
+      anchorRef.current = index;
       setActive(index);
       resumeFollow();
     },
@@ -148,7 +179,12 @@ export function useTranscriptFollow({
   const onTime = useCallback(
     (seconds: number) => {
       const index = segmentIndexAt(segments, seconds);
-      if (index < 0) return;
+      if (index < 0) {
+        // Captions can start after zero. A playhead before the first cue is in
+        // no cue, so clear the highlight instead of leaving a later one lit.
+        if (activeRef.current !== null) setActive(null);
+        return;
+      }
       if (prefsRef.current.mode === 'sentence' && playingRef.current) {
         const anchor = anchorRef.current;
         if (
@@ -186,9 +222,10 @@ export function useTranscriptFollow({
   // the playhead. The video keeps playing; the resync button brings the view back.
   const onManualScroll = useCallback(() => {
     if (!playingRef.current) return;
+    cancelAlignments();
     followingRef.current = false;
     setIsFollowing(false);
-  }, []);
+  }, [cancelAlignments]);
 
   // Watch the transcript container for user-driven scrolling. `wheel` and
   // `touchmove` are unambiguous intent and fire at once, cancelling any
@@ -263,9 +300,8 @@ export function useTranscriptFollow({
     if (activeSegmentIndex === null || !followingRef.current) return;
     beginAutoScroll();
     alignToVisible(activeSegmentIndex, 'smooth');
-    const settle = window.setTimeout(() => alignToVisible(activeSegmentIndex, 'auto'), 400);
-    return () => window.clearTimeout(settle);
-  }, [activeSegmentIndex, beginAutoScroll, alignToVisible]);
+    scheduleAlignment(activeSegmentIndex);
+  }, [activeSegmentIndex, beginAutoScroll, alignToVisible, scheduleAlignment]);
 
   // Space toggles playback and `s` re-syncs the view, from anywhere in the
   // reader. Space defers to a focused control (so it activates that control

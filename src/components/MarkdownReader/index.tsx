@@ -230,13 +230,16 @@ export default function MarkdownReader({
     getTopInset: mediaTopInset,
   });
   // A word click in the transcript stops the video, so the cue the learner is
-  // reading holds still; playback resumes on that same sentence.
+  // reading holds still; playback resumes on that same sentence. A click the
+  // page declines (an over-cap phrase) reports `false`, so the hold is released
+  // at once rather than leaving the video paused with no lookup open.
   const handleWordClick = useCallback<MarkdownReaderProps['onWordClick']>(
-    (...args) => {
+    async (...args) => {
       ytPauseForLookup();
-      onWordClick(...args);
+      const accepted = await onWordClick(...args);
+      if (accepted === false) ytResumeAfterLookup();
     },
-    [onWordClick, ytPauseForLookup],
+    [onWordClick, ytPauseForLookup, ytResumeAfterLookup],
   );
 
   const handleSeek = useCallback(
@@ -376,16 +379,29 @@ export default function MarkdownReader({
   // records both how far it was read and where the video stopped.
   const playbackSeconds = useRef<number | null>(null);
   const playingRef = useRef(false);
+  // The last position the scroll handler measured. The flush runs after React
+  // has detached the container on unmount, so reading it then would save 0 and
+  // send the next reader back to the top. Seeded from the stored values so a
+  // write that lands before the first scroll event cannot regress either.
+  const scrollSnapshot = useRef({ scrollTop: 0, percentComplete: 0 });
+  const seededForLesson = useRef<string | null>(null);
+  useEffect(() => {
+    if (seededForLesson.current === lesson.id) return;
+    seededForLesson.current = lesson.id;
+    scrollSnapshot.current = {
+      scrollTop: lesson.progress_scrollPosition ?? 0,
+      percentComplete: lesson.progress_percentComplete ?? 0,
+    };
+  }, [lesson.id, lesson.progress_scrollPosition, lesson.progress_percentComplete]);
+
   const writeProgress = useCallback(
     (keepalive = false) => {
-      const container = containerRef.current;
-      const scrollTop = container?.scrollTop ?? 0;
-      const height = container ? container.scrollHeight - container.clientHeight : 0;
+      const { scrollTop, percentComplete } = scrollSnapshot.current;
       updateLessonProgress(
         lesson.id,
         {
           scrollPosition: scrollTop,
-          percentComplete: height > 0 ? Math.round((scrollTop / height) * 100) : 0,
+          percentComplete,
           ...(playbackSeconds.current === null
             ? {}
             : { playbackPosition: playbackSeconds.current }),
@@ -425,13 +441,20 @@ export default function MarkdownReader({
 
   const handlePlaybackTime = useCallback(
     (seconds: number) => {
-      playbackSeconds.current = seconds;
       // Playback is progress on its own. A learner who watches without ever
       // scrolling still has a position to come back to. Only a video that has
       // actually run has one though: the player reports 0 on mount, before it
       // has restored the stored second, and saving that would erase the very
       // position the learner came back for.
-      if (playingRef.current) progressWriter();
+      //
+      // `playing` is the player's own state, not the pause that holds the
+      // restored position: the player reports playing while it seeks there, so
+      // a learner who opens the lesson and leaves without touching anything has
+      // already established the stored position.
+      if (playingRef.current) {
+        playbackSeconds.current = seconds;
+        progressWriter();
+      }
       ytOnTime(seconds);
     },
     [ytOnTime, progressWriter],
@@ -442,13 +465,14 @@ export default function MarkdownReader({
   // the way out cannot be relied on — a hard navigation or a tab close tears the
   // document down without React unmounting, and an in-flight request dies with
   // it. A paused report that carries no playback time writes no position, so a
-  // resume mount cannot clear the stored one.
+  // resume mount cannot clear the stored one. The write goes out with
+  // `keepalive`, so the navigation that follows the pause cannot cancel it.
   const handleStateChange = useCallback(
     (playing: boolean) => {
       playingRef.current = playing;
       if (!playing) {
         progressWriter.cancel();
-        writeProgress();
+        writeProgress(true);
       }
       ytOnStateChange(playing);
     },
@@ -460,6 +484,9 @@ export default function MarkdownReader({
     if (!containerRef.current) return;
     const { scrollTop, scrollHeight, clientHeight } = containerRef.current;
     const percentage = Math.round((scrollTop / (scrollHeight - clientHeight)) * 100) || 0;
+    // Snapshot here, while the container is still mounted, so the trailing
+    // flush can send the position even after the reader has unmounted.
+    scrollSnapshot.current = { scrollTop, percentComplete: percentage };
     position.current = readPosition(containerRef.current, paragraphs);
     onReadPosition?.(position.current);
     setScrollPercentage(percentage);
@@ -604,6 +631,7 @@ export default function MarkdownReader({
         <button
           onClick={onClose}
           disabled={isEditing}
+          data-testid="reader-back"
           className="flex items-center gap-2 rounded-lg px-3 py-2 text-muted-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent print:hidden"
         >
           <ArrowLeft className="h-5 w-5" />

@@ -448,6 +448,7 @@ describe('learning-data takeout', () => {
           textContent: 'Ich lese jeden Tag.',
           progress_scrollPosition: 418,
           progress_percentComplete: 62.5,
+          progress_playbackPosition: 312.5,
           language: 'de',
         },
       ],
@@ -531,6 +532,7 @@ describe('learning-data takeout', () => {
           id: 'takeout-lesson',
           progress_scrollPosition: 418,
           progress_percentComplete: 62.5,
+          progress_playbackPosition: 312.5,
         },
       ],
       clozeSentences: [
@@ -567,6 +569,48 @@ describe('learning-data takeout', () => {
     delete beforeState.exportedAt;
     delete afterState.exportedAt;
     expect(afterState).toEqual(beforeState);
+  });
+
+  test('keeps a stored playback position when an older backup omits it', async () => {
+    await importData({
+      collections: [{ id: 'c1', title: 'Book', language: 'af', createdAt: TS, lastReadAt: TS }],
+      lessons: [
+        {
+          id: 'l1',
+          collectionId: 'c1',
+          title: 'Video',
+          textContent: 'hello',
+          progress_scrollPosition: 10,
+          progress_percentComplete: 5,
+          progress_playbackPosition: 90,
+          language: 'af',
+        },
+      ],
+    });
+    const stored = () =>
+      (
+        db.prepare("SELECT progress_playbackPosition FROM lessons WHERE id = 'l1'").get() as {
+          progress_playbackPosition: number | null;
+        }
+      ).progress_playbackPosition;
+    expect(stored()).toBe(90);
+
+    // A pre-playback backup carries no such key: the restore must not clear it.
+    await importData({
+      collections: [{ id: 'c1', title: 'Book', language: 'af', createdAt: TS, lastReadAt: TS }],
+      lessons: [
+        {
+          id: 'l1',
+          collectionId: 'c1',
+          title: 'Video',
+          textContent: 'hello',
+          progress_scrollPosition: 20,
+          progress_percentComplete: 8,
+          language: 'af',
+        },
+      ],
+    });
+    expect(stored()).toBe(90);
   });
 
   test('rejects an identified takeout version this server cannot restore', async () => {
