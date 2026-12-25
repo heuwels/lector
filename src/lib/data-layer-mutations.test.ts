@@ -17,6 +17,7 @@ import {
   seedSentenceBank,
   setSetting,
   syncAnkiReviews,
+  updateCollection,
   updateLesson,
   updateLessonProgress,
 } from './data-layer';
@@ -48,6 +49,19 @@ describe('user-triggered mutation failures', () => {
     apiFetch.mockResolvedValueOnce(new Response(null, { status: 503 }));
 
     await expect(deleteCollection('collection-1')).rejects.toThrow('Could not delete collection');
+  });
+});
+
+describe('edits of a row in a language that is not the active one', () => {
+  it.each([
+    ['lesson', updateLesson, '/api/lessons/row-1?language=de'],
+    ['collection', updateCollection, '/api/collections/row-1?language=de'],
+  ])('sends the language of the %s', async (_kind, update, path) => {
+    apiFetch.mockResolvedValueOnce(jsonResponse({ success: true }));
+
+    await update('row-1', { title: 'Neu' }, 'de');
+
+    expect(apiFetch).toHaveBeenCalledWith(path, expect.objectContaining({ method: 'PUT' }));
   });
 });
 
