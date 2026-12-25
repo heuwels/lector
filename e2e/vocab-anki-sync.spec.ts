@@ -12,6 +12,7 @@ import { apiUrl } from './api';
  *   - The success toast shows the match/upgrade counts
  *   - Ignored entries are never touched
  *   - A word marked as known outside the vocab list keeps its level
+ *   - A sync that cannot read the known words stops and writes nothing
  *
  * AnkiConnect is mocked; no real Anki instance required.
  */
@@ -240,6 +241,45 @@ test.describe('Vocab → Sync with Anki back-sync', () => {
     const res = await page.request.get(apiUrl('/api/known-words?language=af'));
     const states = (await res.json()) as Record<string, string>;
     expect([states[saved], states[unsaved]]).toEqual(['known', 'known']);
+  });
+
+  test('Sync stops when the known words cannot be read', async ({ page }) => {
+    const suffix = Date.now().toString(36);
+    const saved = `stoptoets${suffix}`;
+    const unsaved = `ignoreertoets${suffix}`;
+    ids.push(await seedVocabEntry(page, saved, 'new'));
+    const marked = await page.request.post(apiUrl('/api/known-words'), {
+      data: {
+        updates: [
+          { word: saved, state: 'known' },
+          { word: unsaved, state: 'ignored' },
+        ],
+        language: 'af',
+      },
+    });
+    expect(marked.ok()).toBeTruthy();
+
+    await mockAnkiConnect(page, [
+      { cardId: 666, type: 1, interval: 0, word: saved },
+      { cardId: 667, type: 1, interval: 0, word: unsaved },
+    ]);
+    await page.route('**/api/known-words?*', (route) =>
+      route.fulfill({ status: 500, json: { error: 'Database is locked' } }),
+    );
+
+    await page.goto('/vocab');
+    await expect(page.getByText('Anki Connected')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('row').filter({ hasText: saved })).toBeVisible({ timeout: 10000 });
+
+    await page.getByRole('button', { name: /Sync with Anki/ }).click();
+    await expect(page.getByText('Failed to sync with Anki')).toBeVisible({ timeout: 8000 });
+
+    expect(await getVocabState(page, ids[0])).toBe('new');
+    const imported = await page.request.get(apiUrl(`/api/vocab?language=af&text=${unsaved}`));
+    expect(await imported.json()).toEqual([]);
+    const res = await page.request.get(apiUrl('/api/known-words?language=af'));
+    const states = (await res.json()) as Record<string, string>;
+    expect([states[saved], states[unsaved]]).toEqual(['known', 'ignored']);
   });
 
   test('ignored entry is never touched even with a Mature Anki card', async ({ page }) => {

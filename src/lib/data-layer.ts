@@ -1037,14 +1037,28 @@ export async function updateWordState(word: string, state: WordState): Promise<b
 /**
  * The server map, or the saved copy when the API is out of reach. Queued
  * changes that the server does not have yet are applied on top.
+ *
+ * `requireServer` throws when the server does not send its map. Use it when the
+ * map decides what is written: a word that is missing from an old copy or an
+ * empty map looks like a word without a level.
  */
-export async function getKnownWordsMap(): Promise<Map<string, WordState>> {
+export async function getKnownWordsMap({
+  requireServer = false,
+}: { requireServer?: boolean } = {}): Promise<Map<string, WordState>> {
   const language = getActiveLanguage();
-  const data = await getWithSnapshot<Record<string, WordState>>(
-    snapshotKey('known-words', language),
-    `/api/known-words?language=${language}`,
-    () => ({}),
-  );
+  const path = `/api/known-words?language=${language}`;
+  let data: Record<string, WordState>;
+  if (requireServer) {
+    const res = await apiFetch(path);
+    await requireOk(res, 'offlinePage');
+    data = (await res.json()) as Record<string, WordState>;
+  } else {
+    data = await getWithSnapshot<Record<string, WordState>>(
+      snapshotKey('known-words', language),
+      path,
+      () => ({}),
+    );
+  }
   const map = new Map(Object.entries(data) as [string, WordState][]);
   const tenant = activeTenantId();
   if (tenant === null) return map;

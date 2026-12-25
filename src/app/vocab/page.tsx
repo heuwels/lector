@@ -339,7 +339,7 @@ export default function VocabPage() {
       // Scoped to lector-tagged cards only (see syncWordStates) — the deck
       // configuration is used for exporting, not for back-sync.
       const ankiStates = await syncWordStates();
-      const knownStates = await getKnownWordsMap();
+      const knownStates = await getKnownWordsMap({ requireServer: true });
 
       // Upgrade existing entries.
       const upgrades = reconcileAnkiStates(entries, ankiStates, knownStates);

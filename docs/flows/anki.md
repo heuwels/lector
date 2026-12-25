@@ -87,7 +87,7 @@ flowchart TD
 
 Upgrade only. The path never demotes and never touches `ignored`. New Anki cards (`type === 0`) skip. Map: Learning to `level1`, Relearning to `level2`, Young to `level4`, Mature to `known`.
 
-The level in `knownWords` can be higher than the level in `vocab`, because `Mark remaining as known` and practice write `knownWords` only. Both transports read `knownWords` first. They write the higher level to both tables, and they skip a word that is `ignored` there.
+The level in `knownWords` can be higher than the level in `vocab`, because `Mark remaining as known` and practice write `knownWords` only. Both transports read `knownWords` first. They write the higher level to both tables, and they skip a word that is `ignored` there. The browser sync stops before it writes anything when the server does not send the known words.
 
 Unreachable AnkiConnect on `/sync-reviews` returns `{ connected: false, synced: 0 }` and does not wipe data.
 

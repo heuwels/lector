@@ -112,6 +112,29 @@ describe('known-word map without a connection', () => {
     apiFetch.mockResolvedValueOnce(networkFailure());
     expect((await getKnownWordsMap()).size).toBe(0);
   });
+
+  it.each([
+    ['the API is out of reach', networkFailure],
+    ['the API answers 500', () => jsonResponse({ error: 'Database is locked' }, 500)],
+  ])('refuses the saved map for a caller that needs the server when %s', async (_case, answer) => {
+    apiFetch.mockResolvedValueOnce(jsonResponse({ boom: 'known' }));
+    await getKnownWordsMap();
+    await vi.waitFor(async () =>
+      expect(await loadSnapshot({ tenant: 'local', kind: 'known-words', id: 'af' })).toBeDefined(),
+    );
+
+    apiFetch.mockResolvedValueOnce(answer());
+    await expect(getKnownWordsMap({ requireServer: true })).rejects.toThrow();
+  });
+
+  it('puts queued changes on top of the server map', async () => {
+    apiFetch.mockResolvedValueOnce(networkFailure());
+    await saveVocab(vocabEntry('huis'), { queueOffline: true });
+
+    apiFetch.mockResolvedValueOnce(jsonResponse({ huis: 'level1', boom: 'known' }));
+    const map = await getKnownWordsMap({ requireServer: true });
+    expect([map.get('huis'), map.get('boom')]).toEqual(['known', 'known']);
+  });
 });
 
 describe('word changes without a connection', () => {
