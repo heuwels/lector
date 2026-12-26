@@ -170,6 +170,38 @@ describe('selectPending', () => {
 });
 
 describe('classifyPendingBatch', () => {
+  test('a word the model gives no valid topic does not block the words behind it', async () => {
+    const db = freshDb();
+    for (const w of ['a1', 'a2', 'a3']) addKnown(db, w, 'known');
+    for (const w of ['g1', 'g2', 'g3', 'g4', 'g5']) addKnown(db, w, 'known');
+    const classifyGoodOnly = async (items: ClassifyItem[]): Promise<ClassifyResult[]> =>
+      items
+        .map((it, index) => ({ index, word: it.word, domain: 'food' as const }))
+        .filter((r) => r.word.startsWith('g'));
+    let total = 0;
+    for (let call = 0; call < 10; call++) {
+      total += await classifyPendingBatch(db, 3, classifyGoodOnly);
+    }
+    expect(total).toBe(5);
+  });
+
+  test('a thrown LLM error retries the same words on the next call', async () => {
+    const db = freshDb();
+    for (const w of ['a1', 'a2', 'a3']) addKnown(db, w, 'known');
+    for (const w of ['g1', 'g2']) addKnown(db, w, 'known');
+    const throws = async (): Promise<ClassifyResult[]> => {
+      throw new Error('provider down');
+    };
+    await expect(classifyPendingBatch(db, 3, throws)).rejects.toThrow('provider down');
+    const classifyAll = async (items: ClassifyItem[]): Promise<ClassifyResult[]> =>
+      items.map((it, index) => ({ index, word: it.word, domain: 'food' as const }));
+    expect(await classifyPendingBatch(db, 3, classifyAll)).toBe(3);
+    const row = db.prepare("SELECT domain FROM knownWords WHERE word = 'a1'").get() as {
+      domain: string | null;
+    };
+    expect(row.domain).toBe('food');
+  });
+
   test('writes a domain to each classified word and leaves non-pending rows untouched', async () => {
     const db = freshDb();
     addKnown(db, 'koffie', 'known');
