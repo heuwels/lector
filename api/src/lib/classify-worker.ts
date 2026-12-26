@@ -58,8 +58,16 @@ export interface PendingRow {
  * recent. A bulk-imported word with no vocab row at all yields NULL context and
  * is classified on the word alone (fuzzier, but still placed).
  */
-export function selectPending(database: Database, limit: number): PendingRow[] {
+interface PendingKey {
+  userId: string;
+  word: string;
+  language: string;
+}
+
+export function selectPending(database: Database, limit: number, after?: PendingKey): PendingRow[] {
   const placeholders = MASTERY_STATES.map(() => '?').join(',');
+  const afterClause = after ? 'AND (kw.userId, kw.word, kw.language) > (?, ?, ?)' : '';
+  const afterArgs = after ? [after.userId, after.word, after.language] : [];
   return database
     .prepare(
       `SELECT kw.userId AS userId, kw.word AS word, kw.language AS language,
@@ -73,10 +81,30 @@ export function selectPending(database: Database, limit: number): PendingRow[] {
          )
         WHERE kw.domain IS NULL
           AND kw.state IN (${placeholders})
+          ${afterClause}
         ORDER BY kw.userId, kw.word, kw.language
         LIMIT ?`,
     )
-    .all(...MASTERY_STATES, limit) as PendingRow[];
+    .all(...MASTERY_STATES, ...afterArgs, limit) as PendingRow[];
+}
+
+// Words the LLM leaves without a valid topic keep domain NULL. Resuming after the
+// last key of a completed call lets those words wait behind the rest of the queue.
+// Advanced only once the provider call returns, so a thrown error retries the same words.
+const drainCursor = new WeakMap<Database, PendingKey>();
+
+function nextPendingRows(database: Database, limit: number): PendingRow[] {
+  const after = drainCursor.get(database);
+  let rows = after ? selectPending(database, limit, after) : [];
+  if (rows.length === 0) rows = selectPending(database, limit);
+  return rows;
+}
+
+function advanceCursor(database: Database, rows: PendingRow[]): void {
+  const last = rows[rows.length - 1];
+  if (last)
+    drainCursor.set(database, { userId: last.userId, word: last.word, language: last.language });
+  else drainCursor.delete(database);
 }
 
 /**
@@ -120,10 +148,11 @@ export async function classifyPendingBatch(
   limit: number,
   classify: (items: ClassifyItem[]) => Promise<ClassifyResult[]> = classifyWords,
 ): Promise<number> {
-  const rows = selectPending(database, limit);
+  const rows = nextPendingRows(database, limit);
   if (rows.length === 0) return 0;
 
   const results = await classify(itemsFromRows(rows));
+  advanceCursor(database, rows);
   return applyResults(database, rows, results);
 }
 
@@ -182,7 +211,7 @@ export async function submitClassifyBatch(
   maxRequests: number,
 ): Promise<number> {
   if (getInflightBatch(database)) return 0;
-  const rows = selectPending(database, batchSize * maxRequests);
+  const rows = nextPendingRows(database, batchSize * maxRequests);
   if (rows.length === 0) return 0;
 
   const stored: StoredBatchRequest[] = [];
@@ -205,6 +234,7 @@ export async function submitClassifyBatch(
       'INSERT INTO classify_batches (providerBatchId, provider, submittedAt, requests) VALUES (?, ?, ?, ?)',
     )
     .run(providerBatchId, provider.name, new Date().toISOString(), JSON.stringify(stored));
+  advanceCursor(database, rows);
   return rows.length;
 }
 
