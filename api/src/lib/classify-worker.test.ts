@@ -202,6 +202,24 @@ describe('classifyPendingBatch', () => {
     expect(row.domain).toBe('food');
   });
 
+  test('a failed write leaves the cursor on the uncommitted words for the next call', async () => {
+    const db = freshDb();
+    for (const w of ['a1', 'a2', 'a3']) addKnown(db, w, 'known');
+    for (const w of ['g1', 'g2']) addKnown(db, w, 'known');
+    const classifyAll = async (items: ClassifyItem[]): Promise<ClassifyResult[]> =>
+      items.map((it, index) => ({ index, word: it.word, domain: 'food' as const }));
+    db.exec(
+      "CREATE TRIGGER fail_domain_write BEFORE UPDATE ON knownWords BEGIN SELECT RAISE(ABORT, 'write failed'); END;",
+    );
+    await expect(classifyPendingBatch(db, 3, classifyAll)).rejects.toThrow('write failed');
+    db.exec('DROP TRIGGER fail_domain_write');
+    expect(await classifyPendingBatch(db, 3, classifyAll)).toBe(3);
+    const row = db.prepare("SELECT domain FROM knownWords WHERE word = 'a1'").get() as {
+      domain: string | null;
+    };
+    expect(row.domain).toBe('food');
+  });
+
   test('writes a domain to each classified word and leaves non-pending rows untouched', async () => {
     const db = freshDb();
     addKnown(db, 'koffie', 'known');

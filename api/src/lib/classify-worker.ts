@@ -49,6 +49,12 @@ export interface PendingRow {
   sentence: string | null;
 }
 
+interface PendingKey {
+  userId: string;
+  word: string;
+  language: string;
+}
+
 /**
  * Up to `limit` unclassified mastery-state words across EVERY tenant (#220 —
  * the worker has no request context, so it sweeps all users; each word's
@@ -58,12 +64,6 @@ export interface PendingRow {
  * recent. A bulk-imported word with no vocab row at all yields NULL context and
  * is classified on the word alone (fuzzier, but still placed).
  */
-interface PendingKey {
-  userId: string;
-  word: string;
-  language: string;
-}
-
 export function selectPending(database: Database, limit: number, after?: PendingKey): PendingRow[] {
   const placeholders = MASTERY_STATES.map(() => '?').join(',');
   const afterClause = after ? 'AND (kw.userId, kw.word, kw.language) > (?, ?, ?)' : '';
@@ -152,8 +152,9 @@ export async function classifyPendingBatch(
   if (rows.length === 0) return 0;
 
   const results = await classify(itemsFromRows(rows));
+  const updated = applyResults(database, rows, results);
   advanceCursor(database, rows);
-  return applyResults(database, rows, results);
+  return updated;
 }
 
 // ── Batch-mode drain (#226) ──────────────────────────────────────────────────
