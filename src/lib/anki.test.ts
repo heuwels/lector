@@ -108,6 +108,27 @@ describe('reconcileAnkiStates', () => {
     ]);
   });
 
+  it('raises an entry to the word-list level when Anki is not ahead of the entry', () => {
+    const entries = [
+      { id: 'equal', text: 'kat', state: 'level1' as WordState },
+      { id: 'behind', text: 'boom', state: 'level3' as WordState },
+      { id: 'ahead', text: 'huis', state: 'level4' as WordState },
+    ];
+    const updates = reconcileAnkiStates(
+      entries,
+      new Map(entries.map(({ text }) => [text, anki(1, 0)])),
+      new Map<string, WordState>([
+        ['kat', 'known'],
+        ['boom', 'level4'],
+        ['huis', 'level2'],
+      ]),
+    );
+    expect(updates).toEqual([
+      { id: 'equal', newState: 'known' },
+      { id: 'behind', newState: 'level4' },
+    ]);
+  });
+
   it('skips an entry whose word is ignored in the word list', () => {
     const entries = [{ id: '1', text: 'kat', state: 'new' as WordState }];
     const updates = reconcileAnkiStates(

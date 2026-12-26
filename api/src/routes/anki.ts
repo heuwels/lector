@@ -842,15 +842,15 @@ app.post('/reviews', async (c) => {
         const entryWord = foldWord(entry.text, getLanguageConfig(entryLang));
         const knownKey = `${entryLang}:${entryWord}`;
         const knownState = knownStates.get(knownKey);
+        const newState = higherState(state, knownState);
         if (
           entry.state === 'ignored' ||
           knownState === 'ignored' ||
-          stateRank(state) <= stateRank(entry.state)
+          stateRank(newState) <= stateRank(entry.state)
         ) {
           unchanged++;
           continue;
         }
-        const newState = higherState(state, knownState);
         planned.push({
           kind: 'update',
           id: entry.id,

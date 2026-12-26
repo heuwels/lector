@@ -162,10 +162,11 @@ export function reconcileAnkiStates(
     if (entry.state === 'ignored' || knownState === 'ignored') continue;
     const ankiData = ankiStates.get(word);
     if (!ankiData) continue;
-    const newState = ankiCardToState(ankiData.type, ankiData.interval);
-    if (!newState) continue; // New card → no learning signal, leave entry as-is
+    const ankiState = ankiCardToState(ankiData.type, ankiData.interval);
+    if (!ankiState) continue; // New card → no learning signal, leave entry as-is
+    const newState = higherState(ankiState, knownState);
     if (STATE_RANK[newState] > STATE_RANK[entry.state]) {
-      updates.push({ id: entry.id, newState: higherState(newState, knownState) });
+      updates.push({ id: entry.id, newState });
     }
   }
   return updates;

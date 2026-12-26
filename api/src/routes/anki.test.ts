@@ -654,6 +654,24 @@ describe('POST /api/anki/reviews', () => {
     expect(vocabRow('german')!.state).toBe('known');
   });
 
+  test('raises vocab to the knownWords level when Anki is not ahead of vocab', async () => {
+    seedVocab('equal', 'kat', { state: 'level1' });
+    setKnownWord('kat', 'known');
+    seedVocab('behind', 'boom', { state: 'level3' });
+    setKnownWord('boom', 'level4');
+    seedVocab('ahead', 'huis', { state: 'level4' });
+    setKnownWord('huis', 'level2');
+
+    const res = await post('/reviews', {
+      reviews: ['equal', 'behind', 'ahead'].map((lectorId) => ({ lectorId, type: 1, interval: 0 })),
+    });
+    expect(await res.json()).toMatchObject({ updated: 2, created: 0, unchanged: 1 });
+
+    expect([vocabRow('equal')!.state, knownWordState('kat')]).toEqual(['known', 'known']);
+    expect([vocabRow('behind')!.state, knownWordState('boom')]).toEqual(['level4', 'level4']);
+    expect([vocabRow('ahead')!.state, knownWordState('huis')]).toEqual(['level4', 'level2']);
+  });
+
   test('two entries of one word in a push do not lower each other', async () => {
     seedVocab('upper', 'Huis');
     seedVocab('lower', 'huis');
