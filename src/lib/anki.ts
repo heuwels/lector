@@ -113,7 +113,7 @@ export function ankiCardToState(type: number, interval: number): WordState | nul
  * `knownStates` is the known-word map: a new entry never starts below the level
  * there, and an ignored word is skipped.
  *
- * Pure function — no side effects, easily unit-testable.
+ * Words are matched by the folded key of the active language. No side effects.
  */
 export function findNewAnkiWords(
   existingEntries: ReadonlyArray<{ text: string }>,
@@ -123,7 +123,8 @@ export function findNewAnkiWords(
   >,
   knownStates: ReadonlyMap<string, WordState> = new Map(),
 ): Array<{ text: string; state: WordState; sentence: string; translation: string }> {
-  const existingWords = new Set(existingEntries.map((e) => e.text.toLowerCase()));
+  const pack = getActivePack();
+  const existingWords = new Set(existingEntries.map((e) => foldWord(e.text, pack)));
   const newWords: Array<{ text: string; state: WordState; sentence: string; translation: string }> =
     [];
   for (const [word, data] of ankiStates) {
@@ -148,16 +149,17 @@ export function findNewAnkiWords(
  * never demotes, and always skips `ignored` entries. `knownStates` is the
  * known-word map, which can hold a higher level than the entry.
  *
- * Pure function — no side effects, easily unit-testable.
+ * Words are matched by the folded key of the active language. No side effects.
  */
 export function reconcileAnkiStates(
   entries: ReadonlyArray<{ id: string; text: string; state: WordState }>,
   ankiStates: ReadonlyMap<string, { type: number; interval: number }>,
   knownStates: ReadonlyMap<string, WordState> = new Map(),
 ): Array<{ id: string; newState: WordState }> {
+  const pack = getActivePack();
   const updates: Array<{ id: string; newState: WordState }> = [];
   for (const entry of entries) {
-    const word = entry.text.toLowerCase();
+    const word = foldWord(entry.text, pack);
     const knownState = knownStates.get(word);
     if (entry.state === 'ignored' || knownState === 'ignored') continue;
     const ankiData = ankiStates.get(word);

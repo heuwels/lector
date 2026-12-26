@@ -1,6 +1,18 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const { activeLanguage } = vi.hoisted(() => ({ activeLanguage: { code: 'af' } }));
+
+vi.mock('./language-cache', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./language-cache')>()),
+  readLanguageCache: () => activeLanguage.code,
+}));
+
 import { ankiCardToState, reconcileAnkiStates, findNewAnkiWords } from './anki';
 import type { WordState } from '@/types';
+
+beforeEach(() => {
+  activeLanguage.code = 'af';
+});
 
 describe('ankiCardToState', () => {
   it('New (type 0) → null (no learning signal yet)', () => {
@@ -87,6 +99,25 @@ describe('reconcileAnkiStates', () => {
     const entries = [{ id: '1', text: 'grond', state: 'ignored' as WordState }];
     const updates = reconcileAnkiStates(entries, new Map([['grond', anki(2, 100)]]));
     expect(updates).toHaveLength(0);
+  });
+
+  it('matches an entry by the folded key of the active language', () => {
+    activeLanguage.code = 'vi';
+    const entries = [
+      { id: '1', text: 'hòa', state: 'new' as WordState },
+      { id: '2', text: 'Thúy', state: 'new' as WordState },
+    ];
+    const ankiStates = new Map([
+      ['hoà', anki(1, 0)],
+      ['thuý', anki(2, 25)],
+    ]);
+    const knownStates = new Map<string, WordState>([
+      ['hoà', 'level3'],
+      ['thuý', 'ignored'],
+    ]);
+    expect(reconcileAnkiStates(entries, ankiStates, knownStates)).toEqual([
+      { id: '1', newState: 'level3' },
+    ]);
   });
 
   it('keeps the higher level that the word list has for the entry', () => {
@@ -176,6 +207,13 @@ describe('findNewAnkiWords', () => {
     interval,
     sentence: 'Die hond blaf.',
     translation: 'The dog barks.',
+  });
+
+  it('does not import a word that lector has in another spelling of the same key', () => {
+    activeLanguage.code = 'vi';
+    const existing = [{ text: 'hòa' }];
+    const ankiStates = new Map([['hoà', ankiWord(2, 25)]]);
+    expect(findNewAnkiWords(existing, ankiStates)).toHaveLength(0);
   });
 
   it('returns words in Anki that are absent from lector', () => {
