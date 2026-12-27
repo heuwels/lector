@@ -78,6 +78,21 @@ export default function YouTubePlayer({
   // A toggle flips whatever state the player last reported.
   const playingRef = useRef(false);
 
+  // The delayed hold that keeps the restored position in place. A learner who
+  // starts playback inside that window cancels it, so the pause never lands on
+  // a video they have just started. Declared before the message listener, which
+  // reads it to tell a learner's press from the restore seek's own autoplay.
+  const holdTimer = useRef<number | null>(null);
+  // Whether the player has reported paused since the hold was armed. The
+  // restore seek's own autoplay also reports playing, so only a playing report
+  // that follows a paused one counts as a learner's press.
+  const heldPausedRef = useRef(false);
+  const cancelHold = useCallback(() => {
+    if (holdTimer.current === null) return;
+    window.clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+  }, []);
+
   const post = useCallback((payload: Record<string, unknown>) => {
     iframeRef.current?.contentWindow?.postMessage(JSON.stringify(payload), '*');
   }, []);
@@ -115,12 +130,23 @@ export default function YouTubePlayer({
       if (message.state !== undefined) {
         setState(message.state);
         playingRef.current = isPlayingState(message.state);
+        // The iframe's own Play control reaches no handler, so its playing
+        // report is the only sign of a press inside the hold window. One that
+        // follows the restore's paused report is a press; the autoplay that
+        // runs ahead of that pause is not, and must not cancel the hold.
+        if (holdTimer.current !== null) {
+          if (playingRef.current) {
+            if (heldPausedRef.current) cancelHold();
+          } else {
+            heldPausedRef.current = true;
+          }
+        }
         handlers.current.onStateChange?.(playingRef.current);
       }
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [post]);
+  }, [post, cancelHold]);
 
   useEffect(() => {
     if (!ready) return;
@@ -133,16 +159,6 @@ export default function YouTubePlayer({
   // Restore the stored position the first time the player accepts commands.
   // Only once, so a resume never fights the learner's own seeks.
   const restored = useRef(false);
-  // The delayed hold that keeps the restored position in place. A learner who
-  // starts playback inside that window cancels it, so the pause never lands on
-  // a video they have just started.
-  const holdTimer = useRef<number | null>(null);
-  const cancelHold = useCallback(() => {
-    if (holdTimer.current === null) return;
-    window.clearTimeout(holdTimer.current);
-    holdTimer.current = null;
-  }, []);
-
   useEffect(() => {
     if (!ready || restored.current) return;
     restored.current = true;
@@ -152,6 +168,7 @@ export default function YouTubePlayer({
       command('seekTo', [resumeAt.current, true]);
       command('pauseVideo');
       // The seek needs a moment to land before the pause holds it in place.
+      heldPausedRef.current = false;
       holdTimer.current = window.setTimeout(() => {
         holdTimer.current = null;
         command('pauseVideo');

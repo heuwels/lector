@@ -58,6 +58,17 @@ describe('best-effort background mutations', () => {
     await expect(updateLessonProgress('lesson-1', { percentComplete: 50 })).resolves.toBe(false);
   });
 
+  it('sends a playback checkpoint with keepalive so a closing tab cannot drop it', async () => {
+    apiFetch.mockResolvedValueOnce(jsonResponse({ success: true }));
+
+    await updateLessonProgress('lesson-1', { playbackPosition: 42 }, { keepalive: true });
+
+    expect(apiFetch).toHaveBeenCalledWith(
+      '/api/lessons/lesson-1/progress',
+      expect.objectContaining({ keepalive: true }),
+    );
+  });
+
   it('treats sentence seeding and Anki sync failures as no-ops', async () => {
     apiFetch
       .mockResolvedValueOnce(jsonResponse({ error: 'offline' }, 502))

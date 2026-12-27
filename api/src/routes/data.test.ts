@@ -520,6 +520,11 @@ describe('learning-data takeout', () => {
       /^attachment; filename="lector-learning-data-\d{4}-\d{2}-\d{2}\.json"$/,
     );
     const before = (await exportResponse.json()) as Record<string, unknown>;
+    // Keep a pristine copy for the restore below: bun's `toMatchObject`
+    // mutates the received object when the expected value holds asymmetric
+    // matchers (`arrayContaining`/`objectContaining`), which would leave the
+    // payload unusable for the round trip.
+    const payload = structuredClone(before);
     expect(before).toMatchObject({
       format: 'lector-learning-data',
       version: 1,
@@ -562,7 +567,7 @@ describe('learning-data takeout', () => {
     });
 
     reset();
-    expect((await importData(before)).status).toBe(200);
+    expect((await importData(payload)).status).toBe(200);
     const after = (await (await app.request('/')).json()) as Record<string, unknown>;
     const beforeState = { ...before };
     const afterState = { ...after };
@@ -596,7 +601,7 @@ describe('learning-data takeout', () => {
     expect(stored()).toBe(90);
 
     // A pre-playback backup carries no such key: the restore must not clear it.
-    await importData({
+    const restore = await importData({
       collections: [{ id: 'c1', title: 'Book', language: 'af', createdAt: TS, lastReadAt: TS }],
       lessons: [
         {
@@ -610,7 +615,18 @@ describe('learning-data takeout', () => {
         },
       ],
     });
-    expect(stored()).toBe(90);
+    // The restore must actually land: a rejected backup would leave both stored
+    // values untouched and the playback assertion below would pass without
+    // testing the preservation at all.
+    expect(restore.status).toBe(200);
+    const row = () =>
+      db
+        .prepare(
+          'SELECT progress_scrollPosition, progress_playbackPosition FROM lessons WHERE id = ?',
+        )
+        .get('l1') as { progress_scrollPosition: number; progress_playbackPosition: number };
+    expect(row().progress_scrollPosition).toBe(20);
+    expect(row().progress_playbackPosition).toBe(90);
   });
 
   test('rejects an identified takeout version this server cannot restore', async () => {

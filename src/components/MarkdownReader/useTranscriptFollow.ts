@@ -182,9 +182,18 @@ export function useTranscriptFollow({
       if (index < 0) {
         // Captions can start after zero. A playhead before the first cue is in
         // no cue, so clear the highlight instead of leaving a later one lit.
+        // The sentence anchor goes with it: a count that survives here would
+        // treat the next arrival at cue 0 as a continuation of the old run.
+        anchorRef.current = null;
         if (activeRef.current !== null) setActive(null);
         return;
       }
+      // A native backward seek while playing reports no state change, so the
+      // anchor from before the seek survives. Move it back with the playhead,
+      // or sentence mode would stop after the old count instead of the
+      // learner's count from the new position. A forward seek is left alone:
+      // the count from the old anchor is what the learner asked to keep.
+      if (anchorRef.current !== null && index < anchorRef.current) anchorRef.current = index;
       if (prefsRef.current.mode === 'sentence' && playingRef.current) {
         const anchor = anchorRef.current;
         if (
@@ -296,12 +305,16 @@ export function useTranscriptFollow({
 
   // Auto-scroll the active cue into view while following. Two passes, like
   // `scrollToActive`: the second corrects the position once layout has settled.
+  // Cancelling first covers the runs that return early: a highlight that clears
+  // (the playhead moved before the first cue) must not leave a correction for
+  // the old cue pending, or the view scrolls to a cue that is no longer lit.
   useEffect(() => {
+    cancelAlignments();
     if (activeSegmentIndex === null || !followingRef.current) return;
     beginAutoScroll();
     alignToVisible(activeSegmentIndex, 'smooth');
     scheduleAlignment(activeSegmentIndex);
-  }, [activeSegmentIndex, beginAutoScroll, alignToVisible, scheduleAlignment]);
+  }, [activeSegmentIndex, beginAutoScroll, alignToVisible, scheduleAlignment, cancelAlignments]);
 
   // Space toggles playback and `s` re-syncs the view, from anywhere in the
   // reader. Space defers to a focused control (so it activates that control

@@ -379,6 +379,9 @@ export default function MarkdownReader({
   // records both how far it was read and where the video stopped.
   const playbackSeconds = useRef<number | null>(null);
   const playingRef = useRef(false);
+  // Whether playback has run in this reader session. It lets a paused report
+  // at 0 count as a seek back to the start rather than the mount snapshot.
+  const playedRef = useRef(false);
   // The last position the scroll handler measured. The flush runs after React
   // has detached the container on unmount, so reading it then would save 0 and
   // send the next reader back to the top. Seeded from the stored values so a
@@ -397,16 +400,19 @@ export default function MarkdownReader({
   const writeProgress = useCallback(
     (keepalive = false) => {
       const { scrollTop, percentComplete } = scrollSnapshot.current;
+      const playback = playbackSeconds.current;
       updateLessonProgress(
         lesson.id,
         {
           scrollPosition: scrollTop,
           percentComplete,
-          ...(playbackSeconds.current === null
-            ? {}
-            : { playbackPosition: playbackSeconds.current }),
+          ...(playback === null ? {} : { playbackPosition: playback }),
         },
-        { keepalive },
+        // A write that carries a playback checkpoint must survive the tab
+        // closing behind it: by the time `pagehide` runs, the trailing timer
+        // has already fired and cleared the queue, so the flush cannot resend
+        // it. A scroll-only write stays a normal request.
+        { keepalive: keepalive || playback !== null },
       );
     },
     [lesson.id],
@@ -451,7 +457,14 @@ export default function MarkdownReader({
       // restored position: the player reports playing while it seeks there, so
       // a learner who opens the lesson and leaves without touching anything has
       // already established the stored position.
-      if (playingRef.current) {
+      //
+      // A seek while paused delivers its new time with no playing report, so
+      // the playing guard alone would leave the saved position behind. Every
+      // paused report is a position the learner moved to except the startup
+      // one: a fresh embed reports time 0 before anything has played (the
+      // embed URL carries no start second), so a paused report at 0 from a
+      // player that has never run is the mount snapshot, not a seek.
+      if (playingRef.current || playedRef.current || seconds > 0) {
         playbackSeconds.current = seconds;
         progressWriter();
       }
@@ -470,6 +483,7 @@ export default function MarkdownReader({
   const handleStateChange = useCallback(
     (playing: boolean) => {
       playingRef.current = playing;
+      if (playing) playedRef.current = true;
       if (!playing) {
         progressWriter.cancel();
         writeProgress(true);
