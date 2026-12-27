@@ -577,14 +577,13 @@ export default function MarkdownReader({
       setActiveWord(null);
       setHighlightedPhrase(words);
 
-      ytPauseForLookup();
-      onWordClick(
+      void handleWordClick(
         text,
         wordElement ? findSentence(wordElement) : '',
         wordElement ? wordAnchor(wordElement) : undefined,
       );
     },
-    [onWordClick, phraseWords, findSentence, ytPauseForLookup],
+    [handleWordClick, phraseWords, findSentence],
   );
 
   // Handle text selection for phrases

@@ -25,8 +25,19 @@ window.addEventListener('message', function (event) {
   if (data.event === 'listening') { snapshot(); return; }
   if (data.event !== 'command') return;
   if (data.func === 'playVideo') { window.__yt.playing = true; snapshot(); }
-  else if (data.func === 'pauseVideo') { window.__yt.playing = false; snapshot(); }
+  else if (data.func === 'pauseVideo') {
+    var wasPlaying = window.__yt.playing;
+    window.__yt.playing = false;
+    // A snapshot queued before the pause landed reports the state it already
+    // had, so it must not read as a resume.
+    if (window.__yt.stalePause && wasPlaying) {
+      window.__yt.stalePause = false;
+      post({ event: 'infoDelivery', info: { currentTime: window.__yt.time, playerState: 1 } });
+    }
+    snapshot();
+  }
   else if (data.func === 'seekTo') { window.__yt.time = Number(data.args[0]) || 0; snapshot(); }
+  else if (data.func === '__stale-pause') { window.__yt.stalePause = true; }
 });
 snapshot();
 `;
@@ -40,6 +51,23 @@ async function stubPlayer(page: Page) {
       body: `<!doctype html><html><body><script>${STUB_SCRIPT}</script></body></html>`,
     });
   });
+}
+
+/**
+ * Make the stand-in answer the next pause with a stale `playing` report first:
+ * the snapshot a real player had queued when the pause command reached it. The
+ * reader sees the state it already had, then the pause.
+ */
+async function armStalePauseReport(page: Page) {
+  await page
+    .getByTestId('yt-player')
+    .locator('iframe')
+    .evaluate((el) => {
+      (el as HTMLIFrameElement).contentWindow?.postMessage(
+        JSON.stringify({ event: 'command', func: '__stale-pause', args: [] }),
+        '*',
+      );
+    });
 }
 
 async function importTranscript(page: Page, url: string = VIDEO_URL): Promise<string> {
@@ -336,6 +364,87 @@ test.describe('YouTube transcript follow (#827)', () => {
 
     await page.getByTestId('transcript-segment').nth(1).getByTestId('reader-word').first().click();
     await expect.poll(() => playState(page)).toBe('playing');
+  });
+
+  test('a phrase the plan declines does not leave the video paused', async ({ page }) => {
+    // The e2e APIs run without a plan cap, so the limit is stubbed: the first
+    // cue is five words and the cap is four.
+    await page.route('**/api/billing/entitlements', (route) =>
+      route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+          plan: 'cloud',
+          byok: false,
+          limits: { phraseSelectionWords: 4 },
+          usage: {},
+          periods: { day: '2026-01-01', month: '2026-01' },
+        }),
+      }),
+    );
+
+    await openTranscript(page);
+
+    await page.getByTestId('yt-play-pause').click();
+    await seek(page, 1);
+    await expect.poll(() => playState(page)).toBe('playing');
+
+    // Drag across the first cue's words, the gesture that looks a phrase up.
+    const words = page.getByTestId('transcript-segment').nth(0).getByTestId('reader-word');
+    const from = (await words.nth(0).boundingBox())!;
+    const to = (await words.nth(4).boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2);
+    await page.mouse.up();
+
+    // The plan declines the lookup, so no drawer opens and the video must not
+    // be left paused with nothing on screen to close.
+    await expect(page.getByTestId('word-popup')).toBeHidden();
+    await expect.poll(() => playState(page)).toBe('playing');
+  });
+
+  test('a repeated playing report does not release the lookup hold', async ({ page }) => {
+    await openTranscript(page);
+
+    await page.getByTestId('yt-play-pause').click();
+    await seek(page, 4);
+    await expect.poll(() => playState(page)).toBe('playing');
+
+    // A snapshot the player had queued before the pause landed. It reports the
+    // state it already had, so it must not pass for a resume.
+    await armStalePauseReport(page);
+    await page.getByTestId('transcript-segment').nth(1).getByTestId('reader-word').first().click();
+    await expect.poll(() => playState(page)).toBe('paused');
+
+    await page.keyboard.press('Escape');
+    await expect.poll(() => playState(page)).toBe('playing');
+  });
+
+  test('scrolling while paused cancels the pending cue alignment', async ({ page }) => {
+    // Twenty cues at 20px type: the transcript is taller than the pane.
+    await openTranscript(page, 'https://www.youtube.com/watch?v=vid00000013', 20);
+
+    // Sentence mode stops the video on the cue it reaches and schedules a
+    // correction 400ms later.
+    await page.getByTestId('yt-follow-menu').click();
+    await page.getByTestId('yt-mode-sentence').click();
+    await page.keyboard.press('Escape');
+
+    await page.getByTestId('yt-play-pause').click();
+    await seek(page, 30);
+    await expect.poll(() => playState(page)).toBe('paused');
+
+    const scroll = page.getByTestId('reader-scroll');
+    const read = () => scroll.evaluate((el) => el.scrollTop);
+    const before = await read();
+
+    await scroll.hover();
+    await page.mouse.wheel(0, 400);
+
+    // The learner's wheel stands. The correction the stop scheduled would drag
+    // the pane back to the cue it stopped on, leaving it where it started.
+    await page.waitForTimeout(900);
+    expect(await read()).toBeGreaterThan(before + 100);
   });
 
   test('comes back to where the video stopped', async ({ page }) => {

@@ -215,14 +215,13 @@ export function useTranscriptFollow({
     const wasPlaying = playingRef.current;
     playingRef.current = next;
     setPlaying(next);
-    // Any play ends the lookup hold, so a learner who starts the video again
-    // while the lookup is open does not get a second start when it closes.
-    if (next) lookupPausedRef.current = false;
-    // Playback resumed (a click, a hotkey, or a cue): count from where it is now,
-    // so sentence mode stops after the learner's number of cues again. A
-    // rebuffer reports playing again without ever having stopped, and must not
-    // restart the count.
-    if (next && !wasPlaying) anchorRef.current = activeRef.current;
+    // Only a paused→playing transition is a real resume: it ends the lookup hold
+    // and restarts the sentence count. A repeated playing report is neither, and
+    // one queued before the lookup pause landed would clear the hold.
+    if (next && !wasPlaying) {
+      lookupPausedRef.current = false;
+      anchorRef.current = activeRef.current;
+    }
   }, []);
 
   const onPlayerReady = useCallback(() => setPlayerReady(true), []);
@@ -230,8 +229,13 @@ export function useTranscriptFollow({
   // The learner scrolled the transcript by hand: stop dragging the view back to
   // the playhead. The video keeps playing; the resync button brings the view back.
   const onManualScroll = useCallback(() => {
-    if (!playingRef.current) return;
+    // Drop a pending correction even while paused: sentence mode stops on a cue
+    // and schedules one, and the timer would drag the view back over the
+    // learner's own scroll.
     cancelAlignments();
+    // Follow stays on while paused, so the mount restore scroll — not the
+    // learner's — cannot raise the resync button on a reopened lesson.
+    if (!playingRef.current) return;
     followingRef.current = false;
     setIsFollowing(false);
   }, [cancelAlignments]);
