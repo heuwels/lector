@@ -27,6 +27,48 @@ describe('diffDictation', () => {
     expect(diff.typed.map((w) => w.text)).toEqual(['Die', 'KAT,', 'sit!']);
   });
 
+  it('scores Chinese and Japanese word by word', () => {
+    const zh = '我想某一天拜访你的国家。';
+    expect(scoreDictation(diffDictation(zh, zh, LANGUAGES.zh)).isPerfect).toBe(true);
+
+    // One wrong character costs one word, not the whole sentence.
+    const oneWrong = diffDictation('我想某一天拜访他的国家。', zh, LANGUAGES.zh);
+    expect(oneWrong.totalWords).toBeGreaterThan(4);
+    expect(oneWrong.correctWords).toBe(oneWrong.totalWords - 1);
+    expect(oneWrong.expected.find((w) => w.status === 'missing')?.text).toContain('你');
+    expect(oneWrong.typed.find((w) => w.status === 'wrong')?.text).toContain('他');
+
+    const ja = '私は毎日コーヒーを飲みます。';
+    const jaDiff = diffDictation('私は毎日お茶を飲みます。', ja, LANGUAGES.ja);
+    expect(jaDiff.accuracy).toBeGreaterThan(0.5);
+    expect(jaDiff.accuracy).toBeLessThan(1);
+  });
+
+  it.each([
+    ['zh', '我想某一天拜访你的国家', '我想某一天拜访你的国家。'],
+    ['ja', '私は毎日コーヒーを飲みます', '私は、毎日コーヒーを飲みます。'],
+    ['fr', 'Ça va', 'Ça va ?'],
+    ['fr', 'Bonjour , ça va ?', 'Bonjour, ça va'],
+  ] as const)('does not score punctuation that stands alone (%s: %s)', (code, typed, actual) => {
+    const diff = diffDictation(typed, actual, LANGUAGES[code]);
+    expect(scoreDictation(diff).isPerfect).toBe(true);
+    expect(diff.typed.every((w) => w.status === 'correct')).toBe(true);
+  });
+
+  it('keeps a spoken sign as a word', () => {
+    expect(diffDictation('Tom Mary', 'Tom & Mary').correctWords).toBe(2);
+    expect(diffDictation('Tom Mary', 'Tom & Mary').totalWords).toBe(3);
+  });
+
+  it('rebuilds the sentence for display with the separator of the script', () => {
+    const text = (sentence: string, code: 'zh' | 'fr') => {
+      const diff = diffDictation('', sentence, LANGUAGES[code]);
+      return diff.expected.map((w) => w.text).join(diff.separator);
+    };
+    expect(text('你好,我是汤姆。', 'zh')).toBe('你好,我是汤姆。');
+    expect(text('Ça va ?', 'fr')).toBe('Ça va ?');
+  });
+
   it('flags a substituted word as wrong on the typed side and missing on the actual side', () => {
     const diff = diffDictation('die hond sit', 'die kat sit');
     expect(diff.correctWords).toBe(2);

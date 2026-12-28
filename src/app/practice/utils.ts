@@ -1,5 +1,6 @@
 import { splitTrailingPunctuation } from '@/lib/words';
 import {
+  clozeTokens,
   clozeTokenSeparator,
   foldApostrophesFor,
   foldForComparison,
@@ -214,18 +215,26 @@ export function buildMultipleChoiceOptions(
 
 // --- Dictation scoring ------------------------------------------------------
 
+// A token that is only punctuation: Chinese 。 is a token of its own, and French
+// puts a space before ?. Signs that are read aloud stay words.
+const PUNCTUATION_TOKEN = /^(?:(?![&%@#])[\p{P}\s])+$/u;
+
 // Compare what the user typed against the actual sentence at the word level.
 // Words are matched on their normalized form (case- and punctuation-insensitive,
 // per the issue) using a longest-common-subsequence alignment, so a dropped or
 // inserted word shifts alignment instead of marking everything after it wrong.
+// Chinese and Japanese have no spaces, so their words come from the segmenter.
+// Punctuation that stands alone is shown but never scored.
 // The returned tokens keep their original spelling for display.
 export function diffDictation(
   typedRaw: string,
   actual: string,
   pack?: LanguageConfig,
 ): DictationDiff {
-  const typedWords = typedRaw.trim().split(/\s+/).filter(Boolean);
-  const actualWords = actual.trim().split(/\s+/).filter(Boolean);
+  const typedTokens = clozeTokens(typedRaw.trim(), pack).filter(Boolean);
+  const actualTokens = clozeTokens(actual.trim(), pack).filter(Boolean);
+  const typedWords = typedTokens.filter((w) => !PUNCTUATION_TOKEN.test(w));
+  const actualWords = actualTokens.filter((w) => !PUNCTUATION_TOKEN.test(w));
   const t = typedWords.map((w) => normalize(w, pack));
   const a = actualWords.map((w) => normalize(w, pack));
   const n = t.length;
@@ -257,19 +266,22 @@ export function diffDictation(
     }
   }
 
-  const expected: DictationWord[] = actualWords.map((text, k) => ({
-    text,
-    status: actualMatched[k] ? 'correct' : 'missing',
-  }));
-  const typed: DictationWord[] = typedWords.map((text, k) => ({
-    text,
-    status: typedMatched[k] ? 'correct' : 'wrong',
-  }));
+  const flag = (tokens: string[], matched: boolean[], miss: 'missing' | 'wrong') => {
+    let k = 0;
+    return tokens.map((text): DictationWord => {
+      const ok = PUNCTUATION_TOKEN.test(text) || matched[k++];
+      return { text, status: ok ? 'correct' : miss };
+    });
+  };
+  const expected = flag(actualTokens, actualMatched, 'missing');
+  const typed = flag(typedTokens, typedMatched, 'wrong');
   const correctWords = actualMatched.reduce((acc, ok) => acc + (ok ? 1 : 0), 0);
   const totalWords = m;
   const accuracy = totalWords > 0 ? correctWords / totalWords : 0;
 
-  return { expected, typed, correctWords, totalWords, accuracy };
+  const separator = pack?.script.kind === 'cjk-unspaced' ? '' : ' ';
+
+  return { expected, typed, correctWords, totalWords, accuracy, separator };
 }
 
 // Grade a dictation diff: a pass (advances the SRS card) needs at least

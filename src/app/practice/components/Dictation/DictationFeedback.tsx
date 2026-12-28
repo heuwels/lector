@@ -24,7 +24,7 @@ function DiffWord({ word }: { word: DictationWord }) {
   );
 }
 
-function DiffLine({ words }: { words: DictationWord[] }) {
+function DiffLine({ words, separator }: { words: DictationWord[]; separator: string }) {
   const t = useTranslations('practice.dictation');
   if (words.length === 0) {
     return <span className="text-muted-foreground italic">{t('nothingTyped')}</span>;
@@ -33,7 +33,7 @@ function DiffLine({ words }: { words: DictationWord[] }) {
     <>
       {words.map((w, i) => (
         <span key={i}>
-          {i > 0 && ' '}
+          {i > 0 && separator}
           <DiffWord word={w} />
         </span>
       ))}
@@ -137,7 +137,7 @@ export default function DictationFeedback({
       <div className="mb-3">
         <p className="mb-1 text-sm font-medium text-muted-foreground">{t('youTyped')}</p>
         <p className="text-lg leading-relaxed font-medium">
-          <DiffLine words={diff.typed} />
+          <DiffLine words={diff.typed} separator={diff.separator} />
         </p>
       </div>
 
@@ -145,7 +145,7 @@ export default function DictationFeedback({
       <div className="mb-4">
         <p className="mb-1 text-sm font-medium text-muted-foreground">{t('sentence')}</p>
         <p className="text-lg leading-relaxed font-medium" data-testid="dictation-actual">
-          <DiffLine words={diff.expected} />
+          <DiffLine words={diff.expected} separator={diff.separator} />
         </p>
       </div>
 
