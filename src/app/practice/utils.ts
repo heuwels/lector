@@ -218,6 +218,19 @@ export function buildMultipleChoiceOptions(
 // A token that is only punctuation: Chinese 。 is a token of its own, and French
 // puts a space before ?. Signs that are read aloud stay words.
 const PUNCTUATION_TOKEN = /^(?:(?![&%@#])[\p{P}\s])+$/u;
+const SPOKEN_SIGN = /([&%@#])/;
+
+// Invisible characters go first: one inside a word would make the segmenter
+// split it. The segmenter also merges everything between two words into one
+// token, so a spoken sign is taken out of it and spacing cannot change the score.
+function dictationTokens(text: string, pack?: LanguageConfig): string[] {
+  const tokens = clozeTokens(normalizeText(text).trim(), pack);
+  const split =
+    pack?.script.kind === 'cjk-unspaced'
+      ? tokens.flatMap((token) => token.split(SPOKEN_SIGN))
+      : tokens;
+  return split.filter(Boolean);
+}
 
 // Compare what the user typed against the actual sentence at the word level.
 // Words are matched on their normalized form (case- and punctuation-insensitive,
@@ -231,8 +244,8 @@ export function diffDictation(
   actual: string,
   pack?: LanguageConfig,
 ): DictationDiff {
-  const typedTokens = clozeTokens(typedRaw.trim(), pack).filter(Boolean);
-  const actualTokens = clozeTokens(actual.trim(), pack).filter(Boolean);
+  const typedTokens = dictationTokens(typedRaw, pack);
+  const actualTokens = dictationTokens(actual, pack);
   const typedWords = typedTokens.filter((w) => !PUNCTUATION_TOKEN.test(w));
   const actualWords = actualTokens.filter((w) => !PUNCTUATION_TOKEN.test(w));
   const t = typedWords.map((w) => normalize(w, pack));

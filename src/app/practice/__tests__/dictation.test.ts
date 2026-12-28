@@ -60,6 +60,19 @@ describe('diffDictation', () => {
     expect(diffDictation('Tom Mary', 'Tom & Mary').totalWords).toBe(3);
   });
 
+  it.each([
+    ['zh', 'an invisible character inside a word', '我想拜\u200b访你', '我想拜访你。'],
+    ['zh', 'spacing around spoken signs', 'Tom &  % Mary', 'Tom & % Mary'],
+    ['zh', 'punctuation next to a spoken sign', '增长了50%', '增长了50%。'],
+  ] as const)('ignores %s: %s', (code, _what, typed, actual) => {
+    expect(scoreDictation(diffDictation(typed, actual, LANGUAGES[code])).isPerfect).toBe(true);
+  });
+
+  it('counts each spoken sign between two words', () => {
+    const diff = diffDictation('Tom & Mary', 'Tom & % Mary', LANGUAGES.zh);
+    expect([diff.correctWords, diff.totalWords]).toEqual([3, 4]);
+  });
+
   it('rebuilds the sentence for display with the separator of the script', () => {
     const text = (sentence: string, code: 'zh' | 'fr') => {
       const diff = diffDictation('', sentence, LANGUAGES[code]);
