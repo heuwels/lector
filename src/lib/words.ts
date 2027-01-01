@@ -27,7 +27,7 @@ export function splitTrailingPunctuation(word: string): [string, string] {
   //
   // Hebrew ends a verse with the sof pasuq ׃ (#255). The cloze bank keeps it
   // on the last word of a verse, so it needs the same strip.
-  const match = noLead.match(/^(.+?)([.,!?;:·،؛؟׃'"„“”«»‹›)\]}…]+)$/u);
+  const match = noLead.match(/^(.+?)([.,!?;:·،؛؟׃।'"„“”«»‹›)\]}…]+)$/u);
   if (match) return [match[1], match[2]];
   return [noLead, ''];
 }
