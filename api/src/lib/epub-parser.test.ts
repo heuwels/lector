@@ -71,3 +71,53 @@ describe('parseEpub ruby', () => {
     expect(markdown).toEqual(['漢字を読む。' + PAD_TEXT]);
   });
 });
+
+describe('parseEpub hrefs', () => {
+  const epub = (files: Record<string, string>) => {
+    const zip = new AdmZip();
+    for (const [name, text] of Object.entries(files)) zip.addFile(name, Buffer.from(text));
+    return parseEpub(zip.toBuffer()).chapters.map(({ title, markdown }) => [title, markdown]);
+  };
+
+  test.each([
+    ['percent-encoded', 'Chapter 1é.xhtml', 'Chapter%201%C3%A9.xhtml'],
+    ['holding an XML entity', 'Q&A.xhtml', 'Q&amp;A.xhtml'],
+    ['naming a file with a literal %20', 'ch%201.xhtml', 'ch%201.xhtml'],
+    ['holding a bare percent sign', '100%.xhtml', '100%.xhtml'],
+  ])('keeps a chapter with an href %s', (_, file, href) => {
+    const chapters = epub({
+      'META-INF/container.xml': '<rootfile full-path="OEBPS/content.opf"/>',
+      'OEBPS/content.opf':
+        '<manifest><item id="ncx" href="my%20toc.ncx"/>' +
+        `<item id="ch1" href="${href}"/><item id="ch2" href="ch2.xhtml"/></manifest>` +
+        '<spine><itemref idref="ch1"/><itemref idref="ch2"/></spine>',
+      'OEBPS/my toc.ncx':
+        `<navPoint><text>The storm</text><content src="${href}#top"/></navPoint>` +
+        '<navPoint><text>The calm</text><content src="ch2.xhtml"/></navPoint>',
+      [`OEBPS/${file}`]: '<body><p>The first chapter.</p></body>',
+      'OEBPS/ch2.xhtml': '<body><p>The second chapter.</p></body>',
+    });
+    expect(chapters).toEqual([
+      ['The storm', 'The first chapter.'],
+      ['The calm', 'The second chapter.'],
+    ]);
+  });
+
+  test('matches the links of an EPUB 3 nav document, encoded or not', () => {
+    const chapters = epub({
+      'META-INF/container.xml': '<rootfile full-path="content.opf"/>',
+      'content.opf':
+        '<manifest><item properties="nav" id="nav" href="my%20nav.xhtml"/>' +
+        '<item id="ch1" href="ch%201.xhtml"/><item id="ch2" href="ch%202.xhtml"/></manifest>' +
+        '<spine><itemref idref="ch1"/><itemref idref="ch2"/></spine>',
+      'my nav.xhtml':
+        '<nav><a href="ch%201.xhtml">The storm</a><a href="ch 2.xhtml">The calm</a></nav>',
+      'ch 1.xhtml': '<body><p>The first chapter.</p></body>',
+      'ch 2.xhtml': '<body><p>The second chapter.</p></body>',
+    });
+    expect(chapters).toEqual([
+      ['The storm', 'The first chapter.'],
+      ['The calm', 'The second chapter.'],
+    ]);
+  });
+});
