@@ -46,14 +46,89 @@ const transcript = {
 
 const noCaptionsPlayer = { videoDetails: { title: 'Geen onderskrifte', author: 'Kanaal' } };
 
+// Twenty cues, so the transcript is taller than the scroll pane and a manual
+// scroll has somewhere to go while playback is stopped.
+const longCues = [
+  'Eendag was daar n dogtertjie',
+  'met die rooi kappie',
+  'Sy loop deur die woud',
+  'en praat met die wolf',
+  'Die wolf groet haar vriendelik',
+  'en vra waar sy heen gaan',
+  'Sy antwoord dat sy vir ouma kos bring',
+  'Die wolf hardloop vooruit',
+  'en klop aan die deur',
+  'Ouma maak die deur oop',
+  'Die wolf spring binne',
+  'en wag vir die meisie',
+  'Sy stap alleen verder',
+  'die pad is lank en stil',
+  'Die son sak agter die berge',
+  'en die woud word donker',
+  'Sy hoor iets in die bos',
+  'maar sy hou aan loop',
+  'Ouma se huis is naby',
+  'en die lig brand helder',
+];
+
+const longPlayer = {
+  videoDetails: { title: 'Lang storie', author: 'Storiekanaal' },
+  captions: {
+    playerCaptionsTracklistRenderer: {
+      captionTracks: [
+        {
+          baseUrl: 'https://www.youtube.com/api/timedtext?v=vid00000013&lang=af',
+          name: { simpleText: 'Afrikaans' },
+          languageCode: 'af',
+        },
+      ],
+    },
+  },
+};
+
+const longTranscript = {
+  events: longCues.map((text, index) => ({
+    tStartMs: index * 3000,
+    dDurationMs: 3000,
+    segs: [{ utf8: text }],
+  })),
+};
+
+// Captions that begin after zero, so a seek back to the start lands in no cue.
+const lateCaptionsPlayer = {
+  videoDetails: { title: 'Laat begin', author: 'Kanaal' },
+  captions: {
+    playerCaptionsTracklistRenderer: {
+      captionTracks: [
+        {
+          baseUrl: 'https://www.youtube.com/api/timedtext?v=vid00000012&lang=af',
+          name: { simpleText: 'Afrikaans' },
+          languageCode: 'af',
+        },
+      ],
+    },
+  },
+};
+
+const lateTranscript = {
+  events: [
+    { tStartMs: 5000, dDurationMs: 3000, segs: [{ utf8: 'Eers later begin' }] },
+    { tStartMs: 9000, dDurationMs: 3000, segs: [{ utf8: 'die storie hier' }] },
+  ],
+};
+
 const fixtures = {
   players: {
     vid00000010: captionedPlayer,
     vid00000011: noCaptionsPlayer,
+    vid00000012: lateCaptionsPlayer,
+    vid00000013: longPlayer,
   },
   transcripts: {
     // Matched by url.includes against the json3 caption URL, which carries the id.
     'v=vid00000010': JSON.stringify(transcript),
+    'v=vid00000012': JSON.stringify(lateTranscript),
+    'v=vid00000013': JSON.stringify(longTranscript),
   },
 };
 

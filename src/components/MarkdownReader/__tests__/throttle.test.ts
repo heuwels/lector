@@ -59,6 +59,16 @@ describe('createTrailingThrottle (#234)', () => {
         expect(fn).not.toHaveBeenCalled();
     });
 
+    it('pending() tracks whether a queued call is waiting', () => {
+        const fn = vi.fn();
+        const throttled = createTrailingThrottle(fn, 1000);
+        expect(throttled.pending()).toBe(false);
+        throttled(1);
+        expect(throttled.pending()).toBe(true);
+        vi.advanceTimersByTime(1000);
+        expect(throttled.pending()).toBe(false);
+    });
+
     it('cancel() drops the pending call', () => {
         const fn = vi.fn();
         const throttled = createTrailingThrottle(fn, 1000);

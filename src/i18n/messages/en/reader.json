@@ -51,9 +51,7 @@
       "off": "Off",
       "learning": "Learning words",
       "all": "All words"
-    },
-    "captionSource": "{kind, select, asr {Auto-generated captions} other {Creator captions}} · Open on YouTube",
-    "captionSourceWithChannel": "{kind, select, asr {Auto-generated captions} other {Creator captions}} · {channel} · Open on YouTube"
+    }
   },
   "simplify": {
     "action": "Simplify",
@@ -75,10 +73,30 @@
   },
   "transcript": {
     "playFromHere": "Play from here",
-    "playFrom": "Play from {time}"
+    "playFrom": "Play from {time}",
+    "mode": {
+      "continuous": "continuous",
+      "sentence": "sentence"
+    }
   },
   "youtube": {
-    "playerTitle": "YouTube video player"
+    "playerTitle": "YouTube video player",
+    "hideVideo": "Hide video",
+    "showVideo": "Show video",
+    "play": "Play",
+    "pause": "Pause",
+    "follow": "Follow playback",
+    "controls": "Playback settings",
+    "resync": "Sync to the current sentence",
+    "mode": {
+      "continuous": "continuous",
+      "sentence": "sentence"
+    },
+    "stopAfter": "Stop after",
+    "stopAfterFewer": "Stop after fewer sentences",
+    "stopAfterMore": "Stop after more sentences",
+    "pauseOnLookup": "Pause when I look up a word",
+    "shortcut": "Press space to play or pause, and s to sync to the current sentence"
   },
   "word": {
     "lookUp": "Look up {word}"

@@ -354,8 +354,8 @@
   N("flow:youtube-captions", "flow", "YouTube captions", {
     domain: "listen",
     md: "listen.md#youtube-captions",
-    summary: "Cues on lessons.segments JSON. YouTube iframe seek. Import is the Library domain.",
-    steps: ["file:youtube-player", "file:transcript-reader", "fn:read-handleWordClick"],
+    summary: "Cues on lessons.segments JSON. YouTube iframe seek and follow-the-playhead highlight. Import is the Library domain.",
+    steps: ["file:youtube-player", "file:transcript-reader", "file:transcript-controls", "fn:read-handleWordClick"],
   });
   N("flow:anki-push", "flow", "Push to Anki", {
     domain: "anki",
@@ -565,6 +565,10 @@
   N("file:mark-remaining-known", "file", "MarkRemainingKnown", { path: "src/components/MarkRemainingKnown/index.tsx", domain: "vocabulary" });
   N("file:remaining-words", "file", "remaining-words.ts", { path: "src/components/MarkdownReader/remaining-words.ts", domain: "vocabulary" });
   N("file:youtube-player", "file", "YouTubePlayer", { path: "src/components/YouTubePlayer/index.tsx", domain: "listen" });
+  N("file:yt-protocol", "file", "protocol.ts", { path: "src/components/YouTubePlayer/protocol.ts", domain: "listen" });
+  N("file:transcript-controls", "file", "TranscriptControls", { path: "src/components/MarkdownReader/TranscriptControls.tsx", domain: "listen" });
+  N("file:transcript-follow", "file", "transcript-follow.ts", { path: "src/lib/transcript-follow.ts", domain: "listen" });
+  N("file:use-transcript-follow", "file", "useTranscriptFollow.ts", { path: "src/components/MarkdownReader/useTranscriptFollow.ts", domain: "listen" });
   N("file:anki-client", "file", "anki.ts", { path: "src/lib/anki.ts", domain: "anki" });
   N("file:anki-queue", "file", "anki-queue.ts", { path: "src/lib/anki-queue.ts", domain: "anki" });
   N("file:anki-transport", "file", "anki-transport.ts", { path: "src/lib/anki-transport.ts", domain: "anki" });
@@ -1321,6 +1325,12 @@
   edge("file:read-page", "file:listen-along", "opens");
   edge("flow:youtube-captions", "file:youtube-player", "starts");
   edge("file:markdown-reader", "file:youtube-player", "uses");
+  edge("file:markdown-reader", "file:transcript-controls", "uses");
+  edge("file:markdown-reader", "file:use-transcript-follow", "uses");
+  edge("file:use-transcript-follow", "file:transcript-follow", "calls");
+  edge("file:use-transcript-follow", "file:youtube-player", "controls");
+  edge("file:use-transcript-follow", "file:transcript-reader", "scrolls");
+  edge("file:youtube-player", "file:yt-protocol", "parses");
   edge("file:transcript-reader", "fn:read-handleWordClick", "calls");
 
   // ── Anki ──────────────────────────────────────────────────────────────────

@@ -26,7 +26,12 @@ export interface WordAnchor {
 
 export interface MarkdownReaderProps {
   lesson: Lesson;
-  onWordClick: (word: string, sentence: string, anchor?: WordAnchor, source?: WordSource) => void;
+  onWordClick: (
+    word: string,
+    sentence: string,
+    anchor?: WordAnchor,
+    source?: WordSource,
+  ) => boolean | void | Promise<boolean | void>;
   /** Whether the word/phrase drawer this reader feeds is open. When it closes
    *  (Esc, the X, clicking away) the reader clears its word/phrase highlight. */
   wordPanelOpen?: boolean;

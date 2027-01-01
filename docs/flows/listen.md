@@ -83,9 +83,31 @@ Tests: `e2e/audio-import.spec.ts`.
 | Role | Path | Function |
 | --- | --- | --- |
 | Reader | `src/components/MarkdownReader/index.tsx` | youtube branch |
-| Player | `src/components/YouTubePlayer/index.tsx` | `seekTo` |
+| Player | `src/components/YouTubePlayer/index.tsx` | `seekTo`, `listening` handshake |
+| Protocol | `src/components/YouTubePlayer/protocol.ts` | parses `infoDelivery` / `onStateChange` |
+| Follow | `src/components/MarkdownReader/useTranscriptFollow.ts` | playhead -> active cue, auto-scroll |
+| Prefs | `src/lib/transcript-follow.ts` | follow mode, sentence count, lookup pause |
+| Controls | `src/components/MarkdownReader/TranscriptControls.tsx` | play/pause, follow menu, resync |
 | Cues | `src/components/MarkdownReader/TranscriptReader.tsx` | `onSeek`, `onWordClick` |
 
 Cues live on `lessons.segments` JSON, not `transcript_segments`. Listen-along does not mount.
 
-Tests: `e2e/youtube-transcript.spec.ts`.
+Playback state comes back over the iframe's own `postMessage` channel: the
+embedder sends `{event:'listening'}`, the player answers with `infoDelivery`
+snapshots and `onStateChange`. No external `iframe_api` script is loaded.
+
+The video has its own space rather than overlapping the text: on desktop it is a
+sticky column to the left of the transcript, and on mobile it is a block above
+the text. Either way the transcript scrolls in its own pane, so the active cue
+is never hidden behind the player. While the video plays, the highlight follows
+the playhead and the view scrolls to keep it in sight. Scrolling the transcript
+by hand stops the follow and shows a sync-back button; the video keeps playing.
+The transport carries play/pause, the sync-back button when the view has drifted,
+and a menu holding the follow mode, the sentence count, and the lookup pause.
+Sentence mode stops the video every few cues (two by default) and waits for the
+learner to start it again. A word lookup stops the video so the cue holds still,
+and closing the lookup starts it again — unless the learner had paused it
+themselves. The video can be collapsed, and the controls stay put. Space toggles
+playback and `s` re-syncs the view.
+
+Tests: `e2e/youtube-transcript.spec.ts`, `e2e/youtube-transcript-follow.spec.ts`.

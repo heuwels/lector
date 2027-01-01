@@ -98,6 +98,8 @@ export interface Lesson {
   textContent: string;
   progress_scrollPosition: number;
   progress_percentComplete: number;
+  /** Where playback stopped, in seconds, on a lesson with a player. Null otherwise. */
+  progress_playbackPosition?: number | null;
   /** When the lesson was first completed. Null until then. */
   completedAt?: string | null;
   wordCount: number;

@@ -545,6 +545,7 @@ app.post(
         'sortOrder',
         'progress_scrollPosition',
         'progress_percentComplete',
+        'progress_playbackPosition',
         'wordCount',
       ] as const) {
         error ??= validateOptionalFiniteNumber(row, field, 'lessons');
@@ -1305,13 +1306,14 @@ app.post(
 
       if (data.lessons?.length) {
         const stmt = db.prepare(`
-      INSERT INTO lessons (id, collectionId, title, sortOrder, textContent, progress_scrollPosition, progress_percentComplete, completedAt, wordCount, segmentWords, language, createdAt, lastReadAt, userId)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO lessons (id, collectionId, title, sortOrder, textContent, progress_scrollPosition, progress_percentComplete, progress_playbackPosition, completedAt, wordCount, segmentWords, language, createdAt, lastReadAt, userId)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(userId, id) DO UPDATE SET
         collectionId = excluded.collectionId, title = excluded.title, sortOrder = excluded.sortOrder,
         textContent = excluded.textContent, progress_scrollPosition = excluded.progress_scrollPosition,
         progress_percentComplete = excluded.progress_percentComplete,
         completedAt = CASE WHEN ? THEN excluded.completedAt ELSE completedAt END,
+        progress_playbackPosition = CASE WHEN ? THEN excluded.progress_playbackPosition ELSE progress_playbackPosition END,
         wordCount = excluded.wordCount,
         segmentWords = excluded.segmentWords,
         language = excluded.language, createdAt = excluded.createdAt, lastReadAt = excluded.lastReadAt
@@ -1326,6 +1328,7 @@ app.post(
             textContent,
             l.progress_scrollPosition || 0,
             l.progress_percentComplete || 0,
+            l.progress_playbackPosition ?? null,
             l.completedAt ?? null,
             l.wordCount || countWords(textContent, packFor(l.language)),
             // Derived here, never taken from the envelope: the restoring
@@ -1338,6 +1341,9 @@ app.post(
             userId,
             // An older backup has no completedAt key, so the stored value stays.
             l.completedAt === undefined ? 0 : 1,
+            // Same for the playback position: an older backup omits it, and a
+            // scroll-only restore must not wipe where the video stopped.
+            l.progress_playbackPosition === undefined ? 0 : 1,
           );
           results.lessons++;
         }

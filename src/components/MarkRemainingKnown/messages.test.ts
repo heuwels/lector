@@ -34,18 +34,6 @@ describe('reader messages with arguments', () => {
     );
   });
 
-  it('builds the caption line with and without a channel', () => {
-    expect(t('markdown.captionSource', { kind: 'asr' })).toBe(
-      'Auto-generated captions · Open on YouTube',
-    );
-    expect(t('markdown.captionSource', { kind: 'manual' })).toBe(
-      'Creator captions · Open on YouTube',
-    );
-    expect(t('markdown.captionSourceWithChannel', { kind: 'asr', channel: 'Kanaal' })).toBe(
-      'Auto-generated captions · Kanaal · Open on YouTube',
-    );
-  });
-
   it('keeps the text of messages with arguments', () => {
     expect(t('page.onboardingWordAdded', { word: 'son', ready: 2 })).toBe(
       '“son” added — 2 of 3 review words ready',

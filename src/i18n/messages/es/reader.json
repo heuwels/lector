@@ -51,9 +51,7 @@
       "off": "Desactivada",
       "learning": "Palabras en aprendizaje",
       "all": "Todas las palabras"
-    },
-    "captionSource": "{kind, select, asr {Subtítulos automáticos} other {Subtítulos del creador}} · Abrir en YouTube",
-    "captionSourceWithChannel": "{kind, select, asr {Subtítulos automáticos} other {Subtítulos del creador}} · {channel} · Abrir en YouTube"
+    }
   },
   "simplify": {
     "action": "Simplificar",
@@ -75,10 +73,30 @@
   },
   "transcript": {
     "playFromHere": "Reproducir desde aquí",
-    "playFrom": "Reproducir desde {time}"
+    "playFrom": "Reproducir desde {time}",
+    "mode": {
+      "continuous": "continuous",
+      "sentence": "sentence"
+    }
   },
   "youtube": {
-    "playerTitle": "Reproductor de vídeo de YouTube"
+    "playerTitle": "Reproductor de vídeo de YouTube",
+    "hideVideo": "Ocultar el vídeo",
+    "showVideo": "Mostrar el vídeo",
+    "play": "Reproducir",
+    "pause": "Pausar",
+    "follow": "Seguir la reproducción",
+    "controls": "Ajustes de reproducción",
+    "resync": "Sincronizar con la frase actual",
+    "mode": {
+      "continuous": "continua",
+      "sentence": "por frases"
+    },
+    "stopAfter": "Detener tras",
+    "stopAfterFewer": "Detener tras menos frases",
+    "stopAfterMore": "Detener tras más frases",
+    "pauseOnLookup": "Pausar al consultar una palabra",
+    "shortcut": "Pulsa espacio para reproducir o pausar, y s para sincronizar con la frase actual"
   },
   "word": {
     "lookUp": "Consultar {word}"

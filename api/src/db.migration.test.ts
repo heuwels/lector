@@ -31,7 +31,7 @@ const TABLES = [
   'journal_entries',
 ];
 
-function createOldSchema(db: Database) {
+function createOldSchema(db: Database, { playbackColumn = true } = {}) {
   db.exec(`
     CREATE TABLE collection_groups (
       id TEXT PRIMARY KEY,
@@ -62,6 +62,7 @@ function createOldSchema(db: Database) {
       textContent TEXT NOT NULL DEFAULT '',
       progress_scrollPosition INTEGER DEFAULT 0,
       progress_percentComplete REAL DEFAULT 0,
+      ${playbackColumn ? 'progress_playbackPosition REAL,' : ''}
       wordCount INTEGER DEFAULT 0,
       createdAt TEXT NOT NULL,
       lastReadAt TEXT NOT NULL,
@@ -360,6 +361,51 @@ describe('migrateCompositeTenantKeys (#279)', () => {
         .get() as { n: number }
     ).n;
     expect(n).toBe(2);
+  });
+});
+
+// The ALTER for a new lesson column must run before the composite-PK rebuild:
+// the rebuild copies every column by name, so a column added after it is a
+// missing-column error on the boot of an aged database.
+describe('getDb migration order', () => {
+  test('boots a pre-playback-column database and keeps its lessons', () => {
+    const dir = path.join(process.env.DATA_DIR!, 'legacy-playback-boot');
+    const file = path.join(dir, 'lector.db');
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.mkdirSync(dir, { recursive: true });
+
+    const legacy = new Database(file);
+    createOldSchema(legacy, { playbackColumn: false });
+    seed(legacy);
+    legacy.close();
+
+    const result = Bun.spawnSync({
+      cmd: [
+        process.execPath,
+        '-e',
+        "import { getDatabaseInstance } from './src/db.ts'; getDatabaseInstance().close();",
+      ],
+      cwd: path.resolve(import.meta.dir, '..'),
+      env: { ...process.env, DATA_DIR: dir },
+      stdout: 'pipe',
+      stderr: 'pipe',
+    });
+    expect(result.exitCode, new TextDecoder().decode(result.stderr)).toBe(0);
+
+    const migrated = new Database(file);
+    expect(pkOf(migrated, 'lessons')).toEqual(['userId', 'id']);
+    const columns = (
+      migrated.prepare('PRAGMA table_info(lessons)').all() as { name: string }[]
+    ).map((c) => c.name);
+    expect(columns).toContain('progress_playbackPosition');
+    const rows = migrated
+      .prepare('SELECT id, progress_scrollPosition FROM lessons ORDER BY id')
+      .all() as { id: string; progress_scrollPosition: number }[];
+    expect(rows).toEqual([
+      { id: 'les1', progress_scrollPosition: 120 },
+      { id: 'les2', progress_scrollPosition: 0 },
+    ]);
+    migrated.close();
   });
 });
 

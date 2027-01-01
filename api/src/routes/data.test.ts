@@ -448,6 +448,7 @@ describe('learning-data takeout', () => {
           textContent: 'Ich lese jeden Tag.',
           progress_scrollPosition: 418,
           progress_percentComplete: 62.5,
+          progress_playbackPosition: 312.5,
           language: 'de',
         },
       ],
@@ -519,6 +520,11 @@ describe('learning-data takeout', () => {
       /^attachment; filename="lector-learning-data-\d{4}-\d{2}-\d{2}\.json"$/,
     );
     const before = (await exportResponse.json()) as Record<string, unknown>;
+    // Keep a pristine copy for the restore below: bun's `toMatchObject`
+    // mutates the received object when the expected value holds asymmetric
+    // matchers (`arrayContaining`/`objectContaining`), which would leave the
+    // payload unusable for the round trip.
+    const payload = structuredClone(before);
     expect(before).toMatchObject({
       format: 'lector-learning-data',
       version: 1,
@@ -531,6 +537,7 @@ describe('learning-data takeout', () => {
           id: 'takeout-lesson',
           progress_scrollPosition: 418,
           progress_percentComplete: 62.5,
+          progress_playbackPosition: 312.5,
         },
       ],
       clozeSentences: [
@@ -560,13 +567,66 @@ describe('learning-data takeout', () => {
     });
 
     reset();
-    expect((await importData(before)).status).toBe(200);
+    expect((await importData(payload)).status).toBe(200);
     const after = (await (await app.request('/')).json()) as Record<string, unknown>;
     const beforeState = { ...before };
     const afterState = { ...after };
     delete beforeState.exportedAt;
     delete afterState.exportedAt;
     expect(afterState).toEqual(beforeState);
+  });
+
+  test('keeps a stored playback position when an older backup omits it', async () => {
+    await importData({
+      collections: [{ id: 'c1', title: 'Book', language: 'af', createdAt: TS, lastReadAt: TS }],
+      lessons: [
+        {
+          id: 'l1',
+          collectionId: 'c1',
+          title: 'Video',
+          textContent: 'hello',
+          progress_scrollPosition: 10,
+          progress_percentComplete: 5,
+          progress_playbackPosition: 90,
+          language: 'af',
+        },
+      ],
+    });
+    const stored = () =>
+      (
+        db.prepare("SELECT progress_playbackPosition FROM lessons WHERE id = 'l1'").get() as {
+          progress_playbackPosition: number | null;
+        }
+      ).progress_playbackPosition;
+    expect(stored()).toBe(90);
+
+    // A pre-playback backup carries no such key: the restore must not clear it.
+    const restore = await importData({
+      collections: [{ id: 'c1', title: 'Book', language: 'af', createdAt: TS, lastReadAt: TS }],
+      lessons: [
+        {
+          id: 'l1',
+          collectionId: 'c1',
+          title: 'Video',
+          textContent: 'hello',
+          progress_scrollPosition: 20,
+          progress_percentComplete: 8,
+          language: 'af',
+        },
+      ],
+    });
+    // The restore must actually land: a rejected backup would leave both stored
+    // values untouched and the playback assertion below would pass without
+    // testing the preservation at all.
+    expect(restore.status).toBe(200);
+    const row = () =>
+      db
+        .prepare(
+          'SELECT progress_scrollPosition, progress_playbackPosition FROM lessons WHERE id = ?',
+        )
+        .get('l1') as { progress_scrollPosition: number; progress_playbackPosition: number };
+    expect(row().progress_scrollPosition).toBe(20);
+    expect(row().progress_playbackPosition).toBe(90);
   });
 
   test('rejects an identified takeout version this server cannot restore', async () => {

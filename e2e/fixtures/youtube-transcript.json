@@ -32,9 +32,49 @@
         "title": "Geen onderskrifte",
         "author": "Kanaal"
       }
+    },
+    "vid00000012": {
+      "videoDetails": {
+        "title": "Laat begin",
+        "author": "Kanaal"
+      },
+      "captions": {
+        "playerCaptionsTracklistRenderer": {
+          "captionTracks": [
+            {
+              "baseUrl": "https://www.youtube.com/api/timedtext?v=vid00000012&lang=af",
+              "name": {
+                "simpleText": "Afrikaans"
+              },
+              "languageCode": "af"
+            }
+          ]
+        }
+      }
+    },
+    "vid00000013": {
+      "videoDetails": {
+        "title": "Lang storie",
+        "author": "Storiekanaal"
+      },
+      "captions": {
+        "playerCaptionsTracklistRenderer": {
+          "captionTracks": [
+            {
+              "baseUrl": "https://www.youtube.com/api/timedtext?v=vid00000013&lang=af",
+              "name": {
+                "simpleText": "Afrikaans"
+              },
+              "languageCode": "af"
+            }
+          ]
+        }
+      }
     }
   },
   "transcripts": {
-    "v=vid00000010": "{\"events\":[{\"tStartMs\":0,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"Eendag was daar \"},{\"utf8\":\"n dogtertjie\"}]},{\"tStartMs\":3000,\"dDurationMs\":4000,\"segs\":[{\"utf8\":\"met die rooi kappie\"}]},{\"tStartMs\":7000,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"Sy loop deur die woud\"}]}]}"
+    "v=vid00000010": "{\"events\":[{\"tStartMs\":0,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"Eendag was daar \"},{\"utf8\":\"n dogtertjie\"}]},{\"tStartMs\":3000,\"dDurationMs\":4000,\"segs\":[{\"utf8\":\"met die rooi kappie\"}]},{\"tStartMs\":7000,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"Sy loop deur die woud\"}]}]}",
+    "v=vid00000012": "{\"events\":[{\"tStartMs\":5000,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"Eers later begin\"}]},{\"tStartMs\":9000,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"die storie hier\"}]}]}",
+    "v=vid00000013": "{\"events\":[{\"tStartMs\":0,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"Eendag was daar n dogtertjie\"}]},{\"tStartMs\":3000,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"met die rooi kappie\"}]},{\"tStartMs\":6000,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"Sy loop deur die woud\"}]},{\"tStartMs\":9000,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"en praat met die wolf\"}]},{\"tStartMs\":12000,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"Die wolf groet haar vriendelik\"}]},{\"tStartMs\":15000,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"en vra waar sy heen gaan\"}]},{\"tStartMs\":18000,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"Sy antwoord dat sy vir ouma kos bring\"}]},{\"tStartMs\":21000,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"Die wolf hardloop vooruit\"}]},{\"tStartMs\":24000,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"en klop aan die deur\"}]},{\"tStartMs\":27000,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"Ouma maak die deur oop\"}]},{\"tStartMs\":30000,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"Die wolf spring binne\"}]},{\"tStartMs\":33000,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"en wag vir die meisie\"}]},{\"tStartMs\":36000,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"Sy stap alleen verder\"}]},{\"tStartMs\":39000,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"die pad is lank en stil\"}]},{\"tStartMs\":42000,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"Die son sak agter die berge\"}]},{\"tStartMs\":45000,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"en die woud word donker\"}]},{\"tStartMs\":48000,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"Sy hoor iets in die bos\"}]},{\"tStartMs\":51000,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"maar sy hou aan loop\"}]},{\"tStartMs\":54000,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"Ouma se huis is naby\"}]},{\"tStartMs\":57000,\"dDurationMs\":3000,\"segs\":[{\"utf8\":\"en die lig brand helder\"}]}]}"
   }
 }
