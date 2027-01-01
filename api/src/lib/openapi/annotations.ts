@@ -819,6 +819,7 @@ const libraryOps: Record<string, OperationDoc> = {
     responses: { '200': { description: 'The collection.', schema: ref('CollectionDetail') } },
   },
   'PUT /api/collections/{id}': {
+    notFound: true,
     summary: 'Update a collection',
     tag: 'Library',
     sharedParams: LANG,
@@ -990,6 +991,7 @@ const libraryOps: Record<string, OperationDoc> = {
     responses: { '200': { description: 'The lesson.', schema: ref('Lesson') } },
   },
   'PUT /api/lessons/{id}': {
+    notFound: true,
     summary: 'Update a lesson',
     tag: 'Library',
     sharedParams: LANG,

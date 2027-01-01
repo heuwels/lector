@@ -115,8 +115,8 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
 
   async function handleEditCollection(data: CollectionFormData) {
     try {
-      await updateCollection(id, data);
-      const updated = await getCollection(id);
+      await updateCollection(id, data, collection?.language);
+      const updated = await getCollection(id, collection?.language);
       if (updated) setCollection(updated);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t('updateFailed'));
@@ -211,7 +211,7 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
   }
 
   async function openEditLesson(lessonId: string) {
-    const lesson = await getLesson(lessonId);
+    const lesson = await getLesson(lessonId, collection?.language);
     if (!lesson) return;
     setEditingInitial({ title: lesson.title, textContent: lesson.textContent ?? '' });
     setEditingLessonId(lessonId);
@@ -220,7 +220,7 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
   async function handleEditLesson(data: { title: string; textContent: string }) {
     if (!editingLessonId) return;
     try {
-      await updateLesson(editingLessonId, data);
+      await updateLesson(editingLessonId, data, collection?.language);
       await refreshLessons();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t('updateLessonFailed'));
@@ -252,14 +252,17 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
         const name = prompt(t('newGroupPrompt'));
         if (!name?.trim()) return;
         const newId = await createGroup(name.trim());
-        await updateCollection(id, { groupId: newId });
-        const [updatedCol, updatedGroups] = await Promise.all([getCollection(id), getAllGroups()]);
+        await updateCollection(id, { groupId: newId }, collection?.language);
+        const [updatedCol, updatedGroups] = await Promise.all([
+          getCollection(id, collection?.language),
+          getAllGroups(),
+        ]);
         if (updatedCol) setCollection(updatedCol);
         setGroups(updatedGroups);
       } else {
         const groupId = value === '' ? null : value;
-        await updateCollection(id, { groupId });
-        const updatedCol = await getCollection(id);
+        await updateCollection(id, { groupId }, collection?.language);
+        const updatedCol = await getCollection(id, collection?.language);
         if (updatedCol) setCollection(updatedCol);
       }
     } catch (error) {
