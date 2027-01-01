@@ -6,6 +6,7 @@ import Analytics from '@/components/Analytics';
 import AuthGuard from '@/components/AuthGuard';
 import BillingGuard from '@/components/BillingGuard';
 import ChatWidget from '@/components/ChatWidget';
+import ConfirmDialogHost from '@/components/ConfirmDialog';
 import OfflineSync from '@/components/OfflineSync';
 import ServiceWorker from '@/components/ServiceWorker';
 import SetupGuard from '@/components/SetupGuard';
@@ -93,6 +94,7 @@ export default function RootLayout({
             </AuthGuard>
           </div>
           <ChatWidget />
+          <ConfirmDialogHost />
           <ServiceWorker />
           {/* Spacer for mobile bottom nav — invisible on sm+ */}
           <div data-mobile-nav-spacer className="h-16 sm:hidden print:hidden" aria-hidden="true" />

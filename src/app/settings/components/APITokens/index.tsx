@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { getFormatter, useTranslations } from '@/i18n';
+import { confirmDialog } from '@/lib/confirm';
 import { ApiTokenMeta, createApiToken, getApiTokens, revokeApiToken } from '@/lib/data-layer';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
@@ -234,7 +235,11 @@ export default function APITokens() {
               <Button
                 variant="destructive"
                 onClick={async () => {
-                  if (!confirm(t('revokeConfirm', { name: token.name }))) return;
+                  const accepted = await confirmDialog({
+                    message: t('revokeConfirm', { name: token.name }),
+                    confirmLabel: t('revoke'),
+                  });
+                  if (!accepted) return;
                   try {
                     await revokeApiToken(token.id);
                     setApiTokens((prev) => prev.filter((item) => item.id !== token.id));

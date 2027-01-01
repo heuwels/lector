@@ -1,3 +1,4 @@
+import { confirmDialog } from '@/lib/confirm';
 import { sendQueuedOp } from '@/lib/data-layer';
 import { flushQueue, pendingItems } from './queue';
 import { clearTenantOfflineData } from './snapshots';
@@ -30,7 +31,10 @@ export async function confirmSignOut(tenant: string | null): Promise<boolean> {
   }
   const journalPages = listLocalDrafts(tenant).length;
   if (pending.length === 0 && journalPages === 0) return true;
-  return window.confirm(unsyncedWarning(pending.length, journalPages));
+  return confirmDialog({
+    message: unsyncedWarning(pending.length, journalPages),
+    confirmLabel: getTranslator('nav.account')('signOut'),
+  });
 }
 
 /** Remove everything this account left on the device: saved data, queue, and cached pages. */

@@ -22,6 +22,7 @@ import { Button, buttonVariants } from '../ui/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
 import OnboardingTip from '@/components/OnboardingTip';
 import { useTranslations } from '@/i18n';
+import { confirmDialog } from '@/lib/confirm';
 
 export default function VocabList({
   entries,
@@ -272,14 +273,18 @@ export default function VocabList({
   const handleBulkDeleteButtonPressed = async () => {
     if (selectedIds.size === 0) return;
 
-    if (window.confirm(t('actions.confirmDelete', { count: selectedIds.size }))) {
-      setIsDeleting(true);
-      try {
-        await onBulkDelete(Array.from(selectedIds));
-        setSelectedIds(new Set());
-      } finally {
-        setIsDeleting(false);
-      }
+    const accepted = await confirmDialog({
+      message: t('actions.confirmDelete', { count: selectedIds.size }),
+      confirmLabel: t('actions.delete', { count: selectedIds.size }),
+    });
+    if (!accepted) return;
+
+    setIsDeleting(true);
+    try {
+      await onBulkDelete(Array.from(selectedIds));
+      setSelectedIds(new Set());
+    } finally {
+      setIsDeleting(false);
     }
   };
 

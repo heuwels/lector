@@ -84,11 +84,10 @@ test.describe('Vocab bulk delete', () => {
     await expect(deleteButton).toHaveText(/Delete \(2\)/);
     await expect(deleteButton).toBeEnabled();
 
-    page.once('dialog', (dialog) => {
-      expect(dialog.message()).toContain('2 vocab entries');
-      dialog.accept();
-    });
     await deleteButton.click();
+    const dialog = page.getByTestId('confirm-dialog');
+    await expect(dialog).toContainText('2 vocab entries');
+    await dialog.getByTestId('confirm-dialog-accept').click();
 
     // The count comes back from the server, which is what makes it worth
     // asserting: it proves the API agreed the rows were there to delete.
@@ -105,9 +104,11 @@ test.describe('Vocab bulk delete', () => {
     await rows.nth(0).getByRole('checkbox').check();
 
     const deleteButton = page.getByRole('button', { name: /^Delete \(/ });
-    page.once('dialog', (dialog) => dialog.dismiss());
     await deleteButton.click();
+    await expect(page.getByTestId('confirm-dialog-cancel')).toBeFocused();
+    await page.keyboard.press('Escape');
 
+    await expect(page.getByTestId('confirm-dialog')).toBeHidden();
     await expect(rows).toHaveCount(3);
     // The selection survives a cancel, so the user can confirm on a retry.
     await expect(deleteButton).toHaveText(/Delete \(1\)/);
@@ -139,8 +140,8 @@ test.describe('Vocab bulk delete', () => {
     await selectPage.check();
     await expect(deleteButton).toHaveText(/Delete \(25\)/);
 
-    page.once('dialog', (dialog) => dialog.accept());
     await deleteButton.click();
+    await page.getByTestId('confirm-dialog-accept').click();
     await expect(page.getByText('Deleted 25 of 25')).toBeVisible();
     await expect(rows).toHaveCount(5);
   });

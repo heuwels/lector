@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
+import { confirmDialog } from '@/lib/confirm';
 import PageHeader from '@/components/PageHeader';
 import { getFormatter, useFormatter, useTranslations } from '@/i18n';
 import { useLectorMode } from '@/lib/use-env';
@@ -240,9 +241,12 @@ export default function AdminPage() {
   const onImpersonate = useCallback(
     async (row: AdminUserRow) => {
       setMenuId(null);
-      if (!window.confirm(t('actions.impersonateConfirm', { email: row.email }))) {
-        return;
-      }
+      const accepted = await confirmDialog({
+        message: t('actions.impersonateConfirm', { email: row.email }),
+        confirmLabel: t('menu.impersonate'),
+        destructive: false,
+      });
+      if (!accepted) return;
       setBusyId(row.id);
       try {
         await startImpersonation(row.id);
@@ -255,8 +259,8 @@ export default function AdminPage() {
     [t],
   );
 
-  // Auth/support actions that just POST and reload. `confirm` gates the
-  // destructive ones behind a browser confirm; the menu closes either way.
+  // Auth/support actions that just POST and reload. `confirmMsg` gates the
+  // destructive ones behind a confirmation; the menu closes either way.
   // `action` names the pair of toast messages in `admin.actions`.
   const runAction = useCallback(
     async (
@@ -266,7 +270,12 @@ export default function AdminPage() {
       confirmMsg?: string,
     ) => {
       setMenuId(null);
-      if (confirmMsg && !window.confirm(confirmMsg)) return;
+      if (
+        confirmMsg &&
+        !(await confirmDialog({ message: confirmMsg, confirmLabel: t(`menu.${action}`) }))
+      ) {
+        return;
+      }
       setBusyId(row.id);
       try {
         await fn(row.id);

@@ -58,6 +58,9 @@ describe('vocab messages', () => {
     expect(t('actions.exportToAnki', { count: 2 })).toBe('Export to Anki (2)');
     expect(t('actions.markAsKnown', { count: 0 })).toBe('Mark as Known (0)');
     expect(t('actions.delete', { count: 2 })).toBe('Delete (2)');
+    expect(t('actions.confirmDelete', { count: 1 })).toBe(
+      'Are you sure you want to delete 1 vocab entry?',
+    );
     expect(t('actions.confirmDelete', { count: 2 })).toBe(
       'Are you sure you want to delete 2 vocab entries?',
     );

@@ -186,9 +186,9 @@ test.describe.serial('cloud auth lifecycle', () => {
     expect(mgmt.status()).toBe(403);
 
     // Revoke in the UI → the token stops authenticating.
-    page.on('dialog', (dialog) => dialog.accept());
     await page.getByRole('button', { name: "I've saved this token" }).click();
     await page.getByRole('button', { name: 'Revoke' }).click();
+    await page.getByTestId('confirm-dialog-accept').click();
     await expect(page.getByText('No tokens created yet', { exact: false })).toBeVisible();
     const dead = await request.get(`${CLOUD_API}/api/collections`, withToken(token));
     expect(dead.status()).toBe(401);

@@ -155,15 +155,12 @@ test.describe("Collection Groups", () => {
     await page.goto("/");
     await page.waitForLoadState("networkidle");
 
-    // Set up dialog handler before triggering it
-    page.once("dialog", async (dialog) => {
-      await dialog.accept();
-    });
     await page.getByTestId("group-menu-btn").first().click();
+    await page.getByTestId("group-delete-btn").click();
 
     const [deleteResponse] = await Promise.all([
       page.waitForResponse((r) => r.url().includes("/api/groups/") && r.request().method() === "DELETE"),
-      page.getByTestId("group-delete-btn").click(),
+      page.getByTestId("confirm-dialog-accept").click(),
     ]);
     expect(deleteResponse.ok()).toBeTruthy();
 
