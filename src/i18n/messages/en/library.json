@@ -46,7 +46,7 @@
     "audioUploaded": "\"{title}\" uploaded — transcription started",
     "audioUploadedWithDuration": "\"{title}\" uploaded — transcription started (~{minutes} min of audio; usually transcribes in a few minutes)",
     "audioFailed": "Failed to import audio file.",
-    "unsupportedFile": "Please select an EPUB or Markdown file",
+    "unsupportedFile": "Please select an EPUB, Markdown, or TXT file",
     "failed": "Failed to import file. Please ensure it is a valid file."
   },
   "onboarding": {
@@ -58,7 +58,7 @@
   },
   "emptyState": {
     "heading": "No books in your library",
-    "description": "Import a book (EPUB or Markdown) to start learning. Your vocabulary and progress will be tracked as you read.",
+    "description": "Import a book (EPUB, Markdown, or plain text) to start learning. Your vocabulary and progress will be tracked as you read.",
     "importBook": "Import Book",
     "addStarter": "Add starter content",
     "addingStarter": "Adding…"

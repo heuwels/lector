@@ -155,7 +155,7 @@
   N("flow:import", "flow", "Import", {
     domain: "library",
     md: "library.md#import",
-    summary: "EPUB, paste, markdown, web URL, YouTube captions, or audio. Destination group is importGroupId.",
+    summary: "EPUB, Markdown, plain text, paste, web URL, YouTube captions, or audio. Destination group is importGroupId.",
     steps: [
       "file:home-page",
       "fn:importEpub",
