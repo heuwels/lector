@@ -46,9 +46,9 @@ export function htmlToMarkdown(html: string): string {
     let counter = 0;
     return (
       '\n' +
-      content.replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, () => {
+      content.replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, (_item: string, text: string) => {
         counter++;
-        return `${counter}. ` + '$1\n';
+        return `${counter}. ${text}\n`;
       }) +
       '\n'
     );
