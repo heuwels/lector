@@ -49,6 +49,7 @@ export interface DictationDiff {
   correctWords: number; // words matched in order (the LCS length)
   totalWords: number; // words in the actual sentence
   accuracy: number; // correctWords / totalWords, 0..1
+  separator: string; // joins the words of either side for display ('' for zh/ja)
 }
 
 // The graded outcome of a dictation attempt — what the feedback screen renders

@@ -111,10 +111,11 @@ describe('splitTrailingPunctuation', () => {
     expect(splitTrailingPunctuation("'n")).toEqual(["'n", '']);
   });
 
-  test('strips Greek, Arabic and Hebrew sentence marks like the client copy', () => {
+  test('strips Greek, Arabic, Hebrew and Hindi sentence marks like the client copy', () => {
     expect(splitTrailingPunctuation('ζωή·')).toEqual(['ζωή', '·']);
     expect(splitTrailingPunctuation('كتاب؟')).toEqual(['كتاب', '؟']);
     expect(splitTrailingPunctuation('לֵאמֹֽר׃')).toEqual(['לֵאמֹֽר', '׃']);
+    expect(splitTrailingPunctuation('किया।')).toEqual(['किया', '।']);
   });
 });
 

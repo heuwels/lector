@@ -40,6 +40,43 @@ test.describe("Collections & Lessons", () => {
     await expect(page.getByText("3 lessons")).toBeVisible();
   });
 
+  test("should import a plain-text file with its filename as the title", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+
+    const fileInput = page.getByTestId("document-file-input");
+    await expect(fileInput).toHaveAttribute("accept", ".epub,.md,.markdown,.txt");
+    await fileInput.setInputFiles({
+      name: "Test Plain Text.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("A plain-text paragraph.\n\nA second paragraph."),
+    });
+
+    await expect(
+      page.locator("h3", { hasText: "Test Plain Text" }).first()
+    ).toBeVisible({ timeout: 10000 });
+
+    const collectionsRes = await page.request.get(apiUrl("/api/collections"));
+    const collections = await collectionsRes.json();
+    const imported = collections.find(
+      (collection: { title: string }) => collection.title === "Test Plain Text"
+    );
+    expect(imported).toBeTruthy();
+
+    const lessonsRes = await page.request.get(
+      apiUrl(`/api/collections/${imported.id}/lessons`)
+    );
+    const lessons = await lessonsRes.json();
+    expect(lessons).toHaveLength(1);
+    const lessonRes = await page.request.get(apiUrl(`/api/lessons/${lessons[0].id}`));
+    const lesson = await lessonRes.json();
+    expect(lesson.textContent).toBe(
+      "A plain-text paragraph.\n\nA second paragraph."
+    );
+  });
+
   test("should navigate to collection detail and see lessons", async ({
     page,
   }) => {

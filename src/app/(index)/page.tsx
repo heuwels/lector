@@ -277,8 +277,8 @@ export default function Home() {
         // Reload collections to get the new one
         const updated = await getAllCollections();
         setCollections(updated);
-      } else if (ext === 'md' || ext === 'markdown') {
-        // Markdown — create single-lesson collection
+      } else if (ext === 'md' || ext === 'markdown' || ext === 'txt') {
+        // Text — create single-lesson collection
         const textContent = await file.text();
         const titleMatch = textContent.match(/^#\s+(.+)$/m);
         const title = titleMatch ? titleMatch[1].trim() : file.name.replace(/\.[^/.]+$/, '');
@@ -488,7 +488,7 @@ export default function Home() {
           <input
             ref={fileInputRef}
             type="file"
-            accept=".epub,.md,.markdown"
+            accept=".epub,.md,.markdown,.txt"
             onChange={handleFileChange}
             data-testid="document-file-input"
             className="hidden"

@@ -216,6 +216,7 @@ app.put('/:id', async (c) => {
     .get(id, userId, lang) as
     | { title: string; author: string; coverUrl: string | null }
     | undefined;
+  if (!existing) return c.json({ error: 'Collection not found' }, 404);
 
   const updates: string[] = [];
   const values: SQLQueryBindings[] = [];
@@ -250,17 +251,15 @@ app.put('/:id', async (c) => {
     values.push(id);
     values.push(userId);
     values.push(lang);
-    const checks = existing
-      ? growingRowCheck(
-          'maxCollectionMetadataBytes',
-          collectionMetadataBytes({
-            title: body.title !== undefined ? body.title : existing.title,
-            author: body.author !== undefined ? body.author : existing.author,
-            coverUrl: body.coverUrl !== undefined ? body.coverUrl : existing.coverUrl,
-          }),
-          collectionMetadataBytes(existing),
-        )
-      : [];
+    const checks = growingRowCheck(
+      'maxCollectionMetadataBytes',
+      collectionMetadataBytes({
+        title: body.title !== undefined ? body.title : existing.title,
+        author: body.author !== undefined ? body.author : existing.author,
+        coverUrl: body.coverUrl !== undefined ? body.coverUrl : existing.coverUrl,
+      }),
+      collectionMetadataBytes(existing),
+    );
     const verdict = entitlements.reserveCount(userId, checks, () => {
       db.prepare(
         `UPDATE collections SET ${updates.join(', ')} WHERE id = ? AND userId = ? AND language = ?`,

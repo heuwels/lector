@@ -59,6 +59,11 @@ function langParam(prefix: '?' | '&' = '?'): string {
   return `${prefix}language=${getActiveLanguage()}`;
 }
 
+/** `language` is the language of the row. Without it, the API uses the active one of the account. */
+function rowLanguageParam(language?: string): string {
+  return language ? `?language=${language}` : '';
+}
+
 function activeLanguageQueryKey(
   scope: string,
   params?: QueryKey['params'],
@@ -266,10 +271,13 @@ export async function analyseCollection(id: string): Promise<void> {
   invalidateCollections();
 }
 
-export async function getCollection(id: string): Promise<Collection | undefined> {
+export async function getCollection(
+  id: string,
+  language?: string,
+): Promise<Collection | undefined> {
   return getWithSnapshot<Collection | undefined>(
     snapshotKey('collection', id),
-    `/api/collections/${id}`,
+    `/api/collections/${id}${rowLanguageParam(language)}`,
     () => undefined,
   );
 }
@@ -311,8 +319,9 @@ export async function deleteCollection(id: string): Promise<void> {
 export async function updateCollection(
   id: string,
   data: { title?: string; author?: string; groupId?: string | null },
+  language?: string,
 ): Promise<void> {
-  const res = await apiFetch(`/api/collections/${id}`, {
+  const res = await apiFetch(`/api/collections/${id}${rowLanguageParam(language)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
@@ -373,10 +382,10 @@ export async function getLessonsForCollection(collectionId: string): Promise<Les
 }
 
 /** Throws OfflineDataError when the API is out of reach and the lesson is not on the device. */
-export async function getLesson(id: string): Promise<Lesson | undefined> {
+export async function getLesson(id: string, language?: string): Promise<Lesson | undefined> {
   return getWithSnapshot<Lesson | undefined>(
     snapshotKey('lesson', id),
-    `/api/lessons/${id}`,
+    `/api/lessons/${id}${rowLanguageParam(language)}`,
     (res) => {
       if (isNetworkFailure(res)) {
         throw new OfflineDataError(messageText('offlineLesson'));
@@ -431,8 +440,9 @@ export async function addLessonToCollection(
 export async function updateLesson(
   id: string,
   data: { title?: string; textContent?: string },
+  language?: string,
 ): Promise<void> {
-  const res = await apiFetch(`/api/lessons/${id}`, {
+  const res = await apiFetch(`/api/lessons/${id}${rowLanguageParam(language)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
@@ -1037,14 +1047,28 @@ export async function updateWordState(word: string, state: WordState): Promise<b
 /**
  * The server map, or the saved copy when the API is out of reach. Queued
  * changes that the server does not have yet are applied on top.
+ *
+ * `requireServer` throws when the server does not send its map. Use it when the
+ * map decides what is written: a word that is missing from an old copy or an
+ * empty map looks like a word without a level.
  */
-export async function getKnownWordsMap(): Promise<Map<string, WordState>> {
+export async function getKnownWordsMap({
+  requireServer = false,
+}: { requireServer?: boolean } = {}): Promise<Map<string, WordState>> {
   const language = getActiveLanguage();
-  const data = await getWithSnapshot<Record<string, WordState>>(
-    snapshotKey('known-words', language),
-    `/api/known-words?language=${language}`,
-    () => ({}),
-  );
+  const path = `/api/known-words?language=${language}`;
+  let data: Record<string, WordState>;
+  if (requireServer) {
+    const res = await apiFetch(path);
+    await requireOk(res, 'offlinePage');
+    data = (await res.json()) as Record<string, WordState>;
+  } else {
+    data = await getWithSnapshot<Record<string, WordState>>(
+      snapshotKey('known-words', language),
+      path,
+      () => ({}),
+    );
+  }
   const map = new Map(Object.entries(data) as [string, WordState][]);
   const tenant = activeTenantId();
   if (tenant === null) return map;

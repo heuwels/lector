@@ -4,9 +4,9 @@ Lector is a language-learning reader. It is an open-source alternative to
 LingQ and Clozemaster. Use [Lector Cloud](https://app.lector.dev), or self-host
 it with one Docker Compose file.
 
-Import the text that you want to read. See its CEFR level, or the percent of
-its words that you know. If a text is too hard, an LLM can simplify it to your
-level.
+Import EPUB, Markdown, or plain-text files, or paste text that you want to
+read. See its CEFR level, or the percent of its words that you know. If a text
+is too hard, an LLM can simplify it to your level.
 
 Tap a word for a translation. Save it. Practise it. Send it to Anki.
 

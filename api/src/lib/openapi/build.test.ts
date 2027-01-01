@@ -171,15 +171,15 @@ describe('the generated document', () => {
     // 404 they never send.
     expect(paths['/api/collections/{id}'].get.responses['404']).toBeDefined();
     expect(paths['/api/vocab/{id}'].delete.responses['404']).toBeDefined();
+    expect(paths['/api/lessons/{id}'].put.responses['404']).toBeDefined();
+    expect(paths['/api/collections/{id}'].put.responses['404']).toBeDefined();
     expect(paths['/api/settings/{key}'].get.responses['404']).toBeUndefined();
     expect(paths['/api/settings/{key}'].put.responses['404']).toBeUndefined();
     expect(paths['/api/settings/{key}'].delete.responses['404']).toBeUndefined();
     expect(paths['/api/groups/{id}'].put.responses['404']).toBeUndefined();
     expect(paths['/api/groups/{id}'].delete.responses['404']).toBeUndefined();
     expect(paths['/api/cloze/{id}'].delete.responses['404']).toBeUndefined();
-    expect(paths['/api/lessons/{id}'].put.responses['404']).toBeUndefined();
     expect(paths['/api/lessons/{id}'].delete.responses['404']).toBeUndefined();
-    expect(paths['/api/collections/{id}'].put.responses['404']).toBeUndefined();
     expect(paths['/api/collections/{id}'].delete.responses['404']).toBeUndefined();
     expect(paths['/api/collections/{id}/lessons'].get.responses['404']).toBeUndefined();
   });

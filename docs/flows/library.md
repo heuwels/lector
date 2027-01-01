@@ -73,6 +73,7 @@ sequenceDiagram
 - Vietnamese also uses the regex tokenizer. Its `segmentWords` lists each word that has a space inside it, and the reader joins those syllables.
 - If the collection does not exist, the app sends the user back to `/`.
 - If the lesson id is for another language, `resolveLanguage` returns 404.
+- An edit of a lesson or a collection sends the language of the row. It is then saved when another device changed the active language. If there is no such row, the `PUT` returns 404.
 - Each successful read keeps a copy in IndexedDB, keyed by account (`src/lib/offline/snapshots.ts`). If the API is out of reach, or answers 5xx, the read returns that copy.
 - `getKnownWordsMap` applies the queued word changes on top of the map. See [vocabulary.md](vocabulary.md#save-vocab-and-set-word-state).
 - With no connection and no copy, `getLesson` throws `OfflineDataError`. The reader shows its message.
@@ -141,12 +142,14 @@ The Import menu on the home page is the entry. Destination group is `importGroup
 ```mermaid
 flowchart TD
   menu[Import menu] --> epub[".epub file"]
-  menu --> md[".md file or paste"]
+  menu --> md[".md, .markdown, or .txt file"]
+  menu --> paste[Paste text]
   menu --> url[Web URL]
   menu --> yt[YouTube URL]
   menu --> audio[Audio file]
   epub --> epubApi["POST /api/import/epub"]
   md --> coll["POST /api/collections"]
+  paste --> coll
   coll --> lesson["POST /api/collections/:id/lessons"]
   url --> extract["POST /api/extract-url"]
   extract --> coll
@@ -219,7 +222,7 @@ flowchart TD
 
 One collection, one lesson per chapter. Caps: 50 MB body, 100 MB uncompressed.
 
-### Paste and markdown
+### Paste, Markdown, and plain text
 
 | Role | Path | Function |
 | --- | --- | --- |

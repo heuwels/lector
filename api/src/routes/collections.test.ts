@@ -122,6 +122,26 @@ describe('collections route', () => {
     ).toBeNull();
   });
 
+  test('PUT /:id returns 404 when the active language is another one', async () => {
+    insertCollection('a');
+    setLang('de');
+    const update = (path: string) =>
+      app.request(path, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'Changed' }),
+      });
+    const title = () => db.prepare("SELECT title FROM collections WHERE id = 'a'").get();
+
+    const missed = await update('/a');
+    expect(missed.status).toBe(404);
+    expect(await missed.json()).toEqual({ error: 'Collection not found' });
+    expect(title()).toEqual({ title: 'Title a' });
+
+    expect((await update('/a?language=af')).status).toBe(200);
+    expect(title()).toEqual({ title: 'Changed' });
+  });
+
   test('PUT /:id/lessons/reorder is scoped to the collection', async () => {
     insertCollection('col-1');
     insertCollection('col-2');

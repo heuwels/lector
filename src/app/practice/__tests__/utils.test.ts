@@ -254,6 +254,12 @@ describe('checkAnswer', () => {
     expect(checkAnswer('عام', 'عام،', LANGUAGES.ar)).toBe(true);
   });
 
+  it('ignores the danda and the sof pasuq at the end of an answer', () => {
+    expect(checkAnswer('किया', 'किया।', LANGUAGES.hi)).toBe(true);
+    expect(checkAnswer('যায়', 'যায়।', LANGUAGES.bn)).toBe(true);
+    expect(checkAnswer('לֵאמֹֽר', 'לֵאמֹֽר׃', LANGUAGES.hbo)).toBe(true);
+  });
+
   it('never grades an Arabic hamza pair as one word', () => {
     // The defect this guards: Greek's stripMarks folds ؤ to و and ئ to ي, so a
     // learner who typed the WRONG word of the pair was marked correct. 51 such
@@ -275,6 +281,7 @@ describe('createBlankedSentence', () => {
   it('keeps trailing punctuation outside the blank at sentence end', () => {
     expect(createBlankedSentence('Die kat sit op die mat.', 5)).toBe('Die kat sit op die _____.');
     expect(createBlankedSentence('Het jy my kos?', 3)).toBe('Het jy my _____?');
+    expect(createBlankedSentence('उसने काम किया।', 2)).toBe('उसने काम _____।');
   });
 
   it('blanks a word with no attached punctuation', () => {
