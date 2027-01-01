@@ -96,7 +96,7 @@
     "markAsKnown": "Mark as Known ({count})",
     "deleting": "Deleting...",
     "delete": "Delete ({count})",
-    "confirmDelete": "Are you sure you want to delete {count} vocab entries?",
+    "confirmDelete": "Are you sure you want to delete {count, plural, one {{count} vocab entry} other {{count} vocab entries}}?",
     "syncing": "Syncing...",
     "syncWithAnki": "Sync with Anki"
   },
