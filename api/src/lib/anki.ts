@@ -25,6 +25,11 @@ export function stateRank(state: WordState): number {
   return STATE_RANK[state];
 }
 
+/** The higher of two levels, for a write that must not lower what is stored. */
+export function higherState(state: WordState, stored: WordState | undefined): WordState {
+  return stored !== undefined && STATE_RANK[stored] > STATE_RANK[state] ? stored : state;
+}
+
 /**
  * Map a raw Anki card (type + interval) to a lector vocab state, or `null`
  * when the card carries no learning signal yet. A New card is queued in Anki

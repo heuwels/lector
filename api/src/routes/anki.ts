@@ -8,6 +8,7 @@ import {
   ankiCardToState,
   buildClozeText,
   buildSourceLinkHtml,
+  higherState,
   highlightWordHtml,
   splitTrailingPunctuation,
   stateRank,
@@ -802,6 +803,15 @@ app.post('/reviews', async (c) => {
       );
     }
 
+    const knownExisting = new Map(
+      (
+        db
+          .prepare('SELECT word, language, state FROM knownWords WHERE userId = ?')
+          .all(userId) as Array<{ word: string; language: string; state: WordState }>
+      ).map((row) => [`${row.language}:${row.word}`, row.state]),
+    );
+    const knownStates = new Map(knownExisting);
+
     const now = new Date().toISOString();
     type PlannedReviewWrite =
       | { kind: 'update'; id: string; state: WordState; word: string; language: string }
@@ -828,23 +838,34 @@ app.post('/reviews', async (c) => {
         (folded ? byWord.get(`${lang}:${folded}`) : undefined);
 
       if (entry) {
-        if (entry.state === 'ignored' || stateRank(state) <= stateRank(entry.state)) {
+        const entryLang = resolveLanguage(entry.language, userId);
+        const entryWord = foldWord(entry.text, getLanguageConfig(entryLang));
+        const knownKey = `${entryLang}:${entryWord}`;
+        const knownState = knownStates.get(knownKey);
+        const newState = higherState(state, knownState);
+        if (
+          entry.state === 'ignored' ||
+          knownState === 'ignored' ||
+          stateRank(newState) <= stateRank(entry.state)
+        ) {
           unchanged++;
           continue;
         }
-        const entryLang = resolveLanguage(entry.language, userId);
         planned.push({
           kind: 'update',
           id: entry.id,
-          state,
-          word: foldWord(entry.text, getLanguageConfig(entryLang)),
+          state: newState,
+          word: entryWord,
           language: entryLang,
         });
-        entry.state = state; // keep the planning snapshot honest for repeated targets
+        entry.state = newState; // keep the planning snapshot honest for repeated targets
+        knownStates.set(knownKey, newState);
         continue;
       }
 
-      if (!folded) {
+      const knownKey = `${lang}:${folded}`;
+      const knownState = knownStates.get(knownKey);
+      if (!folded || knownState === 'ignored') {
         unchanged++;
         continue;
       }
@@ -853,10 +874,11 @@ app.post('/reviews', async (c) => {
       // in Anki, or the entry was deleted here). Mirrors findNewAnkiWords.
       const noteId = typeof item.noteId === 'number' ? item.noteId : null;
       const id = randomUUID();
+      const newState = higherState(state, knownState);
       const createdRow = {
         kind: 'create' as const,
         id,
-        state,
+        state: newState,
         word: folded,
         language: lang,
         sentence: typeof item.sentence === 'string' ? item.sentence : '',
@@ -864,21 +886,13 @@ app.post('/reviews', async (c) => {
         noteId,
       };
       planned.push(createdRow);
-      const importedRow = { id, text: folded, state, language: lang };
+      const importedRow = { id, text: folded, state: newState, language: lang };
       byId.set(id, importedRow);
-      byWord.set(`${lang}:${folded}`, importedRow);
+      byWord.set(knownKey, importedRow);
     }
 
     const creates = planned.filter(
       (write): write is Extract<PlannedReviewWrite, { kind: 'create' }> => write.kind === 'create',
-    );
-    const knownExisting = new Set(
-      (
-        db.prepare('SELECT word, language FROM knownWords WHERE userId = ?').all(userId) as Array<{
-          word: string;
-          language: string;
-        }>
-      ).map((row) => `${row.language}:${row.word}`),
     );
     const plannedKnown = new Map<string, { word: string; language: string }>();
     for (const write of planned) {

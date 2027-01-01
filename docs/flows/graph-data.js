@@ -1342,8 +1342,10 @@
   edge("file:read-page", "fn:queueForAnki", "calls");
   edge("flow:anki-sync", "fn:syncWordStates", "starts");
   edge("fn:syncWordStates", "file:anki-client", "in");
+  edge("file:vocab-page", "fn:getKnownWordsMap", "calls");
   edge("flow:anki-sync", "route:anki-reviews", "http");
   edge("route:anki-reviews", "table:vocab", "writes");
+  edge("route:anki-reviews", "table:knownWords", "reads");
   edge("route:anki-reviews", "table:knownWords", "writes");
   edge("route:anki-reviews", "table:dailyStats", "writes");
 
