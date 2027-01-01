@@ -479,8 +479,8 @@ test.describe("Collections & Lessons", () => {
     ).toBeVisible();
 
     // Click the collection delete button (not lesson delete buttons)
-    page.on("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await page.getByTestId("confirm-dialog-accept").click();
 
     // Should redirect to library
     await expect(page).toHaveURL("/", { timeout: 5000 });

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { VocabEntry, WordState } from '@/types';
 import { getFormatter, useTranslations } from '@/i18n';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog';
 
 export default function VocabDetailModal({
@@ -23,6 +24,7 @@ export default function VocabDetailModal({
   const [state, setState] = useState<WordState>(entry.state);
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
 
   const handleSave = async () => {
     setIsSaving(true);
@@ -38,9 +40,7 @@ export default function VocabDetailModal({
   };
 
   const handleDelete = async () => {
-    if (!confirm(t('confirmDelete'))) {
-      return;
-    }
+    setIsConfirmingDelete(false);
     setIsDeleting(true);
     try {
       await onDelete(entry.id);
@@ -179,7 +179,11 @@ export default function VocabDetailModal({
 
         {/* Actions */}
         <div className="mt-6 flex items-center justify-between border-t border-border pt-4">
-          <Button variant="destructive" onClick={handleDelete} disabled={isDeleting}>
+          <Button
+            variant="destructive"
+            onClick={() => setIsConfirmingDelete(true)}
+            disabled={isDeleting}
+          >
             {isDeleting ? t('deleting') : t('delete')}
           </Button>
 
@@ -206,6 +210,12 @@ export default function VocabDetailModal({
           </div>
         </div>
       </DialogContent>
+      <ConfirmDialog
+        open={isConfirmingDelete}
+        message={t('confirmDelete')}
+        confirmLabel={t('delete')}
+        onAnswer={(accepted) => (accepted ? handleDelete() : setIsConfirmingDelete(false))}
+      />
     </Dialog>
   );
 }

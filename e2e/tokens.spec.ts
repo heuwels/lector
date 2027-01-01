@@ -99,9 +99,9 @@ test.describe("API Tokens", () => {
     await expect(page.getByText("Test Revoke")).toBeVisible();
 
     // Click Revoke and accept confirmation dialog
-    page.on("dialog", (dialog) => dialog.accept());
     const tokenRow = page.locator("div").filter({ hasText: "Test Revoke" }).first();
     await tokenRow.getByRole("button", { name: "Revoke" }).click();
+    await page.getByTestId("confirm-dialog-accept").click();
 
     // Token should be gone
     await expect(page.getByText("Test Revoke")).not.toBeVisible();

@@ -46,6 +46,7 @@ import DifficultyPanel from '../components/DifficultyPanel';
 import CollectionFormModal, { type CollectionFormData } from '../components/CollectionFormModal';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
+import { confirmDialog } from '@/lib/confirm';
 import { useTranslations } from '@/i18n';
 import { isLessonComplete } from '@/lib/lesson-progress';
 import { isRatingInProgress } from '@/lib/text-complexity';
@@ -104,7 +105,11 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
   }, [id, router]);
 
   async function handleDelete() {
-    if (!confirm(t('deleteConfirm'))) return;
+    const accepted = await confirmDialog({
+      message: t('deleteConfirm'),
+      confirmLabel: t('delete'),
+    });
+    if (!accepted) return;
     try {
       await deleteCollection(id);
       router.push('/');
@@ -125,7 +130,11 @@ export default function CollectionPage({ params }: { params: Promise<{ id: strin
   }
 
   async function handleDeleteLesson(lessonId: string, title: string) {
-    if (!confirm(t('deleteLessonConfirm', { title }))) return;
+    const accepted = await confirmDialog({
+      message: t('deleteLessonConfirm', { title }),
+      confirmLabel: t('delete'),
+    });
+    if (!accepted) return;
     try {
       await deleteLesson(lessonId);
       setLessons((prev) => prev.filter((l) => l.id !== lessonId));

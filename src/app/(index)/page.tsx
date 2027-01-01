@@ -51,6 +51,7 @@ import { Button } from '@/components/ui/button';
 import PageHeader from '@/components/PageHeader';
 import { getOnboardingSnapshot, type OnboardingSnapshot } from '@/lib/onboarding';
 import { toast } from 'sonner';
+import { confirmDialog } from '@/lib/confirm';
 import { useTranslations } from '@/i18n';
 import { isRatingInProgress } from '@/lib/text-complexity';
 import type { WordCoverage } from '@/types';
@@ -292,11 +293,11 @@ export default function Home() {
         const updated = await getAllCollections();
         setCollections(updated);
       } else {
-        alert(t('fileImport.unsupportedFile'));
+        toast.error(t('fileImport.unsupportedFile'));
       }
     } catch (error) {
       console.error('Error importing file:', error);
-      alert(t('fileImport.failed'));
+      toast.error(t('fileImport.failed'));
     } finally {
       setIsImporting(false);
       setImportGroupId(null);
@@ -358,7 +359,11 @@ export default function Home() {
   }
 
   async function handleDeleteGroup(id: string, name: string) {
-    if (!confirm(t('groups.deleteConfirm', { name }))) return;
+    const accepted = await confirmDialog({
+      message: t('groups.deleteConfirm', { name }),
+      confirmLabel: t('groupMenu.delete'),
+    });
+    if (!accepted) return;
     try {
       await deleteGroup(id);
       const [updatedGroups, updatedCollections] = await Promise.all([

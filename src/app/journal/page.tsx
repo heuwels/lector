@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Loader2, Plus, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
+import { confirmDialog } from '@/lib/confirm';
 import {
   type JournalEntry,
   deleteJournalEntry,
@@ -47,6 +48,7 @@ function facesFor(entry: JournalEntry | null, composing: boolean): JournalFace[]
 
 export default function JournalPage() {
   const t = useTranslations('journal.page');
+  const tSidebar = useTranslations('journal.sidebar');
   const activeLang = useActiveLanguage();
   const [bodyText, setBodyText] = useState('');
   const [titleText, setTitleText] = useState('');
@@ -445,7 +447,11 @@ export default function JournalPage() {
   };
 
   const handleDelete = async (id: string) => {
-    if (!confirm(t('deleteConfirm'))) return;
+    const accepted = await confirmDialog({
+      message: t('deleteConfirm'),
+      confirmLabel: tSidebar('deleteEntry'),
+    });
+    if (!accepted) return;
     try {
       const editingThis = pipelineRef.current?.entryId === id;
       if (editingThis) {
