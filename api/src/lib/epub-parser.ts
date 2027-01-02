@@ -1,6 +1,6 @@
 import AdmZip from 'adm-zip';
 import path from 'path';
-import { htmlToMarkdown, countWords } from './html-to-markdown';
+import { htmlToMarkdown, countWords, decodeHtmlEntities } from './html-to-markdown';
 import { normalizeText, type LanguageConfig } from './languages';
 
 export interface EpubChapter {
@@ -100,7 +100,7 @@ export function parseEpub(buffer: Buffer, pack?: LanguageConfig): ParsedEpub {
     if (!markdown || markdown.length < 10) continue;
 
     const headingMatch = markdown.match(/^#+\s+(.+)$/m);
-    const tocTitle = tocTitles.get(decodeHref(href));
+    const tocTitle = tocTitles.get(entry.entryName);
     const chapterTitle = normalizeText(
       tocTitle || headingMatch?.[1] || `Chapter ${chapters.length + 1}`,
     );
@@ -111,9 +111,7 @@ export function parseEpub(buffer: Buffer, pack?: LanguageConfig): ParsedEpub {
   return { title, author, chapters };
 }
 
-/** An href is a URL in an XML attribute. A zip entry has the plain file name. */
-function decodeHref(href: string): string {
-  const url = href.replace(/&amp;/g, '&');
+function decodeUrl(url: string): string {
   try {
     return decodeURIComponent(url);
   } catch {
@@ -121,11 +119,13 @@ function decodeHref(href: string): string {
   }
 }
 
-function findEntry(zip: AdmZip, opfDir: string, href: string) {
-  // Some EPUBs name the file itself with the percent-encoded href.
-  for (const name of [decodeHref(href), href]) {
-    const filePath = opfDir !== '.' ? `${opfDir}/${name}` : name;
-    const entry = zip.getEntry(filePath) || zip.getEntry(name);
+/** Finds the zip entry an href points to. `dir` is the folder of the file with the href. */
+function findEntry(zip: AdmZip, dir: string, href: string) {
+  // An href is a URL in an XML attribute. Some EPUBs name the file itself with the encoded URL.
+  const url = decodeHtmlEntities(href);
+  const names = [url, url.split('#')[0]].flatMap((name) => [decodeUrl(name), name]);
+  for (const name of [...names.map((name) => path.posix.join(dir, name)), ...names]) {
+    const entry = zip.getEntry(name);
     if (entry) return entry;
   }
   return null;
@@ -161,8 +161,8 @@ function parseToc(
         /<navPoint[^>]*>[\s\S]*?<text>([^<]+)<\/text>[\s\S]*?<content\s+src="([^"]+)"[\s\S]*?<\/navPoint>/g;
       let match;
       while ((match = navPointRegex.exec(ncxXml)) !== null) {
-        const src = match[2].split('#')[0];
-        titles.set(decodeHref(src), match[1].trim());
+        const entry = findEntry(zip, path.posix.dirname(ncxEntry.entryName), match[2]);
+        if (entry) titles.set(entry.entryName, match[1].trim());
       }
     }
   }
@@ -179,8 +179,8 @@ function parseToc(
         const linkRegex = /<a\s+[^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/g;
         let match;
         while ((match = linkRegex.exec(navHtml)) !== null) {
-          const src = match[1].split('#')[0];
-          titles.set(decodeHref(src), match[2].trim());
+          const entry = findEntry(zip, path.posix.dirname(navEntry.entryName), match[1]);
+          if (entry) titles.set(entry.entryName, match[2].trim());
         }
       }
     }

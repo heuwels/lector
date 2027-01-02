@@ -106,7 +106,7 @@ function stripRubyAnnotations(html: string): string {
   return document.body.innerHTML;
 }
 
-function decodeHtmlEntities(text: string): string {
+export function decodeHtmlEntities(text: string): string {
   const entities: Record<string, string> = {
     '&amp;': '&',
     '&lt;': '<',

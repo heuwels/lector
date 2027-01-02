@@ -82,6 +82,7 @@ describe('parseEpub hrefs', () => {
   test.each([
     ['percent-encoded', 'Chapter 1é.xhtml', 'Chapter%201%C3%A9.xhtml'],
     ['holding an XML entity', 'Q&A.xhtml', 'Q&amp;A.xhtml'],
+    ['holding a numeric entity', "Don't.xhtml", 'Don&#39;t.xhtml'],
     ['naming a file with a literal %20', 'ch%201.xhtml', 'ch%201.xhtml'],
     ['holding a bare percent sign', '100%.xhtml', '100%.xhtml'],
   ])('keeps a chapter with an href %s', (_, file, href) => {
@@ -119,5 +120,31 @@ describe('parseEpub hrefs', () => {
       ['The storm', 'The first chapter.'],
       ['The calm', 'The second chapter.'],
     ]);
+  });
+
+  test.each([
+    ['NCX', 'id="ncx"', '<navPoint><text>The storm</text><content src="../ch1.xhtml"/></navPoint>'],
+    ['nav document', 'properties="nav"', '<nav><a href="../ch1.xhtml">The storm</a></nav>'],
+  ])('matches the links of an %s in its own folder', (_, attribute, toc) => {
+    const chapters = epub({
+      'META-INF/container.xml': '<rootfile full-path="OEBPS/content.opf"/>',
+      'OEBPS/content.opf':
+        `<manifest><item ${attribute} href="Navigation/my%20toc.xml"/>` +
+        '<item id="ch1" href="ch1.xhtml"/></manifest><spine><itemref idref="ch1"/></spine>',
+      'OEBPS/Navigation/my toc.xml': toc,
+      'OEBPS/ch1.xhtml': '<body><p>The first chapter.</p></body>',
+    });
+    expect(chapters).toEqual([['The storm', 'The first chapter.']]);
+  });
+
+  test('prefers a file next to the OPF over one in the archive root', () => {
+    const chapters = epub({
+      'META-INF/container.xml': '<rootfile full-path="OEBPS/content.opf"/>',
+      'OEBPS/content.opf':
+        '<manifest><item id="ch1" href="ch%201.xhtml"/></manifest><spine><itemref idref="ch1"/></spine>',
+      'OEBPS/ch%201.xhtml': '<body><p>The right chapter.</p></body>',
+      'ch 1.xhtml': '<body><p>The wrong chapter.</p></body>',
+    });
+    expect(chapters).toEqual([['Chapter 1', 'The right chapter.']]);
   });
 });
