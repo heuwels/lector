@@ -1,6 +1,6 @@
 import AdmZip from 'adm-zip';
 import path from 'path';
-import { htmlToMarkdown, countWords } from './html-to-markdown';
+import { htmlToMarkdown, countWords, decodeHtmlEntities } from './html-to-markdown';
 import { normalizeText, type LanguageConfig } from './languages';
 
 export interface EpubChapter {
@@ -88,8 +88,7 @@ export function parseEpub(buffer: Buffer, pack?: LanguageConfig): ParsedEpub {
     const href = manifest.get(itemRef);
     if (!href) continue;
 
-    const filePath = opfDir !== '.' ? `${opfDir}/${href}` : href;
-    const entry = zip.getEntry(filePath) || zip.getEntry(href);
+    const entry = findEntry(zip, opfDir, href);
     if (!entry) continue;
 
     const xhtml = entry.getData().toString('utf-8');
@@ -101,7 +100,7 @@ export function parseEpub(buffer: Buffer, pack?: LanguageConfig): ParsedEpub {
     if (!markdown || markdown.length < 10) continue;
 
     const headingMatch = markdown.match(/^#+\s+(.+)$/m);
-    const tocTitle = tocTitles.get(href);
+    const tocTitle = tocTitles.get(entry.entryName);
     const chapterTitle = normalizeText(
       tocTitle || headingMatch?.[1] || `Chapter ${chapters.length + 1}`,
     );
@@ -110,6 +109,26 @@ export function parseEpub(buffer: Buffer, pack?: LanguageConfig): ParsedEpub {
   }
 
   return { title, author, chapters };
+}
+
+function decodeUrl(url: string): string {
+  try {
+    return decodeURIComponent(url);
+  } catch {
+    return url;
+  }
+}
+
+/** Finds the zip entry an href points to. `dir` is the folder of the file with the href. */
+function findEntry(zip: AdmZip, dir: string, href: string) {
+  // An href is a URL in an XML attribute. Some EPUBs name the file itself with the encoded URL.
+  const url = decodeHtmlEntities(href);
+  const names = [url, url.split('#')[0]].flatMap((name) => [decodeUrl(name), name]);
+  for (const name of [...names.map((name) => path.posix.join(dir, name)), ...names]) {
+    const entry = zip.getEntry(name);
+    if (entry) return entry;
+  }
+  return null;
 }
 
 function extractTag(xml: string, tagName: string): string | null {
@@ -135,16 +154,15 @@ function parseToc(
     opfXml.match(/<item[^>]*href="([^"]+)"[^>]*media-type="application\/x-dtbncx\+xml"[^>]*\/?>/i);
 
   if (ncxMatch) {
-    const ncxPath = opfDir !== '.' ? `${opfDir}/${ncxMatch[1]}` : ncxMatch[1];
-    const ncxEntry = zip.getEntry(ncxPath) || zip.getEntry(ncxMatch[1]);
+    const ncxEntry = findEntry(zip, opfDir, ncxMatch[1]);
     if (ncxEntry) {
       const ncxXml = ncxEntry.getData().toString('utf-8');
       const navPointRegex =
         /<navPoint[^>]*>[\s\S]*?<text>([^<]+)<\/text>[\s\S]*?<content\s+src="([^"]+)"[\s\S]*?<\/navPoint>/g;
       let match;
       while ((match = navPointRegex.exec(ncxXml)) !== null) {
-        const src = match[2].split('#')[0];
-        titles.set(src, match[1].trim());
+        const entry = findEntry(zip, path.posix.dirname(ncxEntry.entryName), match[2]);
+        if (entry) titles.set(entry.entryName, match[1].trim());
       }
     }
   }
@@ -155,15 +173,14 @@ function parseToc(
       opfXml.match(/<item[^>]*href="([^"]+)"[^>]*properties="nav"[^>]*\/?>/i);
 
     if (navMatch) {
-      const navPath = opfDir !== '.' ? `${opfDir}/${navMatch[1]}` : navMatch[1];
-      const navEntry = zip.getEntry(navPath) || zip.getEntry(navMatch[1]);
+      const navEntry = findEntry(zip, opfDir, navMatch[1]);
       if (navEntry) {
         const navHtml = navEntry.getData().toString('utf-8');
         const linkRegex = /<a\s+[^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/g;
         let match;
         while ((match = linkRegex.exec(navHtml)) !== null) {
-          const src = match[1].split('#')[0];
-          titles.set(src, match[2].trim());
+          const entry = findEntry(zip, path.posix.dirname(navEntry.entryName), match[1]);
+          if (entry) titles.set(entry.entryName, match[2].trim());
         }
       }
     }
